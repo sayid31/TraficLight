@@ -1,4 +1,4 @@
-/** Dialog hitung antre pada detik ke-30 tiap menit: 7 NumberInput (jumlah kendaraan antre per jenis). */
+/** Dialog antre MANUAL (tombol N) pada detik ke-30 satu menit: 7 NumberInput. Nilai manual tidak ditimpa antre otomatis. */
 import {
   Button,
   Group,
@@ -18,14 +18,14 @@ export function DialogAntre({
   t,
   awal,
   onSimpan,
-  onLewati,
+  onTutup,
 }: {
   /** null = tertutup. */
   menit: number | null;
   t: number;
   awal: SampelAntre | null;
   onSimpan(s: SampelAntre): void;
-  onLewati(menit: number): void;
+  onTutup(): void;
 }) {
   const [nilai, setNilai] = useState<PerJenis>(perJenisKosong());
   const [catatan, setCatatan] = useState('');
@@ -46,15 +46,15 @@ export function DialogAntre({
   return (
     <Modal
       opened={menit !== null}
-      onClose={() => menit !== null && onLewati(menit)}
+      onClose={onTutup}
       title={`Antrean menit ${menit ?? ''} (detik ke-30)`}
       centered
       closeOnClickOutside={false}
     >
       <Stack gap="sm">
         <Text size="sm" c="dimmed">
-          Video dijeda tepat di detik ke-30. Hitung kendaraan yang sedang antre di zona antrean, per
-          jenis.
+          Video dijeda tepat di detik ke-30. Hitung kendaraan di zona antrean, per jenis. Nilai ini
+          menggantikan antre otomatis menit ini (bisa dikembalikan lewat "Pakai turunan").
         </Text>
         <SimpleGrid cols={{ base: 2, xs: 3 }} spacing="xs">
           {JENIS.map((j, i) => (
@@ -80,8 +80,8 @@ export function DialogAntre({
           onChange={(e) => setCatatan(e.currentTarget.value)}
         />
         <Group justify="flex-end">
-          <Button variant="default" onClick={() => menit !== null && onLewati(menit)}>
-            Lewati menit ini
+          <Button variant="default" onClick={onTutup}>
+            Batal
           </Button>
           <Button onClick={simpan}>Simpan antrean</Button>
         </Group>

@@ -269,9 +269,20 @@ git) dan membuat CSV dari log lewat `GET /api/app/latih/gt/<klip>/sesi/<sid>/csv
 
 - `menit = floor(t/60)` dari waktu video; `t` dijepit ke [0, durasi). Semua 7 jenis muncul di tiap menit, nol ditulis
   eksplisit.
-- `antre` diambil dari sampel detik ke-30 (kosong bila menit itu tidak disampel). Menit terakhir yang hanya sebagian
+- `antre` diambil dari sampel detik ke-30. Di dashboard sampel itu **otomatis** (lihat bawah) atau manual (kosong
+  bila menit itu tidak disampel). Menit terakhir yang hanya sebagian
   (klip berakhir di tengah menit) diberi catatan "menit parsial"; bandingkan dengan hati-hati.
 - Kolom `catatan` memuat catatan sampel antrean menit itu dan catatan klip (menit 0, baris `motor`).
+- **Antre otomatis dari tabel** (7 Des 2026): dashboard tidak lagi berhenti di detik ke-30 tiap menit. Saat sesi dibuka
+  dashboard meminta **isi awal zona** satu kali (jumlah kendaraan per jenis di zona antrean pada detik 0; boleh
+  dilewati, dianggap 0 dan ada peringatan). Antre tiap menit dihitung otomatis per jenis:
+  `max(0, awal + sum(masuk + masuk_sisi) - sum(keluar))` untuk kejadian sampai detik ke-30 menit itu, hanya untuk menit
+  yang detik ke-30-nya sudah ditonton. Definisinya tetap semua kendaraan di zona antrean pada detik ke-30 (bukan hanya
+  yang berhenti), sama dengan mesin. Nilai manual (tombol atau pintasan `N`, video lompat ke detik ke-30 menit itu)
+  tidak pernah ditimpa; "Pakai turunan" mengembalikannya. Isi awal zona tersimpan di log sebagai `awalZona`, sampel
+  turunan ditandai `otomatis: true` di log (CSV tidak berubah). **Risiko drift**: satu kendaraan yang terlewat atau
+  salah jenis terbawa ke menit-menit berikutnya, jadi untuk klip panjang cek manual dengan `N` tiap beberapa menit dan
+  perbaiki bila selisih.
 - Satu klip boleh dihitung dua kali (sesi `utama` dan `ulang`, jarak beberapa hari) untuk mengukur galat penghitung
   sendiri.
 - Klik manual punya jeda 0,3 sampai 1 detik; pencocokan per kejadian dengan mesin (toleransi ±2 detik) hanya

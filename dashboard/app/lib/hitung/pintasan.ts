@@ -204,7 +204,10 @@ export const DAFTAR_PINTASAN: { tombol: string; arti: string }[] = [
   { tombol: '[ / ]', arti: 'Kecepatan lebih lambat/cepat (0,1x sampai 1x)' },
   { tombol: 'R', arti: 'Ulangi potongan (mode potongan aktif)' },
   { tombol: 'F', arti: 'Potongan berikut (mode potongan aktif)' },
-  { tombol: 'N', arti: 'Hitung antrean menit ini' },
+  {
+    tombol: 'N',
+    arti: 'Isi antre manual menit ini (video lompat ke detik ke-30); antre otomatis dihitung dari tabel',
+  },
   { tombol: 'Ctrl+Z / Ctrl+Y', arti: 'Urungkan / ulangi' },
   { tombol: 'Ctrl+S', arti: 'Simpan sekarang' },
   { tombol: '?', arti: 'Lembar bantuan ini (Esc menutup)' },

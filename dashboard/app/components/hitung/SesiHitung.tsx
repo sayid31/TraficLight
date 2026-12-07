@@ -1,5 +1,5 @@
 /**
- * Satu sesi hitung manual: pemutar + papan pencatat + penghitung + daftar kejadian + dialog antre detik ke-30 +
+ * Satu sesi hitung manual: pemutar + papan pencatat + penghitung + daftar kejadian + antre otomatis dari tabel (isi awal zona) + dialog antre manual (N) +
  * simpan otomatis + hasil banding. Waktu kejadian = mediaTime frame yang sedang tampil (rvfc).
  */
 import {
@@ -25,9 +25,9 @@ import { notifications } from '@mantine/notifications';
 import type { KonfigKamera } from '@server/lalin/konfig';
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { FiPause, FiPlay, FiRotateCcw, FiRotateCw } from 'react-icons/fi';
-import { hitung, menitButuhAntre, menitDari, sampelMenit, waktuAntre } from '~/lib/hitung/agregasi';
+import { hitung, menitDari, sampelMenit, waktuAntre } from '~/lib/hitung/agregasi';
 import { pesanGalatGt, selesaiSesi, urlCsvGt } from '~/lib/hitung/api';
-import { keadaanAwal, reducerHitung } from '~/lib/hitung/kejadian';
+import { keadaanAwal, perJenisKosong, reducerHitung } from '~/lib/hitung/kejadian';
 import {
   type AksiHitungKey,
   akhirPotongan,
@@ -55,8 +55,10 @@ import {
 } from '~/lib/hitung/tipe';
 import { DaftarKejadianHitung } from './DaftarKejadianHitung';
 import { DialogAntre } from './DialogAntre';
+import { DialogAwalZona } from './DialogAwalZona';
 import { HasilBanding } from './HasilBanding';
 import { PemutarHitung } from './PemutarHitung';
+import { RingkasAntre } from './RingkasAntre';
 import { TabelHitungan } from './TabelHitungan';
 import { usePintasanHitung } from './usePintasanHitung';
 import { useSimpanHitung } from './useSimpanHitung';
@@ -78,6 +80,8 @@ export function SesiHitung({
       kejadian: awal.kejadian,
       sampelAntre: awal.sampelAntre,
       catatanKlip: awal.catatanKlip,
+      awalZona: awal.awalZona ?? null,
+      durasi: info.durasi,
     }),
   );
   const stateRef = useRef(state);
@@ -93,7 +97,9 @@ export function SesiHitung({
   const [sumber, setSumber] = useState<SumberWaktu>('currentTime');
   const [dialog, setDialog] = useState<number | null>(null);
   const dialogRef = useRef<number | null>(null);
-  const dilewati = useRef(new Set<number>());
+  const [dialogAwal, setDialogAwal] = useState(() => !awal.awalZona && !awal.selesai);
+  const [ubahAwal, setUbahAwal] = useState(false);
+  const menitBatasRef = useRef(Math.floor((state.batasTonton - 30) / 60));
   const lanjutSetelah = useRef(false);
   const [selesai, setSelesai] = useState(!!awal.selesai);
   const [tabAktif, setTabAktif] = useState<string>('hitung');
@@ -142,12 +148,13 @@ export function SesiHitung({
         terakhirTampil.current = t;
         setWaktu(t);
       }
-      if (mainRef.current && dialogRef.current === null) {
-        const m = menitButuhAntre(t, stateRef.current.sampelAntre, durasi, dilewati.current);
-        // Hanya bila baru saja melewati detik ke-30 (bukan setelah seek jauh ke depan).
-        if (m !== null && t - waktuAntre(m) < 3) bukaDialog(m);
+      // Antre otomatis: menit baru yang detik ke-30-nya terlewati (ditonton/di-seek maju) diturunkan dari tabel.
+      const menitT = Math.floor((t - 30) / 60);
+      if (menitT > menitBatasRef.current) {
+        menitBatasRef.current = menitT;
+        dispatch({ tipe: 'batas', t });
       }
-      // Mode potongan: jeda di ujung potongan. Dialog antre detik ke-30 menang (dialogRef terisi bukaDialog).
+      // Mode potongan: jeda di ujung potongan. Dialog antre manual (N) mengisi dialogRef dan menahan jeda potongan.
       if (
         mainRef.current &&
         dialogRef.current === null &&
@@ -157,7 +164,7 @@ export function SesiHitung({
       )
         videoRef.current?.pause();
     },
-    [durasi, bukaDialog],
+    [durasi],
   );
 
   /** Potongan aktif saat mulai putar: yang memuat posisi video; bila sudah di ujungnya, potongan berikutnya. */
@@ -317,7 +324,7 @@ export function SesiHitung({
   };
   const papan = statusPapan({
     tabHitung: tabAktif === 'hitung',
-    dialog: dialog !== null || bantuan,
+    dialog: dialog !== null || bantuan || dialogAwal || ubahAwal,
     mengetik,
   });
 
@@ -363,20 +370,24 @@ export function SesiHitung({
 
   /** Kosongkan semua hitungan sesi ini lewat konfirmasi; satu langkah undo (Ctrl+Z mengembalikan). */
   const resetHitungan = () => {
-    const { kejadian, sampelAntre } = stateRef.current;
-    if (kejadian.length === 0 && sampelAntre.length === 0) return;
+    const { kejadian, sampelAntre, awalZona } = stateRef.current;
+    if (kejadian.length === 0 && sampelAntre.length === 0 && awalZona === null) return;
     videoRef.current?.pause();
     modals.openConfirmModal({
       title: 'Reset hitungan sesi ini?',
       children: (
         <Text size="sm">
-          {kejadian.length} kejadian dan {sampelAntre.length} sampel antrean akan dihapus. Anda bisa
-          mengembalikannya dengan Urungkan (Ctrl+Z) selama halaman ini belum ditutup.
+          {kejadian.length} kejadian dan {sampelAntre.length} sampel antrean akan dihapus, dan isi
+          awal zona dikosongkan (akan diminta lagi). Anda bisa mengembalikannya dengan Urungkan
+          (Ctrl+Z) selama halaman ini belum ditutup.
         </Text>
       ),
       labels: { confirm: 'Reset semua', cancel: 'Batal' },
       confirmProps: { color: 'red' },
-      onConfirm: () => dispatch({ tipe: 'reset' }),
+      onConfirm: () => {
+        dispatch({ tipe: 'reset' });
+        setDialogAwal(true); // reset mengosongkan isi awal zona: minta diisi lagi
+      },
     });
   };
 
@@ -565,7 +576,7 @@ export function SesiHitung({
                       Ulangi
                     </Button>
                     <Button size="xs" variant="light" onClick={() => bukaDialog(menitSekarang)}>
-                      Antre menit {menitSekarang} (N)
+                      Antre manual menit {menitSekarang} (N)
                     </Button>
                   </Group>
                 </Group>
@@ -630,7 +641,34 @@ export function SesiHitung({
                   total={hTotal}
                   menitAktif={menitSekarang}
                   onCatat={catat}
-                  nonaktif={dialog !== null}
+                  nonaktif={dialog !== null || dialogAwal || ubahAwal}
+                />
+                {state.awalZona === null ? (
+                  <Alert color="yellow" title="Isi awal zona belum diisi">
+                    Antre otomatis belum dihitung.{' '}
+                    <Anchor component="button" type="button" onClick={() => setUbahAwal(true)}>
+                      Isi sekarang
+                    </Anchor>
+                  </Alert>
+                ) : state.awalZona.dilewati ? (
+                  <Alert color="orange" title="Isi awal zona dilewati (dianggap 0)">
+                    Antre turunan bisa meleset bila zona tidak kosong pada detik 0.
+                  </Alert>
+                ) : null}
+                <Button
+                  size="sm"
+                  variant="default"
+                  h={44}
+                  onClick={() => setUbahAwal(true)}
+                  disabled={dialog !== null}
+                >
+                  {state.awalZona === null ? 'Isi awal zona' : 'Ubah isi awal zona'}
+                </Button>
+                <RingkasAntre
+                  sampel={state.sampelAntre}
+                  kejadian={state.kejadian}
+                  awal={state.awalZona?.perJenis ?? null}
+                  onKembaliTurunan={(menit) => dispatch({ tipe: 'hapusAntreManual', menit })}
                 />
                 <DaftarKejadianHitung
                   kejadian={state.kejadian}
@@ -661,7 +699,11 @@ export function SesiHitung({
                   variant="light"
                   fullWidth
                   h={48}
-                  disabled={state.kejadian.length === 0 && state.sampelAntre.length === 0}
+                  disabled={
+                    state.kejadian.length === 0 &&
+                    state.sampelAntre.length === 0 &&
+                    state.awalZona === null
+                  }
                   onClick={resetHitungan}
                 >
                   Reset hitungan
@@ -696,7 +738,11 @@ export function SesiHitung({
         </Table.ScrollContainer>
         <Text size="xs" c="dimmed" mt="xs">
           Mode potongan: video diputar per potongan 5 atau 10 detik dan berhenti di ujungnya.
-          Berhenti otomatis di detik ke-30 (dialog antre) tetap berlaku dan didahulukan.
+          Antrean dihitung otomatis dari tabel: isi awal zona + masuk + masuk sisi - keluar, untuk
+          tiap menit yang detik ke-30-nya sudah ditonton (semua kendaraan di zona antrean, bukan
+          hanya yang berhenti). Satu kendaraan yang terlewat terbawa ke menit berikutnya, jadi untuk
+          klip panjang cek dengan N tiap beberapa menit. Nilai manual (N) tidak pernah ditimpa antre
+          otomatis.
         </Text>
       </Modal>
       <DialogAntre
@@ -707,10 +753,24 @@ export function SesiHitung({
           dispatch({ tipe: 'antre', sampel: s });
           tutupDialog();
         }}
-        onLewati={(m) => {
-          dilewati.current.add(m);
-          tutupDialog();
+        onTutup={tutupDialog}
+      />
+      <DialogAwalZona
+        buka={dialogAwal || ubahAwal}
+        awal={state.awalZona?.perJenis ?? null}
+        onSimpan={(perJenis) => {
+          dispatch({ tipe: 'awalZona', nilai: { perJenis } });
+          setDialogAwal(false);
+          setUbahAwal(false);
         }}
+        onLewati={() => {
+          dispatch({ tipe: 'awalZona', nilai: { perJenis: perJenisKosong(), dilewati: true } });
+          setDialogAwal(false);
+          setUbahAwal(false);
+        }}
+        onBatal={
+          ubahAwal && state.awalZona !== null && !dialogAwal ? () => setUbahAwal(false) : undefined
+        }
       />
     </Stack>
   );

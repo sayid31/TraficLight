@@ -4,6 +4,7 @@ import {
   JENIS,
   type Jenis,
   type Kejadian,
+  type PerJenis,
   type SampelAntre,
   TIPE,
   type TipeKejadian,
@@ -39,22 +40,40 @@ export const jumlahTipe = (h: Hitungan, tipe: TipeKejadian): number =>
 export const jumlahSemua = (h: Hitungan): number => TIPE.reduce((j, t) => j + jumlahTipe(h, t), 0);
 
 /**
- * Menit yang harus disampel antrenya pada waktu `t`: menit TERBESAR yang detik ke-30-nya sudah terlewati dan belum
- * disampel atau dilewati (menit yang detik ke-30-nya di luar durasi tidak diminta). Menit lebih awal yang
- * terlewat karena seek maju tidak ditawarkan otomatis (tetap bisa lewat tombol N).
+ * Antre turunan satu menit: per jenis max(0, awal + sum(masuk + masuk_sisi) - sum(keluar)) untuk kejadian dengan
+ * t <= `t30`. Definisi sama dengan mesin (semua kendaraan di zona antrean pada detik ke-30), BUKAN hanya yang berhenti.
  */
-export function menitButuhAntre(
-  t: number,
-  sampel: readonly SampelAntre[],
-  durasi: number,
-  dilewati: ReadonlySet<number> = new Set(),
-): number | null {
-  const ada = new Set(sampel.map((s) => s.menit));
-  for (let m = Math.floor((t - DETIK_ANTRE) / 60); m >= 0; m--) {
-    if (waktuAntre(m) >= durasi) continue;
-    if (!ada.has(m) && !dilewati.has(m)) return m;
+export function antreTurunan(kejadian: readonly Kejadian[], awal: PerJenis, t30: number): PerJenis {
+  const bersih = perJenisKosong();
+  for (const j of JENIS) bersih[j] = awal[j] ?? 0;
+  for (const k of kejadian) {
+    if (k.t > t30) continue;
+    bersih[k.jenis] += k.tipe === 'keluar' ? -1 : 1;
   }
-  return null;
+  for (const j of JENIS) bersih[j] = Math.max(0, bersih[j]);
+  return bersih;
+}
+
+/**
+ * Sampel antre otomatis untuk tiap menit m dengan t30 = m*60+30 <= `batas` (waktu terjauh yang sudah ditonton) dan
+ * di dalam durasi. Menit yang punya sampel manual (`menitManual`) dilewati: nilai manual tidak pernah ditimpa.
+ */
+export function turunkanSampel(
+  kejadian: readonly Kejadian[],
+  awal: PerJenis | null,
+  batas: number,
+  durasi: number,
+  menitManual: ReadonlySet<number>,
+): SampelAntre[] {
+  if (!awal) return [];
+  const hasil: SampelAntre[] = [];
+  for (let m = 0; ; m++) {
+    const t30 = waktuAntre(m);
+    if (t30 > batas || t30 >= durasi) break;
+    if (menitManual.has(m)) continue;
+    hasil.push({ menit: m, t: t30, perJenis: antreTurunan(kejadian, awal, t30), otomatis: true });
+  }
+  return hasil;
 }
 
 export const jumlahMenit = (durasi: number): number => Math.max(1, Math.ceil(durasi / 60));

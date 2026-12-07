@@ -18,6 +18,7 @@ import { NamaTidakSah } from '../latih/jalur';
 import { namaKlipSah } from '../latih/nama';
 import { GalatHitung } from './galat';
 import {
+  type AwalZona,
   JENIS,
   type Kejadian,
   type LogGt,
@@ -158,8 +159,25 @@ export function validasiLog(mentah: unknown, klip: string, sid: string): LogGt {
     };
     if (s.catatan !== undefined && s.catatan !== '')
       hasil.catatan = teks(s.catatan, `sampelAntre[${i}].catatan`, 500);
+    if (s.otomatis !== undefined) {
+      if (typeof s.otomatis !== 'boolean')
+        throw tidakSah(`sampelAntre[${i}].otomatis bukan boolean`);
+      if (s.otomatis) hasil.otomatis = true;
+    }
     return hasil;
   });
+  let awalZona: AwalZona | undefined;
+  if (o.awalZona !== undefined && o.awalZona !== null) {
+    const a = obj(o.awalZona, 'awalZona');
+    const pj = obj(a.perJenis, 'awalZona.perJenis');
+    const perJenis = {} as PerJenis;
+    for (const j of JENIS) perJenis[j] = bulat(pj[j] ?? 0, `awalZona.perJenis.${j}`, 0, 100000);
+    awalZona = { perJenis };
+    if (a.dilewati !== undefined) {
+      if (typeof a.dilewati !== 'boolean') throw tidakSah('awalZona.dilewati bukan boolean');
+      if (a.dilewati) awalZona.dilewati = true;
+    }
+  }
   return {
     versi: 1,
     klip,
@@ -172,6 +190,7 @@ export function validasiLog(mentah: unknown, klip: string, sid: string): LogGt {
     kejadian,
     sampelAntre,
     catatanKlip: teks(o.catatanKlip ?? '', 'catatanKlip', 2000),
+    ...(awalZona ? { awalZona } : {}),
   };
 }
 

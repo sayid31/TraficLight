@@ -20,6 +20,8 @@ export function bangunLog(awal: LogGt, s: KeadaanHitung, revisiServer: number): 
     kejadian: s.kejadian,
     sampelAntre: s.sampelAntre,
     catatanKlip: s.catatanKlip,
+    // null = hapus di server (reset); objek = ganti.
+    awalZona: s.awalZona,
   };
 }
 
