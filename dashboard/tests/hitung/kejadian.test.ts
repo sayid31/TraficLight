@@ -127,3 +127,40 @@ describe('agregasi', () => {
     expect(waktuAntre(2)).toBe(150);
   });
 });
+
+describe('reset hitungan', () => {
+  const sampel: SampelAntre = { menit: 0, t: 30, perJenis: perJenisKosong() };
+  const terisi = () => {
+    let s = tambah(tambah(keadaanAwal(), 1), 2);
+    s = reducerHitung(s, { tipe: 'antre', sampel });
+    return s;
+  };
+  test('mengosongkan kejadian dan sampel antre, revisi naik, kotor', () => {
+    const s0 = terisi();
+    const s = reducerHitung(s0, { tipe: 'reset' });
+    expect(s.kejadian).toEqual([]);
+    expect(s.sampelAntre).toEqual([]);
+    expect(s.revisi).toBe(s0.revisi + 1);
+    expect(s.kotor).toBe(true);
+  });
+  test('satu langkah undo mengembalikan semuanya; redo mengosongkan lagi', () => {
+    const s0 = terisi();
+    let s = reducerHitung(s0, { tipe: 'reset' });
+    s = reducerHitung(s, { tipe: 'undo' });
+    expect(s.kejadian).toEqual(s0.kejadian);
+    expect(s.sampelAntre).toEqual(s0.sampelAntre);
+    s = reducerHitung(s, { tipe: 'redo' });
+    expect(s.kejadian).toEqual([]);
+  });
+  test('sesi kosong: tidak berubah (tanpa revisi, tanpa entri undo)', () => {
+    const s0 = keadaanAwal();
+    expect(reducerHitung(s0, { tipe: 'reset' })).toBe(s0);
+  });
+  test('nomor tidak dipakai ulang dan catatan klip dipertahankan', () => {
+    let s = reducerHitung(terisi(), { tipe: 'catatanKlip', teks: 'cat' });
+    s = reducerHitung(s, { tipe: 'reset' });
+    expect(s.catatanKlip).toBe('cat');
+    s = tambah(s, 5);
+    expect(s.kejadian[0].n).toBe(3);
+  });
+});
