@@ -361,6 +361,25 @@ export function SesiHitung({
     });
   };
 
+  /** Kosongkan semua hitungan sesi ini lewat konfirmasi; satu langkah undo (Ctrl+Z mengembalikan). */
+  const resetHitungan = () => {
+    const { kejadian, sampelAntre } = stateRef.current;
+    if (kejadian.length === 0 && sampelAntre.length === 0) return;
+    videoRef.current?.pause();
+    modals.openConfirmModal({
+      title: 'Reset hitungan sesi ini?',
+      children: (
+        <Text size="sm">
+          {kejadian.length} kejadian dan {sampelAntre.length} sampel antrean akan dihapus. Anda bisa
+          mengembalikannya dengan Urungkan (Ctrl+Z) selama halaman ini belum ditutup.
+        </Text>
+      ),
+      labels: { confirm: 'Reset semua', cancel: 'Batal' },
+      confirmProps: { color: 'red' },
+      onConfirm: () => dispatch({ tipe: 'reset' }),
+    });
+  };
+
   const selesaikan = async () => {
     const ok = await simpan.simpanSekarang();
     if (!ok) {
@@ -635,6 +654,18 @@ export function SesiHitung({
                     Unduh CSV
                   </Anchor>
                 </Group>
+                <Button
+                  mt="xl"
+                  size="md"
+                  color="red"
+                  variant="light"
+                  fullWidth
+                  h={48}
+                  disabled={state.kejadian.length === 0 && state.sampelAntre.length === 0}
+                  onClick={resetHitungan}
+                >
+                  Reset hitungan
+                </Button>
               </Stack>
             </Group>
           </div>

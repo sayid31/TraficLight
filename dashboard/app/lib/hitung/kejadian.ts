@@ -32,6 +32,7 @@ export type AksiHitung =
   | { tipe: 'tambah'; t: number; jenis: Jenis; jenisTipe: TipeKejadian; kecepatan: number }
   | { tipe: 'hapus'; n: number }
   | { tipe: 'antre'; sampel: SampelAntre }
+  | { tipe: 'reset' }
   | { tipe: 'catatanKlip'; teks: string }
   | { tipe: 'undo' }
   | { tipe: 'redo' }
@@ -109,6 +110,11 @@ export function reducerHitung(s: KeadaanHitung, a: AksiHitung): KeadaanHitung {
         [...lain, a.sampel].sort((x, y) => x.menit - y.menit),
       );
     }
+    case 'reset':
+      // Kosongkan semua kejadian dan sampel antre dalam SATU langkah undo. Sesi kosong: tidak berubah.
+      // Nomor kejadian (idBerikut) dan catatan klip dipertahankan.
+      if (s.kejadian.length === 0 && s.sampelAntre.length === 0) return s;
+      return ubah(s, [], []);
     case 'catatanKlip':
       return a.teks === s.catatanKlip
         ? s
