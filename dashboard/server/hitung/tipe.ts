@@ -26,6 +26,14 @@ export interface SampelAntre {
   t: number;
   perJenis: PerJenis;
   catatan?: string;
+  /** true = diturunkan otomatis dari tabel hitungan (awalZona + masuk - keluar); tidak ada = nilai manual. */
+  otomatis?: boolean;
+}
+
+/** Isi awal zona antrean pada detik 0 (per jenis). `dilewati` = pengguna melewati isian (dianggap 0). */
+export interface AwalZona {
+  perJenis: PerJenis;
+  dilewati?: boolean;
 }
 
 export type SumberWaktu = 'rvfc' | 'currentTime';
@@ -53,6 +61,8 @@ export interface LogGt {
   kejadian: Kejadian[];
   sampelAntre: SampelAntre[];
   catatanKlip: string;
+  /** Opsional: log lama tidak punya. Klien mengirim `null` untuk menghapus (reset). */
+  awalZona?: AwalZona;
 }
 
 export interface RingkasSesi {

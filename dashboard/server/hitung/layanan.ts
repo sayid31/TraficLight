@@ -302,12 +302,18 @@ export class LayananHitung {
         revisiServer: lama.revisi,
       });
     const diubah = new Date(this.sekarang()).toISOString();
+    // `awalZona`: tak dikirim = pertahankan yang lama; dikirim null = hapus (reset); objek = ganti.
+    const kirimAwal =
+      typeof mentah === 'object' && mentah !== null && Object.hasOwn(mentah, 'awalZona');
+    const { awalZona: _lamaAwal, ...lamaTanpaAwal } = lama;
+    const awalZona = kirimAwal ? baru.awalZona : lama.awalZona;
     const simpan: LogGt = {
-      ...lama,
+      ...lamaTanpaAwal,
       sumberWaktu: baru.sumberWaktu,
       kejadian: baru.kejadian,
       sampelAntre: baru.sampelAntre,
       catatanKlip: baru.catatanKlip,
+      ...(awalZona ? { awalZona } : {}),
       revisi: lama.revisi + 1,
       diubah,
     };

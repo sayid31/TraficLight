@@ -88,6 +88,34 @@ afterEach(() => {
   rmSync(dir, { recursive: true, force: true });
 });
 
+describe('simpanSesi: awalZona', () => {
+  test('dipertahankan bila tak dikirim, diganti bila objek, dihapus bila null', async () => {
+    const { l } = buat();
+    const sesi = await l.buatSesi(GT, 'utama');
+    const awal = { perJenis: { motor: 5 }, dilewati: false };
+    let s = l.bacaSesi(GT, sesi.sid);
+    expect(s.awalZona).toBeUndefined();
+    l.simpanSesi(GT, sesi.sid, { ...s, awalZona: awal });
+    s = l.bacaSesi(GT, sesi.sid);
+    expect(s.awalZona?.perJenis.motor).toBe(5);
+    // klien lama: tanpa kunci awalZona -> dipertahankan
+    const { awalZona: _a, ...tanpa } = s;
+    l.simpanSesi(GT, sesi.sid, tanpa);
+    s = l.bacaSesi(GT, sesi.sid);
+    expect(s.awalZona?.perJenis.motor).toBe(5);
+    l.simpanSesi(GT, sesi.sid, { ...s, awalZona: null });
+    s = l.bacaSesi(GT, sesi.sid);
+    expect(s.awalZona).toBeUndefined();
+    expect('awalZona' in s).toBe(false);
+  });
+  test('awalZona salah bentuk ditolak', async () => {
+    const { l } = buat();
+    const sesi = await l.buatSesi(GT, 'utama');
+    const s = l.bacaSesi(GT, sesi.sid);
+    expect(() => l.simpanSesi(GT, sesi.sid, { ...s, awalZona: 'x' })).toThrow();
+  });
+});
+
 describe('jalur berspasi', () => {
   test('pesanAman membuang folder literal dan jalur Windows berspasi', () => {
     const t = pesanAman(

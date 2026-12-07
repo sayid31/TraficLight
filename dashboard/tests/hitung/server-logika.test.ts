@@ -249,6 +249,62 @@ describe('validasiLog', () => {
   });
 });
 
+describe('validasiLog: awalZona dan otomatis (opsional)', () => {
+  const sah = () => JSON.parse(JSON.stringify(logDasar()));
+  test('log lama tanpa awalZona tetap valid dan hasilnya tanpa kunci awalZona', () => {
+    const v = validasiLog(sah(), KLIP, SID);
+    expect('awalZona' in v).toBe(false);
+  });
+  test('awalZona sah dipertahankan; jenis kosong dianggap 0; null = tidak ada', () => {
+    const m = sah();
+    m.awalZona = { perJenis: { motor: 4 }, dilewati: true };
+    expect(validasiLog(m, KLIP, SID).awalZona).toEqual({
+      perJenis: perJenis({ motor: 4 }),
+      dilewati: true,
+    });
+    m.awalZona = null;
+    expect('awalZona' in validasiLog(m, KLIP, SID)).toBe(false);
+  });
+  test('sampel otomatis true dipertahankan', () => {
+    const m = sah();
+    m.sampelAntre = [{ menit: 0, t: 30, perJenis: { motor: 1 }, otomatis: true }];
+    expect(validasiLog(m, KLIP, SID).sampelAntre[0]?.otomatis).toBe(true);
+  });
+  test.each([
+    ['awalZona bukan objek', (m: Record<string, unknown>) => (m.awalZona = 5)],
+    [
+      'awalZona.perJenis negatif',
+      (m: Record<string, unknown>) => (m.awalZona = { perJenis: { motor: -1 } }),
+    ],
+    [
+      'awalZona.perJenis pecahan',
+      (m: Record<string, unknown>) => (m.awalZona = { perJenis: { motor: 1.5 } }),
+    ],
+    ['awalZona tanpa perJenis', (m: Record<string, unknown>) => (m.awalZona = {})],
+    [
+      'awalZona.dilewati bukan boolean',
+      (m: Record<string, unknown>) => (m.awalZona = { perJenis: {}, dilewati: 'ya' }),
+    ],
+    [
+      'otomatis bukan boolean',
+      (m: Record<string, unknown>) =>
+        (m.sampelAntre = [{ menit: 0, t: 30, perJenis: {}, otomatis: 'ya' }]),
+    ],
+  ])('menolak %s', (_n, ubah) => {
+    const m = sah();
+    ubah(m);
+    expect(() => validasiLog(m, KLIP, SID)).toThrow(/Log tidak valid/);
+  });
+  test('CSV: sampel otomatis ikut sebagai antre detik ke-30 (aturan lama tetap)', () => {
+    const log = logDasar({
+      sampelAntre: [{ menit: 0, t: 30, perJenis: perJenis({ motor: 3 }), otomatis: true }],
+      awalZona: { perJenis: perJenis() },
+    });
+    const baris = gtKeCsv(log).split('\n');
+    expect(baris[1]).toContain(',3,');
+  });
+});
+
 describe('sid dan Range', () => {
   test('buatSid cocok regex', () => {
     expect(RE_SID.test(buatSid(Date.UTC(2026, 11, 4, 10, 15, 0)))).toBe(true);

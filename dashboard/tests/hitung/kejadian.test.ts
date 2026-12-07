@@ -1,5 +1,11 @@
 import { describe, expect, test } from 'bun:test';
-import { hitung, menitButuhAntre, menitDari, waktuAntre } from '../../app/lib/hitung/agregasi';
+import {
+  antreTurunan,
+  hitung,
+  menitDari,
+  turunkanSampel,
+  waktuAntre,
+} from '../../app/lib/hitung/agregasi';
 import {
   BATAS_UNDO,
   keadaanAwal,
@@ -98,32 +104,7 @@ describe('agregasi', () => {
     expect(hitung(s.kejadian, 1).keluar.bus).toBe(1);
     expect(hitung(s.kejadian).masuk.motor).toBe(2);
   });
-  test('menitButuhAntre: setelah detik ke-30 dan belum disampel', () => {
-    const sampel: SampelAntre[] = [];
-    expect(menitButuhAntre(29.9, sampel, 120)).toBeNull();
-    expect(menitButuhAntre(30, sampel, 120)).toBe(0);
-    expect(menitButuhAntre(59, sampel, 120)).toBe(0);
-    expect(menitButuhAntre(95, [{ menit: 1, t: 90, perJenis: perJenisKosong() }], 120)).toBe(0);
-    expect(menitButuhAntre(95, [{ menit: 0, t: 30, perJenis: perJenisKosong() }], 120)).toBe(1);
-    expect(menitButuhAntre(95, sampel, 120, new Set([1]))).toBe(0);
-  });
-  test('seek maju beberapa menit: menit terbesar yang belum disampel, tidak macet', () => {
-    expect(menitButuhAntre(200, [], 600)).toBe(2);
-    expect(menitButuhAntre(200, [], 600, new Set([2]))).toBe(1);
-    const s2 = [{ menit: 2, t: 150, perJenis: perJenisKosong() }];
-    expect(menitButuhAntre(200, s2, 600)).toBe(1);
-    // menit 0 dan 1 disampel/dilewati: tidak ada lagi
-    expect(menitButuhAntre(200, s2, 600, new Set([0, 1]))).toBeNull();
-  });
-  test('menit parsial dilewati; yang di bawahnya tetap dicari', () => {
-    // durasi 100: detik ke-30 menit 1 = 90 (<100) valid; menit 2 = 150 tidak valid
-    expect(menitButuhAntre(400, [], 100)).toBe(1);
-    // durasi 85: menit 1 (90) tidak valid, jatuh ke menit 0
-    expect(menitButuhAntre(400, [], 85)).toBe(0);
-  });
-  test('menit terakhir yang detik ke-30 di luar durasi tidak diminta', () => {
-    expect(menitButuhAntre(100, [], 75)).toBe(0);
-    expect(menitButuhAntre(100, [{ menit: 0, t: 30, perJenis: perJenisKosong() }], 75)).toBeNull();
+  test('waktuAntre = menit*60+30', () => {
     expect(waktuAntre(2)).toBe(150);
   });
 });
@@ -162,5 +143,143 @@ describe('reset hitungan', () => {
     expect(s.catatanKlip).toBe('cat');
     s = tambah(s, 5);
     expect(s.kejadian[0].n).toBe(3);
+  });
+});
+
+describe('antre turunan', () => {
+  const awal = (o: Partial<Record<string, number>> = {}) => ({ ...perJenisKosong(), ...o });
+  const muat = (kejadian: ReturnType<typeof keadaanAwal>['kejadian'] = [], durasi = 300) =>
+    reducerHitung(keadaanAwal(), { tipe: 'muat', kejadian, sampelAntre: [], durasi });
+  const tonton = (s: ReturnType<typeof keadaanAwal>, t: number) =>
+    reducerHitung(s, { tipe: 'batas', t });
+  const catat = (
+    s: ReturnType<typeof keadaanAwal>,
+    t: number,
+    jenis: 'motor' | 'bus',
+    tipe: 'masuk' | 'masuk_sisi' | 'keluar',
+  ) => reducerHitung(s, { tipe: 'tambah', t, jenis, jenisTipe: tipe, kecepatan: 1 });
+
+  test('awal + masuk + masuk_sisi - keluar, klem 0, kejadian setelah detik ke-30 tidak dihitung', () => {
+    const k = [
+      { n: 1, t: 5, jenis: 'motor', tipe: 'masuk', kecepatan: 1 },
+      { n: 2, t: 10, jenis: 'motor', tipe: 'masuk_sisi', kecepatan: 1 },
+      { n: 3, t: 20, jenis: 'motor', tipe: 'keluar', kecepatan: 1 },
+      { n: 4, t: 25, jenis: 'bus', tipe: 'keluar', kecepatan: 1 },
+      { n: 5, t: 31, jenis: 'motor', tipe: 'masuk', kecepatan: 1 },
+    ] as const;
+    const r = antreTurunan([...k], awal({ motor: 2 }), 30);
+    expect(r.motor).toBe(3);
+    expect(r.bus).toBe(0); // klem: keluar tanpa awal tidak negatif
+    expect(antreTurunan([...k], awal(), 30).motor).toBe(1);
+    expect(antreTurunan([...k], awal({ motor: 2 }), 30.5).motor).toBe(3);
+    expect(antreTurunan([k[4]], awal(), 30).motor).toBe(0);
+  });
+  test('tepat di detik ke-30 ikut dihitung', () => {
+    const k = [{ n: 1, t: 30, jenis: 'motor', tipe: 'masuk', kecepatan: 1 }] as const;
+    expect(antreTurunan([...k], awal(), 30).motor).toBe(1);
+  });
+  test('menit yang belum ditonton atau di luar durasi tidak diturunkan', () => {
+    const a = awal({ motor: 1 });
+    expect(turunkanSampel([], a, 29.9, 300, new Set())).toEqual([]);
+    expect(turunkanSampel([], a, 30, 300, new Set()).map((x) => x.menit)).toEqual([0]);
+    expect(turunkanSampel([], a, 200, 300, new Set()).map((x) => x.menit)).toEqual([0, 1, 2]);
+    expect(turunkanSampel([], a, 999, 100, new Set()).map((x) => x.menit)).toEqual([0, 1]);
+    expect(turunkanSampel([], null, 999, 300, new Set())).toEqual([]);
+  });
+  test('tanpa awalZona (belum diisi) tidak ada sampel turunan', () => {
+    let s = tonton(muat(), 200);
+    s = catat(s, 5, 'motor', 'masuk');
+    expect(s.sampelAntre).toEqual([]);
+  });
+  test('isi awal zona menurunkan menit yang sudah ditonton, bertanda otomatis, dan bisa di-undo', () => {
+    let s = tonton(muat(), 100);
+    s = reducerHitung(s, { tipe: 'awalZona', nilai: { perJenis: awal({ motor: 3 }) } });
+    expect(s.sampelAntre.map((x) => [x.menit, x.otomatis, x.perJenis.motor])).toEqual([
+      [0, true, 3],
+      [1, true, 3],
+    ]);
+    s = reducerHitung(s, { tipe: 'undo' });
+    expect(s.awalZona).toBeNull();
+    expect(s.sampelAntre).toEqual([]);
+  });
+  test('tonton lebih jauh menambah menit tanpa entri undo; tonton mundur tak berubah', () => {
+    let s = reducerHitung(tonton(muat(), 40), { tipe: 'awalZona', nilai: { perJenis: awal() } });
+    const undo = s.undo.length;
+    s = tonton(s, 100);
+    expect(s.sampelAntre).toHaveLength(2);
+    expect(s.undo).toHaveLength(undo);
+    const rev = s.revisi;
+    expect(tonton(s, 50)).toBe(s);
+    expect(tonton(s, 100).revisi).toBe(rev);
+    // batas bertambah tanpa menit baru: revisi tidak naik
+    expect(tonton(s, 110).revisi).toBe(rev);
+  });
+  test('kejadian berubah/dihapus/undo menghitung ulang antre otomatis', () => {
+    let s = reducerHitung(tonton(muat(), 100), { tipe: 'awalZona', nilai: { perJenis: awal() } });
+    s = catat(s, 10, 'motor', 'masuk');
+    s = catat(s, 20, 'motor', 'masuk');
+    expect(s.sampelAntre.map((x) => x.perJenis.motor)).toEqual([2, 2]);
+    s = catat(s, 70, 'motor', 'keluar'); // setelah menit 0 detik ke-30, sebelum menit 1
+    expect(s.sampelAntre.map((x) => x.perJenis.motor)).toEqual([2, 1]);
+    s = reducerHitung(s, { tipe: 'undo' });
+    expect(s.sampelAntre.map((x) => x.perJenis.motor)).toEqual([2, 2]);
+    s = reducerHitung(s, { tipe: 'hapus', n: s.kejadian[0].n });
+    expect(s.sampelAntre.map((x) => x.perJenis.motor)).toEqual([1, 1]);
+  });
+  test('nilai manual tidak pernah ditimpa; hapusAntreManual kembali ke turunan', () => {
+    let s = reducerHitung(tonton(muat(), 100), {
+      tipe: 'awalZona',
+      nilai: { perJenis: awal({ motor: 1 }) },
+    });
+    s = reducerHitung(s, {
+      tipe: 'antre',
+      sampel: { menit: 0, t: 30, perJenis: awal({ motor: 9 }), otomatis: true },
+    });
+    expect(s.sampelAntre[0]).toMatchObject({ menit: 0 });
+    expect(s.sampelAntre[0].otomatis).toBeUndefined();
+    s = catat(s, 5, 'motor', 'masuk');
+    s = reducerHitung(s, { tipe: 'awalZona', nilai: { perJenis: awal({ motor: 4 }) } });
+    expect(s.sampelAntre[0].perJenis.motor).toBe(9);
+    expect(s.sampelAntre[1].perJenis.motor).toBe(5);
+    s = reducerHitung(s, { tipe: 'hapusAntreManual', menit: 0 });
+    expect(s.sampelAntre[0]).toMatchObject({ otomatis: true });
+    expect(s.sampelAntre[0].perJenis.motor).toBe(5);
+    expect(reducerHitung(s, { tipe: 'hapusAntreManual', menit: 0 })).toBe(s);
+  });
+  test('reset mengosongkan awalZona dan sampel; undo mengembalikan semuanya', () => {
+    let s = reducerHitung(tonton(muat(), 100), {
+      tipe: 'awalZona',
+      nilai: { perJenis: awal({ motor: 2 }) },
+    });
+    s = catat(s, 5, 'motor', 'masuk');
+    const sebelum = s;
+    s = reducerHitung(s, { tipe: 'reset' });
+    expect(s.awalZona).toBeNull();
+    expect(s.sampelAntre).toEqual([]);
+    expect(s.kejadian).toEqual([]);
+    s = reducerHitung(s, { tipe: 'undo' });
+    expect(s.awalZona).toEqual(sebelum.awalZona);
+    expect(s.sampelAntre).toEqual(sebelum.sampelAntre);
+  });
+  test('reset hanya awalZona (tanpa kejadian) tetap mengosongkan; benar-benar kosong tidak berubah', () => {
+    let s = reducerHitung(muat(), {
+      tipe: 'awalZona',
+      nilai: { perJenis: awal(), dilewati: true },
+    });
+    s = reducerHitung(s, { tipe: 'reset' });
+    expect(s.awalZona).toBeNull();
+    expect(reducerHitung(s, { tipe: 'reset' })).toBe(s);
+  });
+  test('muat: batas awal = waktu tercatat terjauh, sampel tersimpan tidak hilang', () => {
+    const sampel = [{ menit: 0, t: 30, perJenis: awal({ motor: 2 }), otomatis: true }];
+    const s = reducerHitung(keadaanAwal(), {
+      tipe: 'muat',
+      kejadian: [],
+      sampelAntre: sampel,
+      awalZona: { perJenis: awal({ motor: 2 }) },
+      durasi: 300,
+    });
+    expect(s.batasTonton).toBe(30);
+    expect(s.sampelAntre).toEqual(sampel);
   });
 });
