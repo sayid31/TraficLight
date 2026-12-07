@@ -1,0 +1,7 @@
+# Ditulis server (alat latih). Data latih tidak boleh masuk repo.
+rekaman/
+frame/
+berlabel/
+dataset/
+dataset.zip
+gt/

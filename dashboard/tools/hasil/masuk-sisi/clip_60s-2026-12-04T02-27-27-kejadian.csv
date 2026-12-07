@@ -1,0 +1,24 @@
+varian,waktu,detik,menit,arah,via,jenis,id_track,zona
+sisi-nyala,0:01.6,1.6,0,keluar,garis,motor,15,antrean timur
+sisi-nyala,0:01.8,1.8,0,keluar,garis,motor,30,antrean timur
+sisi-nyala,0:03.2,3.2,0,keluar,garis,motor,24,antrean timur
+sisi-nyala,0:03.5,3.5,0,masuk,sisi,mobil,39,antrean timur
+sisi-nyala,0:04.7,4.7,0,masuk,tepi,motor,49,antrean timur
+sisi-nyala,0:11.8,11.8,0,keluar,garis,motor,63,antrean timur
+sisi-nyala,0:12.8,12.8,0,masuk,sisi,truk,52,antrean timur
+sisi-nyala,0:24.2,24.2,0,masuk,tepi,mobil,94,antrean timur
+sisi-nyala,0:40.3,40.3,0,masuk,tepi,motor,129,antrean timur
+sisi-nyala,0:44.0,44,0,masuk,tepi,mobil,138,antrean timur
+sisi-nyala,0:53.1,53.1,0,masuk,sisi,motor,63,antrean timur
+sisi-nyala,0:53.5,53.5,0,masuk,tepi,mobil,166,antrean timur
+sisi-nyala,0:58.1,58.1,0,masuk,tepi,mobil,176,antrean timur
+sisi-mati,0:01.6,1.6,0,keluar,garis,motor,15,antrean timur
+sisi-mati,0:01.8,1.8,0,keluar,garis,motor,30,antrean timur
+sisi-mati,0:03.2,3.2,0,keluar,garis,motor,24,antrean timur
+sisi-mati,0:04.7,4.7,0,masuk,tepi,motor,49,antrean timur
+sisi-mati,0:11.8,11.8,0,keluar,garis,motor,63,antrean timur
+sisi-mati,0:24.2,24.2,0,masuk,tepi,mobil,94,antrean timur
+sisi-mati,0:40.3,40.3,0,masuk,tepi,motor,129,antrean timur
+sisi-mati,0:44.0,44,0,masuk,tepi,mobil,138,antrean timur
+sisi-mati,0:53.5,53.5,0,masuk,tepi,mobil,166,antrean timur
+sisi-mati,0:58.1,58.1,0,masuk,tepi,mobil,176,antrean timur

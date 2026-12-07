@@ -1,0 +1,61 @@
+{
+  "label": "sw-448-i4",
+  "skenario": "bun",
+  "runtime": "bun 1.4.4",
+  "H": 448,
+  "opsi": {
+    "intra": 4,
+    "inter": 0,
+    "mode": "sequential(bawaan)",
+    "opt": "all(bawaan)",
+    "inflight": 2
+  },
+  "msMuatModel": 340,
+  "frameDiproses": 300,
+  "frameGalat": 0,
+  "putaran": 1,
+  "selesaiKarena": "batas frame",
+  "detikTotal": 66.8,
+  "fpsE2E": 4.49,
+  "fpsE2EDariBuka": 4.47,
+  "inferMs": {
+    "rata": 204.5,
+    "p95": 241.3
+  },
+  "praMs": {
+    "rata": 18.1,
+    "p95": 21.8
+  },
+  "pascaMs": {
+    "rata": 0.09
+  },
+  "latensiRoundtripMs": {
+    "rata": 444.4,
+    "p95": 512.3
+  },
+  "jedaHasilMaksMs": 316,
+  "stallLebih5s": 0,
+  "rssMb": {
+    "awal": 35,
+    "puncakUtama": 327,
+    "akhirUtama": 309,
+    "puncakAnak": 0
+  },
+  "banding": {
+    "frameDibanding": 300,
+    "persenFrameDalam15Atau2": 72,
+    "selisihRata": 0.42,
+    "selisihAbsRata": 2.81,
+    "kotakOnnxRata": 25.89,
+    "kotakPythonRata": 25.25,
+    "kotakPythonCocokIoU90Persen": 49.9,
+    "kotakPythonCocokIoU50Persen": 77.3
+  },
+  "galatWorker": [],
+  "tutup": {
+    "msTerminate": 0.02429999999003485,
+    "catatan": "worker.terminate()",
+    "msTotalTutup": 33,
+    "rssSetelahTutupMb": 121
+  }
+}

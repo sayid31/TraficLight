@@ -1,0 +1,53 @@
+{
+ "nama": "uji_singkat",
+ "preset": "uji_singkat",
+ "konfig": null,
+ "keterangan": "uji singkat langkah 7: 4 algoritma x X 0,9 dan 1,05 + hibrida jam sibuk, seed 0, sensor ideal",
+ "definisi": {
+  "keterangan": "uji singkat langkah 7: 4 algoritma x X 0,9 dan 1,05 + hibrida jam sibuk, seed 0, sensor ideal",
+  "blok": [
+   {
+    "algoritma": [
+     "waktu_tetap",
+     "teraktuasi",
+     "max_pressure",
+     "hibrida"
+    ],
+    "permintaan": [
+     "x0.90",
+     "x1.05"
+    ],
+    "seed": [
+     0
+    ]
+   },
+   {
+    "algoritma": [
+     "hibrida"
+    ],
+    "permintaan": [
+     "jamsibuk"
+    ],
+    "seed": [
+     0
+    ]
+   }
+  ]
+ },
+ "seed_ganti": null,
+ "atur": {},
+ "jenis_seed": "evaluasi",
+ "akhir_s": 4200.0,
+ "pemanasan_s": 600.0,
+ "run": [
+  "waktu_tetap_x0.90_c84b57aa_s0",
+  "waktu_tetap_x1.05_32e55e1e_s0",
+  "teraktuasi_x0.90_1fcc01d7_s0",
+  "teraktuasi_x1.05_2ba2237f_s0",
+  "max_pressure_x0.90_0603b33f_s0",
+  "max_pressure_x1.05_9bfec967_s0",
+  "hibrida_x0.90_57ef878c_s0",
+  "hibrida_x1.05_72aa70b8_s0",
+  "hibrida_jamsibuk_7ee6b72d_s0"
+ ]
+}

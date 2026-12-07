@@ -1,0 +1,198 @@
+// Kontrak pesan WebSocket tampilan live (`/api/app/live/ws`). Tipe murni, tanpa impor runtime:
+// dipakai server (pengelola sesi) dan UI. Koordinat kotak dalam piksel gambar JPEG yang dikirim (lebar x tinggi).
+// Jumlah kotak = jumlah deteksi, BUKAN akurasi. Antrean % = persen pita, bukan meter.
+
+export type SumberLive = 'cctv' | 'rekaman';
+export type KeadaanLive = 'diam' | 'menghubungkan' | 'berjalan' | 'menyambung-ulang' | 'galat';
+export type ModeVideo = 'mse' | 'jpeg';
+/**
+ * `mse: true` = browser sanggup memutar fMP4 H.264 lewat MediaSource: server boleh mengirim VIDEO LANGSUNG (pesan
+ * biner) + pesan `deteksi` tanpa gambar. Tanpa `mse` (atau false) server memakai mode `jpeg` (pesan `frame`).
+ * Nonton bareng: satu sesi untuk seluruh server, banyak penonton. `mulai` untuk kamera yang sedang aktif = bergabung;
+ * kamera lain ditolak (`KAMERA_LAIN_AKTIF`) kecuali super-admin dengan `ganti: true` (semua penonton ikut pindah).
+ * `henti` hanya melepas penonton itu (penonton terakhir = sesi berhenti).
+ */
+export type PesanKlien =
+  | { t: 'mulai'; kameraId: string; sumber: SumberLive; mse?: boolean; ganti?: boolean }
+  | { t: 'henti' };
+export type KotakLive = {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  skor: number;
+  kelas: string;
+  id: number;
+  /**
+   * "Kotak terkunci" (27 Nov 2026): track yang lahir di tengah zona antrean dan bertumpuk dengan track yang sudah
+   * terkunci di zona. Tidak dihitung; UI menyembunyikannya kecuali saklar "Tampilkan semua kotak" nyala.
+   */
+  tersembunyi?: boolean;
+  /**
+   * Status warna kotak (30 Nov 2026, hanya tampilan; mengikuti ID pelacak, ID berganti = kembali 'luar'):
+   * 'luar' = belum masuk antrean (kuning), 'antrean' = di dalam antrean (biru), 'keluar' = melintasi garis berhenti
+   * ke arah keluar (hijau, memudar sesuai `pudar` 1 -> 0 selama ±3 dtk). Tanpa bidang ini klien memakai kuning.
+   */
+  status?: 'luar' | 'antrean' | 'keluar';
+  pudar?: number;
+};
+type TitikLive = [number, number];
+/**
+ * Geometri penanda versi aktif yang dipakai sesi (30 Nov 2026), koordinat ternormalisasi 0..1 terhadap frame video
+ * (tanpa URL/gambar). Dikirim ke SEMUA penonton lewat pesan `penanda`.
+ */
+export type GarisPenandaLive = { a: TitikLive; b: TitikLive; dari: TitikLive };
+export type PenandaLive = {
+  kaki: {
+    nama: string;
+    zonaAntrean: TitikLive[];
+    garisBerhenti: GarisPenandaLive;
+    garisMasuk?: GarisPenandaLive;
+    zonaKeluar?: TitikLive[];
+  }[];
+  areaLain: TitikLive[][];
+};
+export type JumlahJenisLive = { total: number; perKelas: Record<string, number> };
+/**
+ * Antrean metode input-output satu kaki (27 Nov 2026): lintas garis masuk ke arah zona dikurangi lintas garis berhenti
+ * ke arah keluar, per jenis (suara terbanyak per track), mulai dari nilai awal = yang terlihat di zona saat sesi
+ * mulai/tersambung ulang. Tidak pernah negatif. `awal` null = nilai awal masih disiapkan (total = yang terlihat).
+ * `koreksiTerakhir` = epoch ms penyesuaian otomatis terakhir saat zona tampak kosong. Jumlah kotak, bukan akurasi.
+ */
+export type AntreanIoLive = JumlahJenisLive & {
+  awal: JumlahJenisLive | null;
+  koreksiTerakhir: number | null;
+  jumlahKoreksi: number;
+  selisihBesar: boolean;
+  /**
+   * Rumus yang tampil di kartu (1 Des 2026): total = awal + masuk - keluar + penyesuaian. `masuk`/`keluar` dihitung
+   * SEJAK nilai awal, sekali per track (masuk bisa lewat garis masuk, sisi zona, atau lahir dekat tepi masuk:
+   * `masukSisi` = bagian yang bukan lewat garis). `penyesuaian` = koreksi otomatis/pembulatan ke 0 per jenis.
+   * `masukMacet` = masuk 0 lebih dari 2 menit sejak nilai awal padahal ada yang keluar. Semua opsional (klien lama).
+   */
+  masuk?: number;
+  keluar?: number;
+  masukPerKelas?: Record<string, number>;
+  keluarPerKelas?: Record<string, number>;
+  masukSisi?: number;
+  penyesuaian?: number;
+  masukMacet?: boolean;
+  awalMs?: number | null;
+};
+/** Satu kaki (zona antrean): `antreanIo` null bila kaki ini belum punya garis masuk antrean. */
+export type KakiLive = {
+  nama: string;
+  antreanIo: AntreanIoLive | null;
+  /** Pembanding: kendaraan yang terlihat di zona antrean ini sekarang. */
+  terlihat: JumlahJenisLive;
+  /** Antrean % dari LATAR (pembanding sejak 1 Des 2026; null bila tak ada latar). */
+  antreanPersen: number | null;
+  /** Antrean % dari KOTAK terdeteksi (utama; 20 pita dari garis berhenti, celah 1 pita). */
+  antreanKotakPersen?: number | null;
+};
+/**
+ * Hitungan per frame. Dengan penanda (26 Nov 2026): `totalDiZona`, `perKelasDiZona`, `menunggu` = zona ANTREAN saja
+ * (tanpa "area lain", yang tampil terpisah di `areaLain` sebagai pembanding). Tanpa penanda: jumlah semua kotak.
+ * `masuk`/`keluar` kumulatif sejak sesi dimulai:
+ *   - `adaGarisMasuk` true: masuk = lintas garis masuk antrean ke arah zona, keluar = lintas garis berhenti ke arah
+ *     keluar; tiap kendaraan (track) sekali per garis, hanya track yang terlihat >= 3 frame;
+ *   - `adaGarisMasuk` false/tidak ada: cara lama (jumlah lintas semua garis per arah Python).
+ * Semua angka = jumlah kotak/track terdeteksi, BUKAN jumlah kendaraan sebenarnya dan bukan akurasi.
+ */
+export type HitunganLive = {
+  perKelasDiZona: Record<string, number>;
+  totalDiZona: number;
+  masuk: number;
+  keluar: number;
+  menunggu: number;
+  /** Antrean % dari LATAR (pembanding sejak 1 Des 2026; null bila tak ada latar/penanda). */
+  antreanPersen: number | null;
+  /** Antrean % dari KOTAK (utama; maksimum antar kaki; null/tidak ada tanpa penanda). Persen pita, bukan meter. */
+  antreanKotakPersen?: number | null;
+  adaPenanda: boolean;
+  /** Ada garis masuk antrean di penanda (hanya bila ada penanda). */
+  adaGarisMasuk?: boolean;
+  /** Rincian `masuk`/`keluar` per kelas (hanya bila ada penanda). */
+  masukPerKelas?: Record<string, number>;
+  keluarPerKelas?: Record<string, number>;
+  /** Zona selain zona antrean (mis. "area lain"), hanya pembanding; tidak dijumlah ke `totalDiZona`. */
+  areaLain?: { total: number; perKelas: Record<string, number> };
+  /** Keterangan gambar latar kamera CCTV (hanya bila kamera punya penanda). */
+  latar?: InfoLatarLive;
+  /** Per kaki (zona antrean), hanya bila ada penanda. */
+  kaki?: KakiLive[];
+  /** Jumlah antrean input-output semua kaki yang punya garis masuk; null = tidak ada kaki bergaris masuk. */
+  antreanIo?: JumlahJenisLive | null;
+  /** Jumlah kotak terkunci (disembunyikan, tidak dihitung) pada frame ini. */
+  kotakTersembunyi?: number;
+  /** Lintasan keluar (garis berhenti) baru pada frame ini; klien mengedipkan garis berhenti ±0,5 dtk bila > 0. */
+  keluarBaru?: number;
+};
+/**
+ * Gambar latar antrean: `ditulis` = ISO waktu dibuat (klien menghitung umur dan tanda basi > 6 jam);
+ * `cocok` false = tidak dipakai (mis. ukuran beda dengan frame live), alasan di `pesan`.
+ */
+export type InfoLatarLive = {
+  ada: boolean;
+  cocok: boolean;
+  ditulis: string | null;
+  pesan: string | null;
+};
+export type PesanServer =
+  | {
+      t: 'status';
+      keadaan: KeadaanLive;
+      kameraId: string | null;
+      sumber: SumberLive | null;
+      fps: number;
+      peringatanFps: boolean;
+      percobaanSambung: number;
+      pesan?: string;
+      /** Jumlah penonton sesi ini (0 saat diam). */
+      penonton?: number;
+      /** Nama kamera aktif (dari daftar CCTV; bukan alamat). */
+      kameraNama?: string;
+    }
+  | {
+      t: 'frame';
+      seq: number;
+      pts: number;
+      lebar: number;
+      tinggi: number;
+      jpegBase64: string;
+      kotak: KotakLive[];
+      hitungan: HitunganLive;
+      fps: number;
+      latensiMs: number;
+    }
+  /**
+   * Dikirim SEBELUM pesan biner pertama (dan setiap kali aliran video dimulai ulang, mis. sumber tersambung ulang:
+   * klien harus membangun ulang MediaSource). Mode `mse`: pesan biner = potongan fMP4 (pertama = init segment).
+   * Mode `jpeg`: tidak ada pesan biner; gambar ada di pesan `frame`. Koordinat kotak = piksel `lebar` x `tinggi`.
+   */
+  | { t: 'video'; mode: ModeVideo; mime: string; lebar: number; tinggi: number }
+  /**
+   * Penanda versi aktif sesi (opsional untuk klien lama yang mengabaikan pesan ini): dikirim saat sesi mulai, saat
+   * penonton bergabung, dan saat sumber tersambung ulang. `penanda` null = kamera tanpa penanda.
+   */
+  | { t: 'penanda'; kameraId: string; penanda: PenandaLive | null }
+  /**
+   * Hasil deteksi mode `mse` (tanpa gambar). `pts` = detik pada garis waktu video yang dikirim (sama dengan
+   * `video.currentTime` klien); -1 bila tidak diketahui (gambar kotak terbaru saja).
+   */
+  | {
+      t: 'deteksi';
+      seq: number;
+      pts: number;
+      kotak: KotakLive[];
+      hitungan: HitunganLive;
+      fps: number;
+      latensiMs: number;
+    }
+  /** `kameraAktif` hanya pada `KAMERA_LAIN_AKTIF`: kamera yang sedang ditayangkan (id + nama, tanpa alamat). */
+  | {
+      t: 'galat';
+      kode: string;
+      pesan: string;
+      kameraAktif?: { id: string; sumber: SumberLive; nama: string | null };
+    };

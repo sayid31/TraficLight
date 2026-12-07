@@ -1,0 +1,82 @@
+{
+  "lines": [
+    {
+      "name": "timur",
+      "catatan": "Garis henti zona antrean timur, diperpanjang ke kiri (12 Nov 2026) sampai menutup lajur kiri zona (kendaraan menjauhi persimpangan); segaris dengan garis lama (890,349)-(1065,375). 'from' = sisi antrean.",
+      "a": [
+        715,
+        323
+      ],
+      "b": [
+        1065,
+        375
+      ],
+      "from": [
+        984,
+        248
+      ]
+    }
+  ],
+  "zones": [
+    {
+      "name": "antrean timur",
+      "garis_henti": "timur",
+      "points": [
+        [
+          892,
+          340
+        ],
+        [
+          901,
+          165
+        ],
+        [
+          989,
+          170
+        ],
+        [
+          1062,
+          366
+        ]
+      ]
+    },
+    {
+      "name": "area lain",
+      "catatan": "Disetujui pengguna 12 Nov 2026. Jalan di depan kamera + lajur di kiri zona antrean timur (x 712-899, y 165-357). Tidak tumpang tindih dengan zona antrean timur (tepi kanan lajur 2 px di kiri tepi zona).",
+      "points": [
+        [0, 262],
+        [100, 302],
+        [200, 343],
+        [300, 377],
+        [400, 393],
+        [540, 398],
+        [640, 370],
+        [712, 348],
+        [738, 290],
+        [782, 217],
+        [800, 190],
+        [812, 165],
+        [899, 165],
+        [890, 340],
+        [890, 357],
+        [1065, 383],
+        [1060, 440],
+        [1067, 487],
+        [1093, 527],
+        [1147, 567],
+        [1150, 573],
+        [0, 573]
+      ]
+    }
+  ],
+  "privasi": {
+    "catatan": "Disetujui pengguna 12 Nov 2026. Lingkaran overlay wajah (kanan atas) diburamkan pada semua frame yang diekspor/diunggah",
+    "lingkaran_wajah": [
+      {
+        "pusat": [1066, 76],
+        "jari2": 80
+      }
+    ]
+  },
+  "margin_abu_px": 40
+}

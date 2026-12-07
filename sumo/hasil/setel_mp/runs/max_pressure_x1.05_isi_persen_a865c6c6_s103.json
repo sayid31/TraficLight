@@ -1,0 +1,203 @@
+{
+ "label": "max_pressure_x1.05_isi_persen_a865c6c6_s103",
+ "algoritma": "max_pressure",
+ "param_algoritma": {
+  "satuan": "isi_persen",
+  "ambang_histeresis": 10.0,
+  "belok_kiri_ikut_lampu": true,
+  "pindah_bila_kosong": true,
+  "tahan_bila_mengalir": false
+ },
+ "rute": "C:\\Users\\Muhamad Sayid\\Documents\\TraficLight\\sumo\\rute\\permintaan_x1.05_simetris_utama_s103.rou.xml",
+ "varian": "ikut_lampu",
+ "akhir_s": 4200.0,
+ "pemanasan_s": 600.0,
+ "seed_sumo": 103,
+ "resolusi_lateral": 0.8,
+ "zona": {
+  "jenis": "kamera",
+  "panjang_m": 30.0
+ },
+ "galat": "ideal",
+ "param_lampu": {
+  "hijau_min": 10.0,
+  "hijau_maks": 60.0,
+  "kuning": 3.0,
+  "semua_merah": 2.0,
+  "interval_keputusan": 5.0,
+  "merah_maks": 150.0
+ },
+ "detik_nyata": 87.5,
+ "metrik": {
+  "kendaraan_dinilai": 4439,
+  "kendaraan_tanpa_data": 0,
+  "tundaan_rata_s": 104.75041676053165,
+  "tunggu_p95_s": 176.74100000000024,
+  "tunggu_rata_s": 82.79344221671548,
+  "antrean_terpanjang_m": 134.70971200200466,
+  "antrean_terpanjang_per_kaki_m": {
+   "U": 92.83955359490551,
+   "T": 134.70971200200466,
+   "S": 131.54177058650117,
+   "B": 114.15221122840842
+  },
+  "antrean_rata_per_kaki_m": {
+   "U": 37.387587883948996,
+   "T": 38.467885831920235,
+   "S": 55.398786648379904,
+   "B": 40.3875364036396
+  },
+  "lolos_per_jam": 4416.0,
+  "lolos_per_jam_per_kaki": {
+   "U": 1157.0,
+   "T": 1103.0,
+   "S": 1126.0,
+   "B": 1030.0
+  },
+  "teleport": 0,
+  "tabrakan_statistik": 8,
+  "tabrakan_kendaraan_langkah": 16
+ },
+ "metrik_per_kaki": {
+  "U": {
+   "kendaraan_dinilai": 1168,
+   "kendaraan_tanpa_data": 0,
+   "tundaan_rata_s": 91.16403253424657,
+   "tunggu_p95_s": 144.639,
+   "tunggu_rata_s": 71.31530821917808,
+   "merah_terlama_teramati_s": 137.0,
+   "antrean_terpanjang_m": 92.83955359490551
+  },
+  "T": {
+   "kendaraan_dinilai": 1156,
+   "kendaraan_tanpa_data": 0,
+   "tundaan_rata_s": 92.1102249134948,
+   "tunggu_p95_s": 152.035,
+   "tunggu_rata_s": 72.20924740484429,
+   "merah_terlama_teramati_s": 150.0,
+   "antrean_terpanjang_m": 134.70971200200466
+  },
+  "S": {
+   "kendaraan_dinilai": 1102,
+   "kendaraan_tanpa_data": 0,
+   "tundaan_rata_s": 134.00389292196007,
+   "tunggu_p95_s": 222.39150000000004,
+   "tunggu_rata_s": 106.50279491833031,
+   "merah_terlama_teramati_s": 140.0,
+   "antrean_terpanjang_m": 131.54177058650117
+  },
+  "B": {
+   "kendaraan_dinilai": 1013,
+   "kendaraan_tanpa_data": 0,
+   "tundaan_rata_s": 103.01658440276407,
+   "tunggu_p95_s": 167.528,
+   "tunggu_rata_s": 82.31376110562685,
+   "merah_terlama_teramati_s": 150.0,
+   "antrean_terpanjang_m": 114.15221122840842
+  }
+ },
+ "keadilan_kaki": {
+  "kaki_terburuk": "S",
+  "tundaan_kaki_terburuk_s": 134.00389292196007,
+  "kaki_terbaik": "U",
+  "tundaan_kaki_terbaik_s": 91.16403253424657,
+  "rasio_tundaan_kaki": 1.4699206386205035,
+  "kendaraan_tanpa_kaki": 0
+ },
+ "kekekalan": {
+  "dibangkitkan_sampai_langkah_akhir": 5178,
+  "berangkat": 5178,
+  "tiba": 4967,
+  "di_jaringan": 211,
+  "belum_masuk": 0,
+  "selisih": 0,
+  "t_akhir": 4200.0
+ },
+ "lampu": {
+  "perpindahan": 139,
+  "keputusan_algoritma": 559,
+  "pindah_per_alasan": {
+   "algoritma": 137,
+   "merah_maks": 2
+  },
+  "hijau_rata_per_kaki_s": {
+   "U": 25.085714285714285,
+   "T": 25.571428571428573,
+   "S": 26.228571428571428,
+   "B": 23.529411764705884
+  },
+  "merah_terlama_teramati_s": 150.0,
+  "hijau_min_teramati_s": 10.0,
+  "hijau_maks_teramati_s": 55.0
+ },
+ "diagnosa_sensor": {
+  "keterangan": "setelah pemanasan; antrean sebenarnya dipotong panjang zona; keluar sensor vs lewat garis henti",
+  "selisih_antrean_rata_m": {
+   "U": 0.0,
+   "T": 0.0,
+   "S": 0.004074950324351016,
+   "B": 0.0
+  },
+  "rasio_keluar_sensor": {
+   "U": 1.0,
+   "T": 1.0,
+   "S": 1.0008880994671403,
+   "B": 0.9990291262135922
+  }
+ },
+ "statistik_sumo": {
+  "vehicles": {
+   "loaded": "5179",
+   "inserted": "5178",
+   "running": "211",
+   "waiting": "0"
+  },
+  "teleports": {
+   "total": "0",
+   "jam": "0",
+   "yield": "0",
+   "wrongLane": "0"
+  },
+  "safety": {
+   "collisions": "8",
+   "emergencyStops": "0",
+   "emergencyBraking": "3"
+  }
+ },
+ "sel": {
+  "algoritma": "max_pressure",
+  "permintaan": "x1.05",
+  "belok_kiri": "ikut_lampu",
+  "zona": "kamera",
+  "skema": "simetris",
+  "komposisi": "utama",
+  "satuan": "isi_persen",
+  "ambang_histeresis": 10.0,
+  "wt_kejenuhan": null,
+  "hibrida_x": null,
+  "hibrida_y": null,
+  "macet_per_kaki": null,
+  "p_motor": 1.0,
+  "derau_persen": 0.0,
+  "bias_kaki": "",
+  "tau_deteksi_s": null,
+  "pindah_bila_kosong": true,
+  "tahan_bila_mengalir": false
+ },
+ "pelari": {
+  "id_run": "max_pressure_x1.05_isi_persen_a865c6c6_s103",
+  "id_sel": "max_pressure_x1.05_isi_persen_a865c6c6",
+  "seed": 103,
+  "pid": 41936,
+  "selesai": "2026-11-17 10:17:59",
+  "mode_awal": null,
+  "ganti_mode": [],
+  "jumlah_ganti_mode": 0,
+  "detik_macet_setelah_pemanasan": null,
+  "keputusan_setelah_pemanasan": 492,
+  "keputusan_antrean_hijau_kosong": 123,
+  "tahan_saat_antrean_hijau_kosong": 73,
+  "pindah_aturan_k20": 4,
+  "tahan_masih_mengalir": 0
+ }
+}

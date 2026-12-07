@@ -1,0 +1,90 @@
+{
+ "nama": "setel_hibrida",
+ "preset": "setel_hibrida",
+ "konfig": null,
+ "keterangan": "penyetelan tahap 2 (K19): waktu tetap + hibrida macet_per_kaki {true, false}; X 0,9, X 1,05, jam sibuk; seed 100-104, sensor ideal; varian MP dari --atur (bawaan a)",
+ "definisi": {
+  "keterangan": "penyetelan tahap 2 (K19): waktu tetap + hibrida macet_per_kaki {true, false}; X 0,9, X 1,05, jam sibuk; seed 100-104, sensor ideal; varian MP dari --atur (bawaan a)",
+  "blok": [
+   {
+    "algoritma": "waktu_tetap"
+   },
+   {
+    "algoritma": "hibrida",
+    "macet_per_kaki": [
+     true,
+     false
+    ]
+   }
+  ],
+  "bawaan_blok": {
+   "permintaan": [
+    "x0.90",
+    "x1.05",
+    "jamsibuk"
+   ],
+   "seed": [
+    100,
+    101,
+    102,
+    103,
+    104
+   ]
+  }
+ },
+ "seed_ganti": null,
+ "atur": {
+  "satuan": "isi_persen"
+ },
+ "bawaan": {},
+ "jenis_seed": "penyetelan",
+ "akhir_s": 4200.0,
+ "pemanasan_s": 600.0,
+ "run": [
+  "waktu_tetap_x0.90_c84b57aa_s100",
+  "waktu_tetap_x0.90_c84b57aa_s101",
+  "waktu_tetap_x0.90_c84b57aa_s102",
+  "waktu_tetap_x0.90_c84b57aa_s103",
+  "waktu_tetap_x0.90_c84b57aa_s104",
+  "waktu_tetap_x1.05_32e55e1e_s100",
+  "waktu_tetap_x1.05_32e55e1e_s101",
+  "waktu_tetap_x1.05_32e55e1e_s102",
+  "waktu_tetap_x1.05_32e55e1e_s103",
+  "waktu_tetap_x1.05_32e55e1e_s104",
+  "waktu_tetap_jamsibuk_af091a6b_s100",
+  "waktu_tetap_jamsibuk_af091a6b_s101",
+  "waktu_tetap_jamsibuk_af091a6b_s102",
+  "waktu_tetap_jamsibuk_af091a6b_s103",
+  "waktu_tetap_jamsibuk_af091a6b_s104",
+  "hibrida_x0.90_isi_persen_e873143c_s100",
+  "hibrida_x0.90_isi_persen_e873143c_s101",
+  "hibrida_x0.90_isi_persen_e873143c_s102",
+  "hibrida_x0.90_isi_persen_e873143c_s103",
+  "hibrida_x0.90_isi_persen_e873143c_s104",
+  "hibrida_x0.90_isi_persen_ae98ff42_s100",
+  "hibrida_x0.90_isi_persen_ae98ff42_s101",
+  "hibrida_x0.90_isi_persen_ae98ff42_s102",
+  "hibrida_x0.90_isi_persen_ae98ff42_s103",
+  "hibrida_x0.90_isi_persen_ae98ff42_s104",
+  "hibrida_x1.05_isi_persen_8a5ba5cb_s100",
+  "hibrida_x1.05_isi_persen_8a5ba5cb_s101",
+  "hibrida_x1.05_isi_persen_8a5ba5cb_s102",
+  "hibrida_x1.05_isi_persen_8a5ba5cb_s103",
+  "hibrida_x1.05_isi_persen_8a5ba5cb_s104",
+  "hibrida_x1.05_isi_persen_704620c5_s100",
+  "hibrida_x1.05_isi_persen_704620c5_s101",
+  "hibrida_x1.05_isi_persen_704620c5_s102",
+  "hibrida_x1.05_isi_persen_704620c5_s103",
+  "hibrida_x1.05_isi_persen_704620c5_s104",
+  "hibrida_jamsibuk_isi_persen_db228282_s100",
+  "hibrida_jamsibuk_isi_persen_db228282_s101",
+  "hibrida_jamsibuk_isi_persen_db228282_s102",
+  "hibrida_jamsibuk_isi_persen_db228282_s103",
+  "hibrida_jamsibuk_isi_persen_db228282_s104",
+  "hibrida_jamsibuk_isi_persen_576d3033_s100",
+  "hibrida_jamsibuk_isi_persen_576d3033_s101",
+  "hibrida_jamsibuk_isi_persen_576d3033_s102",
+  "hibrida_jamsibuk_isi_persen_576d3033_s103",
+  "hibrida_jamsibuk_isi_persen_576d3033_s104"
+ ]
+}

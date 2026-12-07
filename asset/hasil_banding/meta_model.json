@@ -1,0 +1,170 @@
+{
+  "yolo26n|utuh_imgsz640": {
+    "status": "berhasil",
+    "lisensi": "AGPL-3.0",
+    "sumber_lisensi": "METADATA ultralytics-8.4.210 (License: AGPL-3.0); bobot yolo26*/rtdetr-l dari rilis ultralytics/assets, AGPL-3.0 menurut README ultralytics (dari ingatan, tidak dibaca ulang)",
+    "versi_paket": "ultralytics 8.4.210; torch 2.15.0+cpu (8 thread)",
+    "detik_muat_model": 5.4,
+    "spec": {
+      "model": "yolo26n",
+      "varian": "utuh_imgsz640",
+      "jenis": "ultralytics",
+      "bobot": "yolo26n.pt",
+      "imgsz": 640,
+      "mode": "utuh"
+    },
+    "n_frame": 20,
+    "device": "cpu"
+  },
+  "yolo26s|utuh_imgsz640": {
+    "status": "berhasil",
+    "lisensi": "AGPL-3.0",
+    "sumber_lisensi": "METADATA ultralytics-8.4.210 (License: AGPL-3.0); bobot yolo26*/rtdetr-l dari rilis ultralytics/assets, AGPL-3.0 menurut README ultralytics (dari ingatan, tidak dibaca ulang)",
+    "versi_paket": "ultralytics 8.4.210; torch 2.15.0+cpu (8 thread)",
+    "detik_muat_model": 0.1,
+    "spec": {
+      "model": "yolo26s",
+      "varian": "utuh_imgsz640",
+      "jenis": "ultralytics",
+      "bobot": "yolo26s.pt",
+      "imgsz": 640,
+      "mode": "utuh"
+    },
+    "n_frame": 20,
+    "device": "cpu"
+  },
+  "yolo26s|utuh_imgsz1280": {
+    "status": "berhasil",
+    "lisensi": "AGPL-3.0",
+    "sumber_lisensi": "METADATA ultralytics-8.4.210 (License: AGPL-3.0); bobot yolo26*/rtdetr-l dari rilis ultralytics/assets, AGPL-3.0 menurut README ultralytics (dari ingatan, tidak dibaca ulang)",
+    "versi_paket": "ultralytics 8.4.210; torch 2.15.0+cpu (8 thread)",
+    "detik_muat_model": 0.1,
+    "spec": {
+      "model": "yolo26s",
+      "varian": "utuh_imgsz1280",
+      "jenis": "ultralytics",
+      "bobot": "yolo26s.pt",
+      "imgsz": 1280,
+      "mode": "utuh"
+    },
+    "n_frame": 20,
+    "device": "cpu"
+  },
+  "yolo26s|potong_zona_3x_imgsz864": {
+    "status": "berhasil",
+    "lisensi": "AGPL-3.0",
+    "sumber_lisensi": "METADATA ultralytics-8.4.210 (License: AGPL-3.0); bobot yolo26*/rtdetr-l dari rilis ultralytics/assets, AGPL-3.0 menurut README ultralytics (dari ingatan, tidak dibaca ulang)",
+    "versi_paket": "ultralytics 8.4.210; torch 2.15.0+cpu (8 thread)",
+    "detik_muat_model": 0.1,
+    "spec": {
+      "model": "yolo26s",
+      "varian": "potong_zona_3x_imgsz864",
+      "jenis": "ultralytics",
+      "bobot": "yolo26s.pt",
+      "imgsz": 864,
+      "mode": "potong",
+      "skala": 3.0
+    },
+    "n_frame": 20,
+    "device": "cpu"
+  },
+  "yolo26s|ubin320_tumpang0.2_imgsz640+utuh640_nms_ios0.5": {
+    "status": "berhasil",
+    "lisensi": "AGPL-3.0",
+    "sumber_lisensi": "METADATA ultralytics-8.4.210 (License: AGPL-3.0); bobot yolo26*/rtdetr-l dari rilis ultralytics/assets, AGPL-3.0 menurut README ultralytics (dari ingatan, tidak dibaca ulang)",
+    "versi_paket": "ultralytics 8.4.210; torch 2.15.0+cpu (8 thread)",
+    "detik_muat_model": 0.1,
+    "spec": {
+      "model": "yolo26s",
+      "varian": "ubin320_tumpang0.2_imgsz640+utuh640_nms_ios0.5",
+      "jenis": "ultralytics",
+      "bobot": "yolo26s.pt",
+      "imgsz": 640,
+      "mode": "ubin",
+      "ubin": 320,
+      "tumpang": 0.2,
+      "ambang_nms": 0.5
+    },
+    "n_frame": 20,
+    "device": "cpu"
+  },
+  "rtdetr-l|utuh_imgsz640": {
+    "status": "berhasil",
+    "lisensi": "AGPL-3.0",
+    "sumber_lisensi": "METADATA ultralytics-8.4.210 (License: AGPL-3.0); bobot yolo26*/rtdetr-l dari rilis ultralytics/assets, AGPL-3.0 menurut README ultralytics (dari ingatan, tidak dibaca ulang)",
+    "versi_paket": "ultralytics 8.4.210; torch 2.15.0+cpu (8 thread)",
+    "detik_muat_model": 0.3,
+    "spec": {
+      "model": "rtdetr-l",
+      "varian": "utuh_imgsz640",
+      "jenis": "ultralytics",
+      "bobot": "rtdetr-l.pt",
+      "imgsz": 640,
+      "mode": "utuh"
+    },
+    "n_frame": 20,
+    "device": "cpu"
+  },
+  "PekingU/rtdetr_v2_r18vd|utuh_640x640": {
+    "status": "berhasil",
+    "lisensi": "Apache-2.0",
+    "sumber_lisensi": "kartu model Hugging Face PekingU/rtdetr_v2_r18vd (license: apache-2.0); transformers Apache-2.0 (METADATA)",
+    "versi_paket": "transformers 5.23.0, torch 2.15.0+cpu; torch 2.15.0+cpu (8 thread)",
+    "detik_muat_model": 7.5,
+    "spec": {
+      "model": "PekingU/rtdetr_v2_r18vd",
+      "varian": "utuh_640x640",
+      "jenis": "hf",
+      "hf_id": "PekingU/rtdetr_v2_r18vd"
+    },
+    "n_frame": 20,
+    "device": "cpu"
+  },
+  "rfdetr-small|utuh_res512": {
+    "status": "berhasil",
+    "lisensi": "Apache-2.0",
+    "sumber_lisensi": "METADATA rfdetr-1.12.1 (License: Apache License 2.0) dan ModelConfig.license 'Apache-2.0' untuk ukuran small/medium",
+    "versi_paket": "rfdetr 1.12.1; torch 2.15.0+cpu (8 thread)",
+    "detik_muat_model": 6.2,
+    "spec": {
+      "model": "rfdetr-small",
+      "varian": "utuh_res512",
+      "jenis": "rfdetr",
+      "kelas_rf": "RFDETRSmall"
+    },
+    "n_frame": 20,
+    "device": "cpu"
+  },
+  "rfdetr-medium|utuh_res576": {
+    "status": "berhasil",
+    "lisensi": "Apache-2.0",
+    "sumber_lisensi": "METADATA rfdetr-1.12.1 (License: Apache License 2.0) dan ModelConfig.license 'Apache-2.0' untuk ukuran small/medium",
+    "versi_paket": "rfdetr 1.12.1; torch 2.15.0+cpu (8 thread)",
+    "detik_muat_model": 5.3,
+    "spec": {
+      "model": "rfdetr-medium",
+      "varian": "utuh_res576",
+      "jenis": "rfdetr",
+      "kelas_rf": "RFDETRMedium"
+    },
+    "n_frame": 20,
+    "device": "cpu"
+  },
+  "yolo26s|utuh_imgsz960": {
+    "status": "berhasil",
+    "lisensi": "AGPL-3.0",
+    "sumber_lisensi": "METADATA ultralytics-8.4.210 (License: AGPL-3.0); bobot yolo26*/rtdetr-l dari rilis ultralytics/assets, AGPL-3.0 menurut README ultralytics (dari ingatan, tidak dibaca ulang)",
+    "versi_paket": "ultralytics 8.4.210; torch 2.15.0+cpu (8 thread)",
+    "detik_muat_model": 5.3,
+    "spec": {
+      "model": "yolo26s",
+      "varian": "utuh_imgsz960",
+      "jenis": "ultralytics",
+      "bobot": "yolo26s.pt",
+      "imgsz": 960,
+      "mode": "utuh"
+    },
+    "n_frame": 20,
+    "device": "cpu"
+  }
+}

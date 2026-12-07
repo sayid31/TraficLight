@@ -1,0 +1,366 @@
+{
+  "dibuat": "2026-12-04T02:27:27.683Z",
+  "catatan": "Angka pembanding, bukan akurasi (tanpa hitungan manual).",
+  "klip": "clip_60s",
+  "penanda": "asset/config.json + garis masuk sintetis",
+  "model": {
+    "id": "bawaan",
+    "berkas": "yolo26s-448x960-nms.onnx"
+  },
+  "putarUlang": {
+    "stride": 3,
+    "fpsVideo": 30,
+    "fpsEfektif": 10,
+    "frame": 600,
+    "durasiKlipDetik": 60,
+    "durasiProsesDetik": 88.7,
+    "dedup": true,
+    "catatan": "stride tetap (bukan live ±5 fps); target 10 fps"
+  },
+  "varian": [
+    {
+      "nama": "sisi-nyala",
+      "masukSisi": true,
+      "tabel": {
+        "baris": [
+          {
+            "menit": 0,
+            "jenis": "mobil",
+            "masukGaris": 1,
+            "masukSisi": 1,
+            "masukTepi": 4,
+            "keluar": 0,
+            "antre": 5
+          },
+          {
+            "menit": 0,
+            "jenis": "motor",
+            "masukGaris": 0,
+            "masukSisi": 1,
+            "masukTepi": 2,
+            "keluar": 4,
+            "antre": 1
+          },
+          {
+            "menit": 0,
+            "jenis": "truk",
+            "masukGaris": 0,
+            "masukSisi": 1,
+            "masukTepi": 0,
+            "keluar": 0,
+            "antre": 0
+          }
+        ],
+        "menitAntre": [
+          0
+        ],
+        "menitPenuh": [
+          0
+        ],
+        "menitParsial": []
+      },
+      "kejadian": [
+        {
+          "detik": 1.6,
+          "menit": 0,
+          "arah": "keluar",
+          "via": "garis",
+          "jenis": "motor",
+          "id": 15,
+          "zona": "antrean timur"
+        },
+        {
+          "detik": 1.8,
+          "menit": 0,
+          "arah": "keluar",
+          "via": "garis",
+          "jenis": "motor",
+          "id": 30,
+          "zona": "antrean timur"
+        },
+        {
+          "detik": 3.2,
+          "menit": 0,
+          "arah": "keluar",
+          "via": "garis",
+          "jenis": "motor",
+          "id": 24,
+          "zona": "antrean timur"
+        },
+        {
+          "detik": 3.5,
+          "menit": 0,
+          "arah": "masuk",
+          "via": "sisi",
+          "jenis": "mobil",
+          "id": 39,
+          "zona": "antrean timur"
+        },
+        {
+          "detik": 4.7,
+          "menit": 0,
+          "arah": "masuk",
+          "via": "tepi",
+          "jenis": "motor",
+          "id": 49,
+          "zona": "antrean timur"
+        },
+        {
+          "detik": 6.4,
+          "menit": 0,
+          "arah": "masuk",
+          "via": "garis",
+          "jenis": "mobil",
+          "id": 51,
+          "zona": "antrean timur"
+        },
+        {
+          "detik": 11.8,
+          "menit": 0,
+          "arah": "keluar",
+          "via": "garis",
+          "jenis": "motor",
+          "id": 63,
+          "zona": "antrean timur"
+        },
+        {
+          "detik": 12.8,
+          "menit": 0,
+          "arah": "masuk",
+          "via": "sisi",
+          "jenis": "truk",
+          "id": 52,
+          "zona": "antrean timur"
+        },
+        {
+          "detik": 24.2,
+          "menit": 0,
+          "arah": "masuk",
+          "via": "tepi",
+          "jenis": "mobil",
+          "id": 94,
+          "zona": "antrean timur"
+        },
+        {
+          "detik": 40.3,
+          "menit": 0,
+          "arah": "masuk",
+          "via": "tepi",
+          "jenis": "motor",
+          "id": 129,
+          "zona": "antrean timur"
+        },
+        {
+          "detik": 44,
+          "menit": 0,
+          "arah": "masuk",
+          "via": "tepi",
+          "jenis": "mobil",
+          "id": 138,
+          "zona": "antrean timur"
+        },
+        {
+          "detik": 53.1,
+          "menit": 0,
+          "arah": "masuk",
+          "via": "sisi",
+          "jenis": "motor",
+          "id": 63,
+          "zona": "antrean timur"
+        },
+        {
+          "detik": 53.5,
+          "menit": 0,
+          "arah": "masuk",
+          "via": "tepi",
+          "jenis": "mobil",
+          "id": 166,
+          "zona": "antrean timur"
+        },
+        {
+          "detik": 58.1,
+          "menit": 0,
+          "arah": "masuk",
+          "via": "tepi",
+          "jenis": "mobil",
+          "id": 176,
+          "zona": "antrean timur"
+        }
+      ],
+      "total": {
+        "masukGaris": 1,
+        "masukSisi": 3,
+        "masukTepi": 6,
+        "keluar": 4
+      },
+      "antreAkhir": {
+        "motor": 2,
+        "mobil": 9
+      },
+      "banding": null
+    },
+    {
+      "nama": "sisi-mati",
+      "masukSisi": false,
+      "tabel": {
+        "baris": [
+          {
+            "menit": 0,
+            "jenis": "mobil",
+            "masukGaris": 3,
+            "masukSisi": 0,
+            "masukTepi": 4,
+            "keluar": 0,
+            "antre": 5
+          },
+          {
+            "menit": 0,
+            "jenis": "motor",
+            "masukGaris": 0,
+            "masukSisi": 0,
+            "masukTepi": 2,
+            "keluar": 4,
+            "antre": 1
+          }
+        ],
+        "menitAntre": [
+          0
+        ],
+        "menitPenuh": [
+          0
+        ],
+        "menitParsial": []
+      },
+      "kejadian": [
+        {
+          "detik": 1.6,
+          "menit": 0,
+          "arah": "keluar",
+          "via": "garis",
+          "jenis": "motor",
+          "id": 15,
+          "zona": "antrean timur"
+        },
+        {
+          "detik": 1.8,
+          "menit": 0,
+          "arah": "keluar",
+          "via": "garis",
+          "jenis": "motor",
+          "id": 30,
+          "zona": "antrean timur"
+        },
+        {
+          "detik": 3.2,
+          "menit": 0,
+          "arah": "keluar",
+          "via": "garis",
+          "jenis": "motor",
+          "id": 24,
+          "zona": "antrean timur"
+        },
+        {
+          "detik": 4.2,
+          "menit": 0,
+          "arah": "masuk",
+          "via": "garis",
+          "jenis": "mobil",
+          "id": 39,
+          "zona": "antrean timur"
+        },
+        {
+          "detik": 4.7,
+          "menit": 0,
+          "arah": "masuk",
+          "via": "tepi",
+          "jenis": "motor",
+          "id": 49,
+          "zona": "antrean timur"
+        },
+        {
+          "detik": 6.4,
+          "menit": 0,
+          "arah": "masuk",
+          "via": "garis",
+          "jenis": "mobil",
+          "id": 51,
+          "zona": "antrean timur"
+        },
+        {
+          "detik": 11.8,
+          "menit": 0,
+          "arah": "keluar",
+          "via": "garis",
+          "jenis": "motor",
+          "id": 63,
+          "zona": "antrean timur"
+        },
+        {
+          "detik": 14.6,
+          "menit": 0,
+          "arah": "masuk",
+          "via": "garis",
+          "jenis": "mobil",
+          "id": 52,
+          "zona": "antrean timur"
+        },
+        {
+          "detik": 24.2,
+          "menit": 0,
+          "arah": "masuk",
+          "via": "tepi",
+          "jenis": "mobil",
+          "id": 94,
+          "zona": "antrean timur"
+        },
+        {
+          "detik": 40.3,
+          "menit": 0,
+          "arah": "masuk",
+          "via": "tepi",
+          "jenis": "motor",
+          "id": 129,
+          "zona": "antrean timur"
+        },
+        {
+          "detik": 44,
+          "menit": 0,
+          "arah": "masuk",
+          "via": "tepi",
+          "jenis": "mobil",
+          "id": 138,
+          "zona": "antrean timur"
+        },
+        {
+          "detik": 53.5,
+          "menit": 0,
+          "arah": "masuk",
+          "via": "tepi",
+          "jenis": "mobil",
+          "id": 166,
+          "zona": "antrean timur"
+        },
+        {
+          "detik": 58.1,
+          "menit": 0,
+          "arah": "masuk",
+          "via": "tepi",
+          "jenis": "mobil",
+          "id": 176,
+          "zona": "antrean timur"
+        }
+      ],
+      "total": {
+        "masukGaris": 3,
+        "masukSisi": 0,
+        "masukTepi": 6,
+        "keluar": 4
+      },
+      "antreAkhir": {
+        "motor": 1,
+        "mobil": 9
+      },
+      "banding": null
+    }
+  ]
+}

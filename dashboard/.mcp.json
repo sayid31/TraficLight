@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "makuro-debug": {
+      "type": "http",
+      "url": "http://localhost:3005/api/mcp",
+      "headers": {
+        "Authorization": "Bearer ${MCP_ADMIN_TOKEN}"
+      }
+    }
+  }
+}

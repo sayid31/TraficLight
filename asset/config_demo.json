@@ -1,0 +1,10 @@
+{
+  "_catatan": "DEMO: posisi ditebak geometris (tengah frame 1280x574), tidak disesuaikan dengan jalan di video",
+  "lines": [
+    {"name": "H_tengah", "a": [0, 287], "b": [1279, 287], "from": [640, 100]},
+    {"name": "V_tengah", "a": [640, 0], "b": [640, 573], "from": [300, 287]}
+  ],
+  "zones": [
+    {"name": "Tengah", "points": [[320, 143], [960, 143], [960, 430], [320, 430]]}
+  ]
+}

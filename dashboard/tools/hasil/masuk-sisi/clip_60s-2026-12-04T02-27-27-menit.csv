@@ -1,0 +1,6 @@
+varian,menit,jenis,masuk_garis,masuk_sisi,masuk_tepi,keluar,antre
+sisi-nyala,0,mobil,1,1,4,0,5
+sisi-nyala,0,motor,0,1,2,4,1
+sisi-nyala,0,truk,0,1,0,0,0
+sisi-mati,0,mobil,3,0,4,0,5
+sisi-mati,0,motor,0,0,2,4,1

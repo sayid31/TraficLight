@@ -1,0 +1,10 @@
+{
+  "H": 448,
+  "frame": 20,
+  "kotakPython": 500,
+  "kotakTs": 497,
+  "frameDalam15Atau2Persen": 100,
+  "kotakPythonCocokIoU90Persen": 98.8,
+  "kotakPythonCocokIoU50Persen": 99.4,
+  "selisihSkorMaksPadaPasangan90": 0.5826
+}

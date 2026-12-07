@@ -1,0 +1,341 @@
+// Pemilih CCTV persimpangan dari daftar CSV lokal (BUKAN untuk dikomit/dipublikasikan).
+//   bun tools/pilih-cctv.ts [--csv <jalur>] [--n 5] [--seed 1] [--jeda 500] [--out storage/cctv-pilihan.json]
+// Jalur CSV bawaan: env DETEKSI_DAFTAR_CCTV, lalu ../urlcctv.csv (root proyek).
+// Hanya mengunduh berkas TEKS daftar putar .m3u8 (1 GET per kamera, batas waktu dan ukuran). Tidak membuka segmen video.
+// URL tidak pernah ditulis ke hasil, log, atau galat: yang dicatat hanya `id`.
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+
+export interface BarisCctv {
+  kelompok: string;
+  lokasi: string;
+  no: string;
+  id: string;
+  nama: string;
+  format: string;
+  keterangan: string;
+  url: string;
+}
+
+export const KATA_PERSIMPANGAN = [
+  'simpang',
+  'perempatan',
+  'pertigaan',
+  'persimpangan',
+  'bundaran',
+  'lampu',
+] as const;
+
+/** Urai CSV (kutip ganda, koma/baris baru dalam kutip, "" = kutip, CRLF, BOM). Baris pertama = header. */
+export function parseCsv(teks: string): Record<string, string>[] {
+  const t = teks.charCodeAt(0) === 0xfeff ? teks.slice(1) : teks;
+  const baris: string[][] = [];
+  let sel = '';
+  let rec: string[] = [];
+  let dalamKutip = false;
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i];
+    if (dalamKutip) {
+      if (c === '"') {
+        if (t[i + 1] === '"') {
+          sel += '"';
+          i++;
+        } else dalamKutip = false;
+      } else sel += c;
+    } else if (c === '"') dalamKutip = true;
+    else if (c === ',') {
+      rec.push(sel);
+      sel = '';
+    } else if (c === '\n' || c === '\r') {
+      if (c === '\r' && t[i + 1] === '\n') i++;
+      rec.push(sel);
+      sel = '';
+      baris.push(rec);
+      rec = [];
+    } else sel += c;
+  }
+  if (sel !== '' || rec.length) {
+    rec.push(sel);
+    baris.push(rec);
+  }
+  const [header, ...isi] = baris.filter((r) => r.length > 1 || (r[0] ?? '').trim() !== '');
+  if (!header) return [];
+  const kunci = header.map((h) => h.trim());
+  return isi.map((r) => Object.fromEntries(kunci.map((k, i) => [k, (r[i] ?? '').trim()])));
+}
+
+export function keBaris(r: Record<string, string>): BarisCctv {
+  return {
+    kelompok: r.kelompok ?? '',
+    lokasi: r.lokasi ?? '',
+    no: r.no ?? '',
+    id: r.id ?? '',
+    nama: r.nama ?? '',
+    format: r.format ?? '',
+    keterangan: r.keterangan ?? '',
+    url: r.url ?? '',
+  };
+}
+
+/** Format HLS, URL http(s), id ada, dan nama memuat kata persimpangan (tanpa membedakan huruf besar/kecil). */
+export function saringPersimpangan(baris: BarisCctv[]): BarisCctv[] {
+  // awal kata harus batas kata; "lampu" juga harus utuh (hindari "Lampung")
+  const kata = KATA_PERSIMPANGAN.map(
+    (k) => new RegExp(`(^|[^a-z])${k}${k === 'lampu' ? '(?![a-z])' : ''}`, 'i'),
+  );
+  return baris.filter(
+    (b) =>
+      b.format.trim().toUpperCase() === 'HLS' &&
+      /^https?:\/\//i.test(b.url) &&
+      b.id !== '' &&
+      kata.some((re) => re.test(b.nama)),
+  );
+}
+
+/** PRNG kecil berbiji tetap (mulberry32). */
+export function acak(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function kocok<T>(a: readonly T[], rnd: () => number): T[] {
+  const h = [...a];
+  for (let i = h.length - 1; i > 0; i--) {
+    const j = Math.floor(rnd() * (i + 1));
+    [h[i], h[j]] = [h[j], h[i]];
+  }
+  return h;
+}
+
+/** Urutan kandidat round-robin per lokasi (lokasi dan isinya dikocok dengan seed tetap); ambil `n` pertama. */
+export function sampelBedaLokasi(baris: BarisCctv[], n: number, seed: number): BarisCctv[] {
+  const rnd = acak(seed);
+  const peta = new Map<string, BarisCctv[]>();
+  for (const b of baris) peta.set(b.lokasi, [...(peta.get(b.lokasi) ?? []), b]);
+  const lokasi = kocok([...peta.keys()].sort(), rnd);
+  const antrean = new Map(lokasi.map((l) => [l, kocok(peta.get(l) ?? [], rnd)]));
+  const hasil: BarisCctv[] = [];
+  while (hasil.length < n) {
+    let ada = false;
+    for (const l of lokasi) {
+      const q = antrean.get(l);
+      const x = q?.shift();
+      if (x) {
+        hasil.push(x);
+        ada = true;
+        if (hasil.length >= n) break;
+      }
+    }
+    if (!ada) break;
+  }
+  return hasil;
+}
+
+export interface FaktaDaftarPutar {
+  jenis: 'master' | 'media' | 'rusak';
+  targetDurasiDetik: number | null;
+  jumlahSegmen: number;
+  adaProgramDateTime: boolean;
+  resolusi: string | null;
+}
+
+export function parseDaftarPutar(teks: string): FaktaDaftarPutar {
+  const baris = teks
+    .replace(/^﻿/, '')
+    .split(/\r?\n/)
+    .map((b) => b.trim());
+  const rusak: FaktaDaftarPutar = {
+    jenis: 'rusak',
+    targetDurasiDetik: null,
+    jumlahSegmen: 0,
+    adaProgramDateTime: false,
+    resolusi: null,
+  };
+  if (baris[0] !== '#EXTM3U') return rusak;
+  let master = false;
+  let target: number | null = null;
+  let segmen = 0;
+  let pdt = false;
+  let resolusi: string | null = null;
+  for (const b of baris) {
+    if (b.startsWith('#EXT-X-STREAM-INF')) {
+      master = true;
+      resolusi ??= /RESOLUTION=(\d+x\d+)/.exec(b)?.[1] ?? null;
+    } else if (b.startsWith('#EXT-X-TARGETDURATION:')) {
+      const v = Number(b.split(':')[1]);
+      if (Number.isFinite(v)) target = v;
+    } else if (b.startsWith('#EXTINF:')) segmen++;
+    else if (b.startsWith('#EXT-X-PROGRAM-DATE-TIME')) pdt = true;
+  }
+  if (!master && target === null && segmen === 0) return rusak;
+  return {
+    jenis: master ? 'master' : 'media',
+    targetDurasiDetik: target,
+    jumlahSegmen: segmen,
+    adaProgramDateTime: pdt,
+    resolusi,
+  };
+}
+
+export type AlasanMati =
+  | 'batas-waktu'
+  | 'http-4xx'
+  | 'http-5xx'
+  | 'jaringan'
+  | 'bukan-daftar-putar';
+export interface HasilPeriksa {
+  hidup: boolean;
+  alasan: AlasanMati | null;
+  kodeHttp: number | null;
+  fakta: FaktaDaftarPutar | null;
+}
+
+export interface OpsiPeriksa {
+  fetchFn?: typeof fetch;
+  timeoutMs?: number;
+  maksByte?: number;
+}
+
+async function bacaTeksTerbatas(res: Response, maksByte: number): Promise<string> {
+  if (!res.body) return '';
+  const dec = new TextDecoder();
+  let teks = '';
+  let total = 0;
+  const reader = res.body.getReader();
+  try {
+    while (total < maksByte) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.length;
+      teks += dec.decode(value, { stream: true });
+    }
+  } finally {
+    await reader.cancel().catch(() => {});
+  }
+  return teks.slice(0, maksByte);
+}
+
+/** Satu GET teks daftar putar. Galat HANYA berupa kategori (tidak membawa URL/pesan asli). */
+export async function periksaDaftarPutar(url: string, o: OpsiPeriksa = {}): Promise<HasilPeriksa> {
+  const f = o.fetchFn ?? fetch;
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), o.timeoutMs ?? 8000);
+  try {
+    const res = await f(url, {
+      signal: ctl.signal,
+      headers: { 'user-agent': 'pemeriksa-cctv/1.0', accept: 'application/vnd.apple.mpegurl,*/*' },
+    });
+    if (res.status >= 400) {
+      return {
+        hidup: false,
+        alasan: res.status >= 500 ? 'http-5xx' : 'http-4xx',
+        kodeHttp: res.status,
+        fakta: null,
+      };
+    }
+    const fakta = parseDaftarPutar(await bacaTeksTerbatas(res, o.maksByte ?? 256 * 1024));
+    if (fakta.jenis === 'rusak')
+      return { hidup: false, alasan: 'bukan-daftar-putar', kodeHttp: res.status, fakta: null };
+    return { hidup: true, alasan: null, kodeHttp: res.status, fakta };
+  } catch (e) {
+    const abort = ctl.signal.aborted || (e instanceof Error && e.name === 'AbortError');
+    return {
+      hidup: false,
+      alasan: abort ? 'batas-waktu' : 'jaringan',
+      kodeHttp: null,
+      fakta: null,
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export interface EntriPilihan {
+  id: string;
+  lokasi: string;
+  nama: string;
+  status: 'hidup' | 'mati';
+  alasan: AlasanMati | null;
+  kodeHttp: number | null;
+  fakta: FaktaDaftarPutar | null;
+}
+
+export interface OpsiPilih {
+  n: number;
+  seed: number;
+  /** Total percobaan maksimum = n * faktorCadangan (kamera mati diganti kandidat berikutnya). */
+  faktorCadangan?: number;
+  jedaMs?: number;
+  periksa?: (url: string) => Promise<HasilPeriksa>;
+  tidur?: (ms: number) => Promise<void>;
+  log?: (teks: string) => void;
+}
+
+/** Periksa kandidat berurutan (1 GET per kamera) sampai `n` hidup atau batas percobaan. Hanya `id` di log. */
+export async function pilihKamera(kandidat: BarisCctv[], o: OpsiPilih): Promise<EntriPilihan[]> {
+  const periksa = o.periksa ?? ((u: string) => periksaDaftarPutar(u));
+  const tidur = o.tidur ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  const batas = o.n * (o.faktorCadangan ?? 3);
+  const urut = sampelBedaLokasi(kandidat, batas, o.seed);
+  const hasil: EntriPilihan[] = [];
+  let hidup = 0;
+  for (const k of urut) {
+    if (hidup >= o.n) break;
+    if (hasil.length > 0) await tidur(o.jedaMs ?? 500);
+    const r = await periksa(k.url);
+    if (r.hidup) hidup++;
+    hasil.push({
+      id: k.id,
+      lokasi: k.lokasi,
+      nama: k.nama,
+      status: r.hidup ? 'hidup' : 'mati',
+      alasan: r.alasan,
+      kodeHttp: r.kodeHttp,
+      fakta: r.fakta,
+    });
+    o.log?.(`kamera ${k.id}: ${r.hidup ? 'hidup' : `mati (${r.alasan})`}`);
+  }
+  return hasil;
+}
+
+function argumen(nama: string, bawaan: string): string {
+  const i = process.argv.indexOf(`--${nama}`);
+  return i >= 0 && process.argv[i + 1] ? process.argv[i + 1] : bawaan;
+}
+
+if (import.meta.main) {
+  const akar = resolve(import.meta.dir, '../..');
+  const jalurCsv = resolve(
+    argumen('csv', process.env.DETEKSI_DAFTAR_CCTV?.trim() || resolve(akar, 'urlcctv.csv')),
+  );
+  const n = Number(argumen('n', '5'));
+  const seed = Number(argumen('seed', '1'));
+  const keluar = resolve(argumen('out', resolve(import.meta.dir, '../storage/cctv-pilihan.json')));
+  const baris = parseCsv(await Bun.file(jalurCsv).text()).map(keBaris);
+  const kandidat = saringPersimpangan(baris);
+  console.log(`CSV: ${baris.length} kamera; persimpangan HLS: ${kandidat.length}`);
+  const terpilih = await pilihKamera(kandidat, {
+    n,
+    seed,
+    jedaMs: Number(argumen('jeda', '500')),
+    log: (t) => console.log(t),
+  });
+  mkdirSync(dirname(keluar), { recursive: true });
+  const ringkas = {
+    dibuat: new Date().toISOString(),
+    seed,
+    jumlahCsv: baris.length,
+    jumlahKandidat: kandidat.length,
+    diperiksa: terpilih.length,
+    hidup: terpilih.filter((t) => t.status === 'hidup').length,
+    kamera: terpilih,
+  };
+  writeFileSync(keluar, `${JSON.stringify(ringkas, null, 2)}\n`);
+  console.log(`diperiksa ${ringkas.diperiksa}, hidup ${ringkas.hidup}; ditulis ke ${keluar}`);
+}

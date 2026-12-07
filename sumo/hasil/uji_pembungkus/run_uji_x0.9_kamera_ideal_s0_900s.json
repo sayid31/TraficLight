@@ -1,0 +1,163 @@
+{
+  "label": "uji_x0.9_kamera_ideal_s0_900s",
+  "algoritma": "uji_pindah_tiap_hijau_min",
+  "param_algoritma": null,
+  "rute": "C:\\Users\\Muhamad Sayid\\Documents\\TraficLight\\sumo\\rute\\permintaan_x0.90_simetris_utama_s0.rou.xml",
+  "varian": "ikut_lampu",
+  "akhir_s": 900.0,
+  "pemanasan_s": 600.0,
+  "seed_sumo": 0,
+  "resolusi_lateral": 0.8,
+  "zona": {
+    "jenis": "kamera",
+    "panjang_m": 30.0,
+    "isi_celah_m": 3.0,
+    "isi_pita_m": 1.5,
+    "isi_jumlah_pita": 20
+  },
+  "galat": "ideal",
+  "param_lampu": {
+    "hijau_min": 10.0,
+    "hijau_maks": 60.0,
+    "kuning": 3.0,
+    "semua_merah": 2.0,
+    "interval_keputusan": 5.0,
+    "merah_maks": 150.0
+  },
+  "detik_nyata": 10.3,
+  "metrik": {
+    "kendaraan_dinilai": 311,
+    "kendaraan_tanpa_data": 0,
+    "tundaan_rata_s": 61.188938906752405,
+    "tunggu_p95_s": 112.265,
+    "tunggu_rata_s": 45.83334405144694,
+    "antrean_terpanjang_m": 81.26945522038386,
+    "antrean_terpanjang_per_kaki_m": {
+      "U": 44.0212994564306,
+      "T": 29.697323336419345,
+      "S": 81.26945522038386,
+      "B": 38.26751668791775
+    },
+    "antrean_rata_per_kaki_m": {
+      "U": 25.083618377488662,
+      "T": 11.392438048607051,
+      "S": 48.87662425408501,
+      "B": 22.972754450873907
+    },
+    "lolos_per_jam": 3444.0,
+    "lolos_per_jam_per_kaki": {
+      "U": 924.0,
+      "T": 864.0,
+      "S": 732.0,
+      "B": 924.0
+    },
+    "teleport": 0,
+    "tabrakan_statistik": 1,
+    "tabrakan_kendaraan_langkah": 2
+  },
+  "metrik_per_kaki": {
+    "U": {
+      "kendaraan_dinilai": 82,
+      "kendaraan_tanpa_data": 0,
+      "tundaan_rata_s": 65.5080487804878,
+      "tunggu_p95_s": 89.16250000000001,
+      "tunggu_rata_s": 50.325731707317075,
+      "merah_terlama_teramati_s": 47.0,
+      "antrean_terpanjang_m": 44.0212994564306
+    },
+    "T": {
+      "kendaraan_dinilai": 64,
+      "kendaraan_tanpa_data": 0,
+      "tundaan_rata_s": 31.38703125,
+      "tunggu_p95_s": 48.166000000000004,
+      "tunggu_rata_s": 21.70859375,
+      "merah_terlama_teramati_s": 47.0,
+      "antrean_terpanjang_m": 29.697323336419345
+    },
+    "S": {
+      "kendaraan_dinilai": 89,
+      "kendaraan_tanpa_data": 0,
+      "tundaan_rata_s": 90.71426966292134,
+      "tunggu_p95_s": 131.708,
+      "tunggu_rata_s": 67.91831460674157,
+      "merah_terlama_teramati_s": 47.0,
+      "antrean_terpanjang_m": 81.26945522038386
+    },
+    "B": {
+      "kendaraan_dinilai": 76,
+      "kendaraan_tanpa_data": 0,
+      "tundaan_rata_s": 47.049473684210525,
+      "tunggu_p95_s": 78.035,
+      "tunggu_rata_s": 35.43921052631579,
+      "merah_terlama_teramati_s": 47.0,
+      "antrean_terpanjang_m": 38.26751668791775
+    }
+  },
+  "keadilan_kaki": {
+    "kaki_terburuk": "S",
+    "tundaan_kaki_terburuk_s": 90.71426966292134,
+    "kaki_terbaik": "T",
+    "tundaan_kaki_terbaik_s": 31.38703125,
+    "rasio_tundaan_kaki": 2.8901831759867807,
+    "kendaraan_tanpa_kaki": 0
+  },
+  "kekekalan": {
+    "dibangkitkan_sampai_langkah_akhir": 945,
+    "berangkat": 945,
+    "tiba": 785,
+    "di_jaringan": 160,
+    "belum_masuk": 0,
+    "selisih": 0,
+    "t_akhir": 900.0
+  },
+  "lampu": {
+    "perpindahan": 60,
+    "keputusan_algoritma": 60,
+    "pindah_per_alasan": {
+      "algoritma": 60
+    },
+    "hijau_rata_per_kaki_s": {
+      "U": 10.0,
+      "T": 10.0,
+      "S": 10.0,
+      "B": 10.0
+    },
+    "merah_terlama_teramati_s": 47.0,
+    "hijau_min_teramati_s": 10.0,
+    "hijau_maks_teramati_s": 10.0
+  },
+  "diagnosa_sensor": {
+    "keterangan": "setelah pemanasan; antrean sebenarnya dipotong panjang zona; keluar sensor vs lewat garis henti",
+    "selisih_antrean_rata_m": {
+      "U": 0.0,
+      "T": 0.0,
+      "S": 0.0,
+      "B": 0.0
+    },
+    "rasio_keluar_sensor": {
+      "U": 1.0,
+      "T": 1.0,
+      "S": 1.0,
+      "B": 1.0
+    }
+  },
+  "statistik_sumo": {
+    "vehicles": {
+      "loaded": "1034",
+      "inserted": "945",
+      "running": "160",
+      "waiting": "0"
+    },
+    "teleports": {
+      "total": "0",
+      "jam": "0",
+      "yield": "0",
+      "wrongLane": "0"
+    },
+    "safety": {
+      "collisions": "1",
+      "emergencyStops": "0",
+      "emergencyBraking": "0"
+    }
+  }
+}

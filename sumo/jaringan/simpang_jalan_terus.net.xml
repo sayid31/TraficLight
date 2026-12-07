@@ -1,0 +1,186 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<!-- generated on 2026-11-14T16:31:34.819077+08:00 by Eclipse SUMO netconvert 1.28.0
+<netconvertConfiguration xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/netconvertConfiguration.xsd">
+
+    <input>
+        <node-files value="C:\Users\Muhamad Sayid\Documents\TraficLight\sumo\jaringan\simpang.nod.xml"/>
+        <edge-files value="C:\Users\Muhamad Sayid\Documents\TraficLight\sumo\jaringan\simpang.edg.xml"/>
+        <connection-files value="C:\Users\Muhamad Sayid\Documents\TraficLight\sumo\jaringan\simpang_jalan_terus.con.xml"/>
+        <tllogic-files value="C:\Users\Muhamad Sayid\Documents\TraficLight\sumo\jaringan\simpang_jalan_terus.tll.xml"/>
+    </input>
+
+    <output>
+        <output-file value="C:\Users\Muhamad Sayid\Documents\TraficLight\sumo\jaringan\simpang_jalan_terus.net.xml"/>
+    </output>
+
+    <processing>
+        <lefthand value="true"/>
+    </processing>
+
+    <building_defaults>
+        <default.lanewidth value="3.5"/>
+    </building_defaults>
+
+    <junctions>
+        <no-turnarounds value="true"/>
+    </junctions>
+
+    <report>
+        <no-warnings value="false"/>
+    </report>
+
+</netconvertConfiguration>
+-->
+
+<net version="1.20" junctionCornerDetail="5" lefthand="true" limitTurnSpeed="5.50" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/net_file.xsd">
+
+    <location netOffset="500.00,500.00" convBoundary="0.00,-0.00,1000.00,1000.00" origBoundary="-500.00,-500.00,500.00,500.00" projParameter="!"/>
+
+    <edge id=":C_0" function="internal">
+        <lane id=":C_0_0" index="0" speed="6.62" length="9.27" width="3.50" shape="494.75,489.00 494.39,491.52 493.31,493.31 491.52,494.39 489.00,494.75"/>
+    </edge>
+    <edge id=":C_1" function="internal">
+        <lane id=":C_1_0" index="0" speed="13.89" length="22.00" width="3.50" shape="494.75,489.00 494.75,511.00"/>
+        <lane id=":C_1_1" index="1" speed="13.89" length="22.00" width="3.50" shape="498.25,489.00 498.25,511.00"/>
+    </edge>
+    <edge id=":C_3" function="internal">
+        <lane id=":C_3_0" index="0" speed="9.55" length="20.56" width="3.50" shape="498.25,489.00 499.05,494.58 501.44,498.56 505.42,500.95 511.00,501.75"/>
+    </edge>
+    <edge id=":C_4" function="internal">
+        <lane id=":C_4_0" index="0" speed="6.62" length="9.27" width="3.50" shape="511.00,494.75 508.48,494.39 506.69,493.31 505.61,491.52 505.25,489.00"/>
+    </edge>
+    <edge id=":C_5" function="internal">
+        <lane id=":C_5_0" index="0" speed="13.89" length="22.00" width="3.50" shape="511.00,494.75 489.00,494.75"/>
+        <lane id=":C_5_1" index="1" speed="13.89" length="22.00" width="3.50" shape="511.00,498.25 489.00,498.25"/>
+    </edge>
+    <edge id=":C_7" function="internal">
+        <lane id=":C_7_0" index="0" speed="9.55" length="20.56" width="3.50" shape="511.00,498.25 505.42,499.05 501.44,501.44 499.05,505.42 498.25,511.00"/>
+    </edge>
+    <edge id=":C_8" function="internal">
+        <lane id=":C_8_0" index="0" speed="6.62" length="9.27" width="3.50" shape="505.25,511.00 505.61,508.48 506.69,506.69 508.48,505.61 511.00,505.25"/>
+    </edge>
+    <edge id=":C_9" function="internal">
+        <lane id=":C_9_0" index="0" speed="13.89" length="22.00" width="3.50" shape="505.25,511.00 505.25,489.00"/>
+        <lane id=":C_9_1" index="1" speed="13.89" length="22.00" width="3.50" shape="501.75,511.00 501.75,489.00"/>
+    </edge>
+    <edge id=":C_11" function="internal">
+        <lane id=":C_11_0" index="0" speed="9.55" length="20.56" width="3.50" shape="501.75,511.00 500.95,505.42 498.56,501.44 494.58,499.05 489.00,498.25"/>
+    </edge>
+    <edge id=":C_12" function="internal">
+        <lane id=":C_12_0" index="0" speed="6.62" length="9.27" width="3.50" shape="489.00,505.25 491.52,505.61 493.31,506.69 494.39,508.48 494.75,511.00"/>
+    </edge>
+    <edge id=":C_13" function="internal">
+        <lane id=":C_13_0" index="0" speed="13.89" length="22.00" width="3.50" shape="489.00,505.25 511.00,505.25"/>
+        <lane id=":C_13_1" index="1" speed="13.89" length="22.00" width="3.50" shape="489.00,501.75 511.00,501.75"/>
+    </edge>
+    <edge id=":C_15" function="internal">
+        <lane id=":C_15_0" index="0" speed="9.55" length="20.56" width="3.50" shape="489.00,501.75 494.58,500.95 498.56,498.56 500.95,494.58 501.75,489.00"/>
+    </edge>
+
+    <edge id="B_keluar" from="C" to="B" priority="1">
+        <lane id="B_keluar_0" index="0" speed="13.89" length="489.00" width="3.50" shape="489.00,494.75 0.00,494.75"/>
+        <lane id="B_keluar_1" index="1" speed="13.89" length="489.00" width="3.50" shape="489.00,498.25 0.00,498.25"/>
+    </edge>
+    <edge id="B_masuk" from="B" to="C" priority="1">
+        <lane id="B_masuk_0" index="0" speed="13.89" length="489.00" width="3.50" shape="0.00,505.25 489.00,505.25"/>
+        <lane id="B_masuk_1" index="1" speed="13.89" length="489.00" width="3.50" shape="0.00,501.75 489.00,501.75"/>
+    </edge>
+    <edge id="S_keluar" from="C" to="S" priority="1">
+        <lane id="S_keluar_0" index="0" speed="13.89" length="489.00" width="3.50" shape="505.25,489.00 505.25,0.00"/>
+        <lane id="S_keluar_1" index="1" speed="13.89" length="489.00" width="3.50" shape="501.75,489.00 501.75,0.00"/>
+    </edge>
+    <edge id="S_masuk" from="S" to="C" priority="1">
+        <lane id="S_masuk_0" index="0" speed="13.89" length="489.00" width="3.50" shape="494.75,0.00 494.75,489.00"/>
+        <lane id="S_masuk_1" index="1" speed="13.89" length="489.00" width="3.50" shape="498.25,0.00 498.25,489.00"/>
+    </edge>
+    <edge id="T_keluar" from="C" to="T" priority="1">
+        <lane id="T_keluar_0" index="0" speed="13.89" length="489.00" width="3.50" shape="511.00,505.25 1000.00,505.25"/>
+        <lane id="T_keluar_1" index="1" speed="13.89" length="489.00" width="3.50" shape="511.00,501.75 1000.00,501.75"/>
+    </edge>
+    <edge id="T_masuk" from="T" to="C" priority="1">
+        <lane id="T_masuk_0" index="0" speed="13.89" length="489.00" width="3.50" shape="1000.00,494.75 511.00,494.75"/>
+        <lane id="T_masuk_1" index="1" speed="13.89" length="489.00" width="3.50" shape="1000.00,498.25 511.00,498.25"/>
+    </edge>
+    <edge id="U_keluar" from="C" to="U" priority="1">
+        <lane id="U_keluar_0" index="0" speed="13.89" length="489.00" width="3.50" shape="494.75,511.00 494.75,1000.00"/>
+        <lane id="U_keluar_1" index="1" speed="13.89" length="489.00" width="3.50" shape="498.25,511.00 498.25,1000.00"/>
+    </edge>
+    <edge id="U_masuk" from="U" to="C" priority="1">
+        <lane id="U_masuk_0" index="0" speed="13.89" length="489.00" width="3.50" shape="505.25,1000.00 505.25,511.00"/>
+        <lane id="U_masuk_1" index="1" speed="13.89" length="489.00" width="3.50" shape="501.75,1000.00 501.75,511.00"/>
+    </edge>
+
+    <tlLogic id="C" type="static" programID="waktu_tetap_uji" offset="0">
+        <phase duration="25" state="GGGGgrrrgrrrgrrr"/>
+        <phase duration="3"  state="gyyygrrrgrrrgrrr"/>
+        <phase duration="2"  state="grrrgrrrgrrrgrrr"/>
+        <phase duration="25" state="grrrGGGGgrrrgrrr"/>
+        <phase duration="3"  state="grrrgyyygrrrgrrr"/>
+        <phase duration="2"  state="grrrgrrrgrrrgrrr"/>
+        <phase duration="25" state="grrrgrrrGGGGgrrr"/>
+        <phase duration="3"  state="grrrgrrrgyyygrrr"/>
+        <phase duration="2"  state="grrrgrrrgrrrgrrr"/>
+        <phase duration="25" state="grrrgrrrgrrrGGGG"/>
+        <phase duration="3"  state="grrrgrrrgrrrgyyy"/>
+        <phase duration="2"  state="grrrgrrrgrrrgrrr"/>
+    </tlLogic>
+
+    <junction id="B" type="dead_end" x="0.00" y="500.00" incLanes="B_keluar_0 B_keluar_1" intLanes="" shape="0.00,500.00 0.00,493.00 0.00,500.00"/>
+    <junction id="C" type="traffic_light" x="500.00" y="500.00" incLanes="S_masuk_0 S_masuk_1 T_masuk_0 T_masuk_1 U_masuk_0 U_masuk_1 B_masuk_0 B_masuk_1" intLanes=":C_0_0 :C_1_0 :C_1_1 :C_3_0 :C_4_0 :C_5_0 :C_5_1 :C_7_0 :C_8_0 :C_9_0 :C_9_1 :C_11_0 :C_12_0 :C_13_0 :C_13_1 :C_15_0" shape="493.00,489.00 507.00,489.00 507.44,491.22 508.00,492.00 508.78,492.56 509.78,492.89 511.00,493.00 511.00,507.00 508.78,507.44 508.00,508.00 507.44,508.78 507.11,509.78 507.00,511.00 493.00,511.00 492.56,508.78 492.00,508.00 491.22,507.44 490.22,507.11 489.00,507.00 489.00,493.00 491.22,492.56 492.00,492.00 492.56,491.22 492.89,490.22">
+        <request index="0"  response="0000100001100000" foes="0000000001100000" cont="0"/>
+        <request index="1"  response="0000000000000000" foes="1111100011100000" cont="0"/>
+        <request index="2"  response="0000000000000000" foes="1111100011100000" cont="0"/>
+        <request index="3"  response="0000011000000000" foes="1110011011100000" cont="0"/>
+        <request index="4"  response="1000011000000000" foes="0000011000000000" cont="0"/>
+        <request index="5"  response="0000111000001111" foes="1000111000001111" cont="0"/>
+        <request index="6"  response="0000111000001111" foes="1000111000001111" cont="0"/>
+        <request index="7"  response="0110111000001110" foes="0110111000001110" cont="0"/>
+        <request index="8"  response="0110000000001000" foes="0110000000000000" cont="0"/>
+        <request index="9"  response="0000000000000000" foes="1110000011111000" cont="0"/>
+        <request index="10" response="0000000000000000" foes="1110000011111000" cont="0"/>
+        <request index="11" response="0000000000000110" foes="1110000011100110" cont="0"/>
+        <request index="12" response="0000000010000110" foes="0000000000000110" cont="0"/>
+        <request index="13" response="0000111100001110" foes="0000111110001110" cont="0"/>
+        <request index="14" response="0000111100001110" foes="0000111110001110" cont="0"/>
+        <request index="15" response="0000111001101110" foes="0000111001101110" cont="0"/>
+    </junction>
+    <junction id="S" type="dead_end" x="500.00" y="-0.00" incLanes="S_keluar_0 S_keluar_1" intLanes="" shape="500.00,0.00 507.00,0.00 500.00,0.00"/>
+    <junction id="T" type="dead_end" x="1000.00" y="500.00" incLanes="T_keluar_0 T_keluar_1" intLanes="" shape="1000.00,500.00 1000.00,507.00 1000.00,500.00"/>
+    <junction id="U" type="dead_end" x="500.00" y="1000.00" incLanes="U_keluar_0 U_keluar_1" intLanes="" shape="500.00,1000.00 493.00,1000.00 500.00,1000.00"/>
+
+    <connection from="B_masuk" to="U_keluar" fromLane="0" toLane="0" via=":C_12_0" tl="C" linkIndex="12" dir="l" state="o"/>
+    <connection from="B_masuk" to="T_keluar" fromLane="0" toLane="0" via=":C_13_0" tl="C" linkIndex="13" dir="s" state="o"/>
+    <connection from="B_masuk" to="T_keluar" fromLane="1" toLane="1" via=":C_13_1" tl="C" linkIndex="14" dir="s" state="o"/>
+    <connection from="B_masuk" to="S_keluar" fromLane="1" toLane="1" via=":C_15_0" tl="C" linkIndex="15" dir="r" state="o"/>
+    <connection from="S_masuk" to="B_keluar" fromLane="0" toLane="0" via=":C_0_0" tl="C" linkIndex="8" dir="l" state="O"/>
+    <connection from="S_masuk" to="U_keluar" fromLane="0" toLane="0" via=":C_1_0" tl="C" linkIndex="9" dir="s" state="O"/>
+    <connection from="S_masuk" to="U_keluar" fromLane="1" toLane="1" via=":C_1_1" tl="C" linkIndex="10" dir="s" state="O"/>
+    <connection from="S_masuk" to="T_keluar" fromLane="1" toLane="1" via=":C_3_0" tl="C" linkIndex="11" dir="r" state="o"/>
+    <connection from="T_masuk" to="S_keluar" fromLane="0" toLane="0" via=":C_4_0" tl="C" linkIndex="4" dir="l" state="o"/>
+    <connection from="T_masuk" to="B_keluar" fromLane="0" toLane="0" via=":C_5_0" tl="C" linkIndex="5" dir="s" state="o"/>
+    <connection from="T_masuk" to="B_keluar" fromLane="1" toLane="1" via=":C_5_1" tl="C" linkIndex="6" dir="s" state="o"/>
+    <connection from="T_masuk" to="U_keluar" fromLane="1" toLane="1" via=":C_7_0" tl="C" linkIndex="7" dir="r" state="o"/>
+    <connection from="U_masuk" to="T_keluar" fromLane="0" toLane="0" via=":C_8_0" tl="C" linkIndex="0" dir="l" state="O"/>
+    <connection from="U_masuk" to="S_keluar" fromLane="0" toLane="0" via=":C_9_0" tl="C" linkIndex="1" dir="s" state="O"/>
+    <connection from="U_masuk" to="S_keluar" fromLane="1" toLane="1" via=":C_9_1" tl="C" linkIndex="2" dir="s" state="O"/>
+    <connection from="U_masuk" to="B_keluar" fromLane="1" toLane="1" via=":C_11_0" tl="C" linkIndex="3" dir="r" state="o"/>
+
+    <connection from=":C_0" to="B_keluar" fromLane="0" toLane="0" dir="l" state="M"/>
+    <connection from=":C_1" to="U_keluar" fromLane="0" toLane="0" dir="s" state="M"/>
+    <connection from=":C_1" to="U_keluar" fromLane="1" toLane="1" dir="s" state="M"/>
+    <connection from=":C_3" to="T_keluar" fromLane="0" toLane="1" dir="r" state="M"/>
+    <connection from=":C_4" to="S_keluar" fromLane="0" toLane="0" dir="l" state="M"/>
+    <connection from=":C_5" to="B_keluar" fromLane="0" toLane="0" dir="s" state="M"/>
+    <connection from=":C_5" to="B_keluar" fromLane="1" toLane="1" dir="s" state="M"/>
+    <connection from=":C_7" to="U_keluar" fromLane="0" toLane="1" dir="r" state="M"/>
+    <connection from=":C_8" to="T_keluar" fromLane="0" toLane="0" dir="l" state="M"/>
+    <connection from=":C_9" to="S_keluar" fromLane="0" toLane="0" dir="s" state="M"/>
+    <connection from=":C_9" to="S_keluar" fromLane="1" toLane="1" dir="s" state="M"/>
+    <connection from=":C_11" to="B_keluar" fromLane="0" toLane="1" dir="r" state="M"/>
+    <connection from=":C_12" to="U_keluar" fromLane="0" toLane="0" dir="l" state="M"/>
+    <connection from=":C_13" to="T_keluar" fromLane="0" toLane="0" dir="s" state="M"/>
+    <connection from=":C_13" to="T_keluar" fromLane="1" toLane="1" dir="s" state="M"/>
+    <connection from=":C_15" to="S_keluar" fromLane="0" toLane="1" dir="r" state="M"/>
+
+</net>

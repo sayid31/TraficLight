@@ -1,0 +1,156 @@
+{
+  "label": "max_pressure_x0.9_ideal_ideal_s0_900s",
+  "algoritma": "max_pressure",
+  "param_algoritma": {
+    "satuan": "persen",
+    "ambang_histeresis": 10.0,
+    "belok_kiri_ikut_lampu": true
+  },
+  "rute": "C:\\Users\\Muhamad Sayid\\Documents\\TraficLight\\sumo\\rute\\permintaan_x0.90_simetris_utama_s0.rou.xml",
+  "varian": "ikut_lampu",
+  "akhir_s": 900.0,
+  "pemanasan_s": 600.0,
+  "seed_sumo": 0,
+  "resolusi_lateral": 0.8,
+  "zona": {
+    "jenis": "ideal",
+    "panjang_m": 200.0
+  },
+  "galat": "ideal",
+  "param_lampu": {
+    "hijau_min": 10.0,
+    "hijau_maks": 60.0,
+    "kuning": 3.0,
+    "semua_merah": 2.0,
+    "interval_keputusan": 5.0,
+    "merah_maks": 150.0
+  },
+  "detik_nyata": 6.7,
+  "metrik": {
+    "kendaraan_dinilai": 311,
+    "kendaraan_tanpa_data": 0,
+    "tundaan_rata_s": 44.14434083601286,
+    "tunggu_p95_s": 79.28,
+    "tunggu_rata_s": 32.74974276527331,
+    "antrean_terpanjang_m": 48.98046538809069,
+    "antrean_terpanjang_per_kaki_m": {
+      "U": 37.73954684393664,
+      "T": 29.485704052385586,
+      "S": 47.102042633235044,
+      "B": 48.98046538809069
+    },
+    "antrean_rata_per_kaki_m": {
+      "U": 16.506670921601724,
+      "T": 14.429366935131577,
+      "S": 20.463366627753377,
+      "B": 19.502876287911242
+    },
+    "lolos_per_jam": 3804.0,
+    "lolos_per_jam_per_kaki": {
+      "U": 1212.0,
+      "T": 708.0,
+      "S": 816.0,
+      "B": 1068.0
+    },
+    "teleport": 0,
+    "tabrakan_statistik": 0,
+    "tabrakan_kendaraan_langkah": 0
+  },
+  "kekekalan": {
+    "dibangkitkan_sampai_langkah_akhir": 945,
+    "berangkat": 945,
+    "tiba": 815,
+    "di_jaringan": 130,
+    "belum_masuk": 0,
+    "selisih": 0,
+    "t_akhir": 900.0
+  },
+  "lampu": {
+    "perpindahan": 41,
+    "keputusan_algoritma": 98,
+    "pindah_per_alasan": {
+      "hijau_maks": 1,
+      "max pressure (persen): T 0 vs terbesar lain B 10.2521, selisih 10.2521, ambang 10 -> pindah": 1,
+      "max pressure (persen): S 0 vs terbesar lain B 10.2521, selisih 10.2521, ambang 10 -> pindah": 1,
+      "max pressure (persen): B 0 vs terbesar lain U 11.2521, selisih 11.2521, ambang 10 -> pindah": 1,
+      "max pressure (persen): U 0 vs terbesar lain T 15.7548, selisih 15.7548, ambang 10 -> pindah": 1,
+      "max pressure (persen): T 0 vs terbesar lain U 10.0011, selisih 10.0011, ambang 10 -> pindah": 1,
+      "max pressure (persen): S 0 vs terbesar lain U 15.2264, selisih 15.2264, ambang 10 -> pindah": 1,
+      "max pressure (persen): B 2.75874 vs terbesar lain U 17.0036, selisih 14.2449, ambang 10 -> pindah": 1,
+      "max pressure (persen): U 0 vs terbesar lain T 13.7536, selisih 13.7536, ambang 10 -> pindah": 1,
+      "max pressure (persen): T 0 vs terbesar lain B 16.0137, selisih 16.0137, ambang 10 -> pindah": 1,
+      "max pressure (persen): S 0 vs terbesar lain B 18.0037, selisih 18.0037, ambang 10 -> pindah": 1,
+      "max pressure (persen): B 0 vs terbesar lain U 13.5976, selisih 13.5976, ambang 10 -> pindah": 1,
+      "max pressure (persen): U 0 vs terbesar lain T 21.6184, selisih 21.6184, ambang 10 -> pindah": 1,
+      "max pressure (persen): T 0 vs terbesar lain S 12.2542, selisih 12.2542, ambang 10 -> pindah": 1,
+      "max pressure (persen): S 1.51358 vs terbesar lain T 12.2819, selisih 10.7683, ambang 10 -> pindah": 1,
+      "max pressure (persen): B 0 vs terbesar lain T 14.7532, selisih 14.7532, ambang 10 -> pindah": 1,
+      "max pressure (persen): U 0 vs terbesar lain T 16.0036, selisih 16.0036, ambang 10 -> pindah": 1,
+      "max pressure (persen): T 0 vs terbesar lain S 12.2541, selisih 12.2541, ambang 10 -> pindah": 1,
+      "max pressure (persen): S 0 vs terbesar lain B 10.5038, selisih 10.5038, ambang 10 -> pindah": 1,
+      "max pressure (persen): B 1.50159 vs terbesar lain U 12.2619, selisih 10.7603, ambang 10 -> pindah": 1,
+      "max pressure (persen): U 0 vs terbesar lain S 11.7526, selisih 11.7526, ambang 10 -> pindah": 1,
+      "max pressure (persen): T 0 vs terbesar lain S 13.0117, selisih 13.0117, ambang 10 -> pindah": 1,
+      "max pressure (persen): S 0 vs terbesar lain B 10.554, selisih 10.554, ambang 10 -> pindah": 1,
+      "max pressure (persen): B 1.16233 vs terbesar lain U 12.5052, selisih 11.3429, ambang 10 -> pindah": 1,
+      "max pressure (persen): U 0 vs terbesar lain S 10.5028, selisih 10.5028, ambang 10 -> pindah": 1,
+      "max pressure (persen): T 0 vs terbesar lain S 10.2542, selisih 10.2542, ambang 10 -> pindah": 1,
+      "max pressure (persen): S 0 vs terbesar lain B 11.0036, selisih 11.0036, ambang 10 -> pindah": 1,
+      "max pressure (persen): B 0 vs terbesar lain U 10.2658, selisih 10.2658, ambang 10 -> pindah": 1,
+      "max pressure (persen): U 1.50056 vs terbesar lain S 11.7535, selisih 10.2529, ambang 10 -> pindah": 1,
+      "max pressure (persen): T 1.50057 vs terbesar lain S 15.7533, selisih 14.2527, ambang 10 -> pindah": 1,
+      "max pressure (persen): S 0 vs terbesar lain B 11.0547, selisih 11.0547, ambang 10 -> pindah": 1,
+      "max pressure (persen): B 0 vs terbesar lain U 16.2688, selisih 16.2688, ambang 10 -> pindah": 1,
+      "max pressure (persen): U 0 vs terbesar lain B 12.5652, selisih 12.5652, ambang 10 -> pindah": 1,
+      "max pressure (persen): T 0 vs terbesar lain B 15.7526, selisih 15.7526, ambang 10 -> pindah": 1,
+      "max pressure (persen): S 2.4608 vs terbesar lain B 24.4902, selisih 22.0294, ambang 10 -> pindah": 1,
+      "max pressure (persen): B 4.00883 vs terbesar lain U 16.2537, selisih 12.2449, ambang 10 -> pindah": 1,
+      "max pressure (persen): U 0 vs terbesar lain S 15.9927, selisih 15.9927, ambang 10 -> pindah": 1,
+      "max pressure (persen): T 0 vs terbesar lain S 17.3714, selisih 17.3714, ambang 10 -> pindah": 1,
+      "max pressure (persen): S 1.51393 vs terbesar lain B 16.0559, selisih 14.542, ambang 10 -> pindah": 1,
+      "max pressure (persen): B 0 vs terbesar lain U 11.0037, selisih 11.0037, ambang 10 -> pindah": 1,
+      "max pressure (persen): U 1.50056 vs terbesar lain S 15.5049, selisih 14.0044, ambang 10 -> pindah": 1
+    },
+    "hijau_rata_per_kaki_s": {
+      "U": 20.454545454545453,
+      "T": 14.5,
+      "S": 18.0,
+      "B": 15.0
+    },
+    "merah_terlama_teramati_s": 95.0
+  },
+  "diagnosa_sensor": {
+    "keterangan": "setelah pemanasan; antrean sebenarnya dipotong panjang zona; keluar sensor vs lewat garis henti",
+    "selisih_antrean_rata_m": {
+      "U": 0.0,
+      "T": 0.0,
+      "S": 0.0,
+      "B": 0.0
+    },
+    "rasio_keluar_sensor": {
+      "U": 0.9801980198019802,
+      "T": 1.0,
+      "S": 1.0147058823529411,
+      "B": 1.0
+    }
+  },
+  "statistik_sumo": {
+    "vehicles": {
+      "loaded": "1034",
+      "inserted": "945",
+      "running": "130",
+      "waiting": "0"
+    },
+    "teleports": {
+      "total": "0",
+      "jam": "0",
+      "yield": "0",
+      "wrongLane": "0"
+    },
+    "safety": {
+      "collisions": "0",
+      "emergencyStops": "0",
+      "emergencyBraking": "0"
+    }
+  }
+}

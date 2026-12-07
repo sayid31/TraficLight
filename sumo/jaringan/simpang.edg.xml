@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<edges>
+    <edge id="U_masuk" from="U" to="C" numLanes="2" width="3.5" speed="13.89" priority="1"/>
+    <edge id="U_keluar" from="C" to="U" numLanes="2" width="3.5" speed="13.89" priority="1"/>
+    <edge id="T_masuk" from="T" to="C" numLanes="2" width="3.5" speed="13.89" priority="1"/>
+    <edge id="T_keluar" from="C" to="T" numLanes="2" width="3.5" speed="13.89" priority="1"/>
+    <edge id="S_masuk" from="S" to="C" numLanes="2" width="3.5" speed="13.89" priority="1"/>
+    <edge id="S_keluar" from="C" to="S" numLanes="2" width="3.5" speed="13.89" priority="1"/>
+    <edge id="B_masuk" from="B" to="C" numLanes="2" width="3.5" speed="13.89" priority="1"/>
+    <edge id="B_keluar" from="C" to="B" numLanes="2" width="3.5" speed="13.89" priority="1"/>
+</edges>

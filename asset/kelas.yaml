@@ -1,0 +1,42 @@
+# Sumber tunggal kelas detektor MVP (plan/2026-11-12-mvp-deteksi-yolo.md, bagian "Kelas").
+# Semua skrip (pipeline, ekspor frame, pembagi dataset, evaluasi, Colab) membaca file ini lewat asset/alat_data.py.
+# Urutan id = id kelas YOLO (0..4). Jangan ubah urutan setelah pelabelan dimulai.
+# Bobot PCU HANYA placeholder, bukan nilai resmi (PKJI). Ambulans/damkar bukan kelas detektor (Tugas E).
+
+# Kelas dengan contoh berlabel di frame uji < min_contoh dilaporkan "data kurang" (berlaku untuk semua kelas).
+min_contoh: 50
+
+kelas:
+  motor:
+    id: 0
+    isi: sepeda motor
+    pcu: 0.25
+    warna_bgr: [0, 200, 0]
+  mobil:
+    id: 1
+    isi: sedan, MPV, pikap, mikrolet/angkot, minibus
+    pcu: 1.0
+    warna_bgr: [255, 160, 0]
+  bus:
+    id: 2
+    isi: bus
+    pcu: 1.2
+    warna_bgr: [0, 140, 255]
+  truk:
+    id: 3
+    isi: truk barang selain pikap
+    pcu: 1.3
+    warna_bgr: [200, 0, 200]
+  lainnya:
+    id: 4
+    isi: sepeda, becak, bentor, gerobak
+    pcu: 0.5
+    warna_bgr: [255, 255, 0]
+
+# Pemetaan id kelas COCO (model bawaan yolo26*.pt) ke kelas di atas. Kelas COCO lain diabaikan.
+pemetaan_coco:
+  1: lainnya   # bicycle
+  2: mobil     # car
+  3: motor     # motorcycle
+  5: bus       # bus
+  7: truk      # truck

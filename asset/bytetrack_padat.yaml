@@ -1,0 +1,14 @@
+# ByteTrack untuk antrean padat (banyak motor kecil yang saling menutupi).
+# Dibanding bytetrack.yaml bawaan ultralytics:
+# - ambang track_high/new_track 0.25 -> 0.1, supaya deteksi lemah (conf 0.1-0.25) bisa memulai dan meneruskan track.
+#   Pasangkan dengan --conf 0.1, karena deteksi di bawah --conf sudah dibuang sebelum sampai ke tracker.
+# - fuse_score False: bila True, skor IoU dikali conf deteksi, sehingga deteksi lemah hampir selalu gagal
+#   dicocokkan dan hilang dari keluaran. Uji 20 detik clip_60s.mp4 (yolo26s, conf 0.1, stride 3):
+#   rata-rata kendaraan di zona 3,35 (fuse True) vs 7,32 (fuse False); deteksi mentah tanpa tracker 7,67.
+tracker_type: bytetrack
+track_high_thresh: 0.1
+track_low_thresh: 0.05
+new_track_thresh: 0.1
+track_buffer: 30
+match_thresh: 0.9
+fuse_score: False

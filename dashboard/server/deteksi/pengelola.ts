@@ -1,0 +1,1471 @@
+/**
+ * Pengelola sesi live (SATU sesi untuk seluruh server, BANYAK penonton): sumber (CCTV atau rekaman klip uji) ->
+ * deteksi ONNX di worker thread -> ByteTrack -> `MesinLalin` -> pesan yang DISIARKAN ke semua penonton WebSocket.
+ * Satu kamera aktif, satu ffmpeg, satu deteksi; penonton tambahan hanya menambah biaya kirim (pesan JSON
+ * di-serialisasi sekali per siaran).
+ *
+ * Aturan keras (keputusan pengguna 20 Nov 2026, nonton bareng 25 Nov 2026):
+ *  - Hanya baca; TIDAK ada video/segmen ke disk (frame dan potongan fMP4 hanya di memori).
+ *  - Alamat/kunci CCTV tidak pernah masuk pesan klien, log, atau pesan galat. Semua teks yang keluar dari sumber
+ *    disamarkan (`samarkan` + turunan alamat); pesan ke klien memakai teks generik.
+ *  - Frame TERBARU saja: sumber live berkapasitas 1 (frame lama dibuang), pacing <= `fpsMaks`, tidak ada antrean.
+ *  - Sambung ulang otomatis dengan jeda bertambah (2 -> 4 -> 8 ... maks 60 detik).
+ *  - Kendali: `mulai` untuk kamera yang sedang aktif = bergabung. Kamera LAIN ditolak `KAMERA_LAIN_AKTIF` (pesan
+ *    menyebut nama/id kamera aktif), kecuali super-admin dengan `ganti: true`: sesi lama berhenti dan semua penonton
+ *    ikut pindah ke kamera baru. `henti` hanya melepas penonton itu; penonton terakhir yang `henti` = sesi berhenti.
+ *    Sambungan putus tidak langsung menghentikan sesi: sesi berhenti bila tidak ada penonton `batasTanpaKlienMs`.
+ *  - Backpressure per penonton: penonton yang antrean kirimnya menumpuk dilewati (frame/fragmen), yang lain tidak.
+ *  - Mode `mse`: init segment + fragmen sejak keyframe terakhir (GOP) disimpan di memori, sehingga penonton yang
+ *    datang belakangan langsung menerima init + GOP lalu fragmen live. Penonton yang fragmennya dilewati menunggu
+ *    keyframe berikutnya (bukan menerima potongan tengah GOP).
+ *  - Anti-kotak-ganda (26 Nov 2026, `dedup`, bawaan nyala; env DETEKSI_DEDUP=0 di perakitan bawaan = mati, setara
+ *    Python): deteksi -> `dedupDeteksi` -> ByteTrack -> `PenyambungTrack` -> mesin (lihat `server/lalin/dedup.ts`).
+ *  - Hitungan (26 Nov 2026): "di zona", per kelas, dan menunggu = zona ANTREAN saja; "area lain" terpisah
+ *    (`areaLain`). Bila ada garis masuk antrean: masuk/keluar = lintas garis masuk / garis berhenti (sekali per
+ *    kendaraan, umur minimum 3 frame); tanpa garis masuk: cara lama (jumlah lintas semua garis, setara Python).
+ *    Masuk/keluar kumulatif sejak sesi dimulai (tidak kembali ke 0 saat sumber tersambung ulang / klip diulang).
+ *  - Antrean input-output (27 Nov 2026, `LapisAntrean` di `server/lalin/antrean-io.ts`, dibuat ulang bersama mesin):
+ *    pelacak -> suara terbanyak + kotak terkunci (hanya bila dedup nyala) -> mesin (kotak tampil saja) ->
+ *    penghitung per kaki (`hitungan.kaki`, `hitungan.antreanIo`). Kotak terkunci dikirim dengan `tersembunyi: true`.
+ * Modul ini tidak mengimpor basis data/ONNX/ffmpeg langsung: semuanya lewat `DepPengelola` (palsu di tes).
+ */
+import { samarkan } from '../cctv/penyamaran';
+import { type AreaPrivasi, filterPrivasi } from '../cctv/snapshot';
+import { LapisAntrean, type OpsiAntreanIo, type OpsiKunci } from '../lalin/antrean-io';
+import { type Citra, citraDariBytes } from '../lalin/citra';
+import { dedupDeteksi, PenyambungTrack } from '../lalin/dedup';
+import { garisMasukPiksel, type KonfigKamera, keKonfigPython } from '../lalin/konfig';
+import { type DeteksiLacak, MesinLalin, type PeristiwaAntrean } from '../lalin/mesin';
+import { ByteTrack, type Deteksi, KONFIG_BYTETRACK_PADAT } from '../lalin/pelacak/bytetrack';
+import { PelacakStatusKotak, ringkasPenandaLive } from '../lalin/status-kotak';
+import type { KaitSampel } from '../sampel/penulis';
+import type { InfoVideo, SumberMse } from './aliran-mse';
+import type { Detektor, FabrikDetektor } from './detektor';
+import { fragmenKunci } from './fmp4';
+import type {
+  HitunganLive,
+  InfoLatarLive,
+  KakiLive,
+  KeadaanLive,
+  KotakLive,
+  PenandaLive,
+  PesanServer,
+  SumberLive,
+} from './kontrak-live';
+import {
+  ambilKunci,
+  bisaAmbilKunci,
+  kameraLiveAktif,
+  lepasKunci,
+  PEMILIK_LIVE,
+} from './kunci-kamera';
+import { KELAS_NAMA } from './mesin-ort';
+import type { FabrikPengode, PengodeJpeg } from './pengode-jpeg';
+import {
+  type FrameMentah,
+  type InfoSumber,
+  jedaSambung,
+  type KebijakanSambung,
+  type SumberVideo,
+} from './sumber';
+
+/** Pendengar frame mentah sesi live (pembuat gambar latar menumpang sesi tanpa sambungan kedua). */
+export interface PendengarFrame {
+  frame(f: FrameMentah): void;
+  /** Sesi berhenti: tidak ada frame lagi. */
+  selesai(): void;
+}
+
+export const ID_REKAMAN = 'klip-uji';
+export const AMBANG_PERINGATAN_FPS = 3;
+/** Batas byte GOP yang disimpan untuk penonton terlambat; lebih dari ini penonton baru menunggu keyframe. */
+export const BATAS_GOP_BYTE = 8 * 1024 * 1024;
+const PERAN_SUPER_ADMIN = 'super-admin';
+
+/** Jeda sambung ulang sesi live: 2 -> 4 -> 8 ... maks 60 detik, tanpa menyerah. */
+export const SAMBUNG_LIVE: KebijakanSambung = {
+  awalMs: 2000,
+  maksMs: 60_000,
+  faktor: 2,
+  maksPercobaan: Number.MAX_SAFE_INTEGER,
+};
+
+type KameraAktif = { id: string; sumber: SumberLive; nama: string | null };
+
+/** Galat yang aman dikirim ke klien (pesan sudah tanpa alamat). */
+export class GalatLive extends Error {
+  constructor(
+    public readonly kode: string,
+    message: string,
+    public readonly kameraAktif?: KameraAktif,
+  ) {
+    super(message);
+  }
+}
+
+export interface KlienLive {
+  kirim(p: PesanServer): void;
+  /** Kirim teks JSON yang sudah diserialisasi (siaran: serialisasi sekali untuk semua penonton). Opsional. */
+  kirimTeks?(teks: string): void;
+  tutup(): void;
+  tersambung(): boolean;
+  /** true bila antrean kirim klien menumpuk: frame dilewati (tidak ditumpuk). */
+  sibuk?(): boolean;
+  /** Kirim pesan BINER (potongan fMP4 mode `mse`). Tidak ada = klien hanya bisa mode JPEG. */
+  kirimBiner?(data: Uint8Array): void;
+}
+
+export interface KonteksLive {
+  actor: { id: string; email?: string | null; role?: string | null } | null;
+  headers: Headers | null;
+}
+
+export type AksiAuditLive = 'mulai' | 'henti';
+export interface PeristiwaAuditLive {
+  aksi: AksiAuditLive;
+  kameraId: string;
+  sumber: SumberLive;
+  konteks: KonteksLive;
+  alasan?: string;
+  durasiMs?: number;
+  frame?: number;
+  /** Jumlah penonton terbanyak selama sesi (hanya pada `henti`). */
+  penontonMaks?: number;
+}
+
+export interface SumberDibuat {
+  sumber: SumberVideo;
+  /** Laju frame efektif (fps video / stride, atau laju ambil di live) untuk `MesinLalin`; dibaca setelah `buka()`. */
+  fpsEfektif: (info: InfoSumber) => number;
+  /** Turunan alamat yang harus disamarkan dari teks apa pun. */
+  rahasia: readonly string[];
+}
+
+export interface SumberMseDibuat {
+  sumber: SumberMse;
+  fpsEfektif: (info: InfoSumber) => number;
+  rahasia: readonly string[];
+}
+
+export interface DepPengelola {
+  /** Melempar GalatLive bila kamera/sumber tidak sah atau sedang dipakai. Sinkron. */
+  periksa(kameraId: string, sumber: SumberLive): void;
+  buatSumber(kameraId: string, sumber: SumberLive, fpsMaks: number): SumberDibuat;
+  /**
+   * Sumber mode `mse` (video langsung + frame deteksi dari satu sambungan). Tidak ada = server hanya mode JPEG.
+   * `filterPrivasi` (filter ffmpeg atau null): bila ada, video ke klien di-encode ulang dengan area privasi ditutup.
+   */
+  buatSumberMse?(
+    kameraId: string,
+    sumber: SumberLive,
+    fpsMaks: number,
+    filterPrivasi: string | null,
+  ): SumberMseDibuat;
+  fabrikDetektor: FabrikDetektor;
+  fabrikPengode: FabrikPengode;
+  muatPenanda(kameraId: string): KonfigKamera | null;
+  /** Melempar bila berkas privasi rusak (sesi ditolak, bukan lolos). */
+  muatPrivasi(kameraId: string): AreaPrivasi | null;
+  muatLatar(
+    kameraId: string,
+    sumber: SumberLive,
+    lebar: number,
+    tinggi: number,
+  ): Promise<Citra | null>;
+  /** Keterangan latar untuk klien (`hitungan.latar`), dipanggil setelah `muatLatar`. Tidak ada = tanpa keterangan. */
+  infoLatar?(
+    kameraId: string,
+    sumber: SumberLive,
+    lebar: number,
+    tinggi: number,
+  ): InfoLatarLive | null;
+  /** Nama tampilan kamera (dari daftar CCTV, BUKAN alamat). Tidak ada/null = id saja. */
+  namaKamera?(kameraId: string, sumber: SumberLive): string | null;
+  audit?(e: PeristiwaAuditLive): void;
+  log?(pesan: string, meta?: Record<string, unknown>): void;
+  /** Kait penulis sampel angka per detik (`server/sampel/`); tidak ada = tidak merekam angka. */
+  sampel?: KaitSampel;
+}
+
+export interface OpsiPengelola {
+  fpsMaks?: number;
+  jedaStatusMs?: number;
+  batasTanpaKlienMs?: number;
+  sambung?: KebijakanSambung;
+  /** Jendela pengukuran FPS efektif (ms) dan lama sebelum peringatan FPS boleh muncul (ms). */
+  jendelaFpsMs?: number;
+  awalPeringatanMs?: number;
+  sekarang?: () => number;
+  /** Lapisan anti-kotak-ganda pasca-NMS dan pasca-pelacak (bawaan true; false = setara Python). */
+  dedup?: boolean;
+  /** Ambang antrean input-output dan kotak terkunci (`server/lalin/antrean-io.ts`; bawaan modul itu). */
+  antreanIo?: { io?: Partial<OpsiAntreanIo>; kunci?: Partial<OpsiKunci> };
+}
+
+/** Hitungan masuk/keluar kumulatif per kelas (satu mesin, atau dasar dari mesin-mesin sebelumnya dalam sesi). */
+export interface Kumulatif {
+  masuk: Record<string, number>;
+  keluar: Record<string, number>;
+}
+
+type AlasanHenti =
+  | 'klien-henti'
+  | 'tanpa-klien'
+  | 'ganti-kamera'
+  | 'galat'
+  | 'tutup-server'
+  | 'mulai-ulang';
+
+interface Penonton {
+  klien: KlienLive;
+  konteks: KonteksLive;
+  /** Klien meminta video langsung dan sanggup menerima biner. */
+  mintaMse: boolean;
+  /** Menerima video langsung (sesi memakai sumber `mse`); false = pesan `frame` JPEG. */
+  mse: boolean;
+  /** Boleh menerima fragmen (aliran dimulai dari keyframe). */
+  videoSiap: boolean;
+  /** Pesan `video` mode `jpeg` sudah dikirim (klien minta `mse` tetapi sesi memakai JPEG). */
+  jpegDiumumkan: boolean;
+  fragmenDibuang: number;
+}
+
+interface Sesi {
+  kameraId: string;
+  sumber: SumberLive;
+  kameraNama: string | null;
+  /** Sesi memakai sumber `mse` (penonton pertama meminta dan server sanggup). */
+  mse: boolean;
+  fragmenDibuang: number;
+  penonton: Map<KlienLive, Penonton>;
+  penontonMaks: number;
+  /** Konteks pemulai sesi (audit per sesi). */
+  konteks: KonteksLive;
+  keadaan: KeadaanLive;
+  pesan?: string;
+  percobaan: number;
+  dasarSambung: number;
+  dihentikan: boolean;
+  alasan: AlasanHenti;
+  fatal: GalatLive | null;
+  seq: number;
+  mulaiMs: number;
+  pertamaMs: number | null;
+  cap: number[];
+  terakhirAdaPenontonMs: number;
+  sumberAktif: SumberVideo | null;
+  rahasia: readonly string[];
+  /** Ukuran video setelah sumber dibuka (untuk pesan `video` mode jpeg ke penonton terlambat). */
+  ukuran: { lebar: number; tinggi: number } | null;
+  /** Mode `mse`: pesan video + init terakhir, dan fragmen sejak keyframe terakhir. */
+  video: { info: InfoVideo; init: Uint8Array } | null;
+  gop: Uint8Array[];
+  gopByte: number;
+  /** `gop` diawali keyframe dan lengkap sampai fragmen terakhir. */
+  gopSah: boolean;
+  /** Fragmen terakhir bisa dibaca status keyframe-nya (false = aliran tak dikenal: kirim apa adanya). */
+  kunciDikenal: boolean;
+  /** Keterangan latar untuk klien (hanya bila ada penanda dan dep `infoLatar`). */
+  infoLatar?: InfoLatarLive;
+  /** Geometri penanda untuk klien (undefined = belum dimuat; null = kamera tanpa penanda). */
+  penanda?: PenandaLive | null;
+  /** Masuk/keluar dari mesin-mesin sebelumnya dalam sesi ini (sumber tersambung ulang = mesin baru). */
+  dasarHitung: Kumulatif;
+  /** Masuk/keluar kumulatif mesin yang sedang berjalan. */
+  hitungMesin: Kumulatif;
+  /** Fps terukur sesi live (cctv) yang dipakai mesin untuk jendela "menunggu"; null = belum diukur. */
+  fpsPakai: number | null;
+  bingkaiFps: number;
+  bangun: (() => void) | null;
+  timer: ReturnType<typeof setInterval> | null;
+  selesai: Promise<void>;
+}
+
+interface MintaMulai {
+  kameraId: unknown;
+  sumber: unknown;
+  mse?: unknown;
+  ganti?: unknown;
+}
+
+export class PengelolaLive {
+  private sesi: Sesi | null = null;
+  /** Pergantian (`mulaiUlang`) sedang berjalan: `mulai` lain menunggu sampai model baru ditulis. */
+  private pergantian: Promise<void> | null = null;
+  /** Penonton yang menunggu dimulai ulang; `henti`/`lepas` di sela pergantian mengeluarkannya. */
+  private menungguUlang: Set<KlienLive> | null = null;
+  private readonly pendengar = new Set<{ kameraId: string; p: PendengarFrame }>();
+  private readonly fpsMaks: number;
+  private readonly jedaStatusMs: number;
+  private readonly batasTanpaKlienMs: number;
+  private readonly sambung: KebijakanSambung;
+  private readonly jendelaFpsMs: number;
+  private readonly awalPeringatanMs: number;
+  private readonly sekarang: () => number;
+  private readonly dedup: boolean;
+  private readonly opsiIo: NonNullable<OpsiPengelola['antreanIo']>;
+
+  constructor(
+    private readonly dep: DepPengelola,
+    o: OpsiPengelola = {},
+  ) {
+    this.fpsMaks = o.fpsMaks && o.fpsMaks > 0 ? o.fpsMaks : 5;
+    this.jedaStatusMs = o.jedaStatusMs ?? 1000;
+    this.batasTanpaKlienMs = o.batasTanpaKlienMs ?? 30_000;
+    this.sambung = o.sambung ?? SAMBUNG_LIVE;
+    this.jendelaFpsMs = o.jendelaFpsMs ?? 4000;
+    this.awalPeringatanMs = o.awalPeringatanMs ?? 3000;
+    this.sekarang = o.sekarang ?? Date.now;
+    this.dedup = o.dedup ?? true;
+    this.opsiIo = o.antreanIo ?? {};
+  }
+
+  /** Ada sesi (berjalan atau sedang berhenti). */
+  get aktif(): { kameraId: string; sumber: SumberLive } | null {
+    return this.sesi ? { kameraId: this.sesi.kameraId, sumber: this.sesi.sumber } : null;
+  }
+
+  get keadaan(): KeadaanLive {
+    return this.sesi?.keadaan ?? 'diam';
+  }
+
+  get jumlahPenonton(): number {
+    return this.sesi?.penonton.size ?? 0;
+  }
+
+  /** Ada pendengar frame mentah (mis. pembuat gambar latar yang menumpang sesi live). */
+  get adaPendengarFrame(): boolean {
+    return this.pendengar.size > 0;
+  }
+
+  /** Nama kamera sesi aktif (dari daftar, bukan alamat) atau null. */
+  get namaAktif(): string | null {
+    return this.sesi ? samarkan(this.sesi.kameraNama ?? '', this.sesi.rahasia) || null : null;
+  }
+
+  /**
+   * Dengarkan frame mentah (rgb24, sebelum privasi) sesi CCTV kamera `kameraId` yang sedang berjalan. null bila
+   * tidak ada sesi untuk kamera itu. Mengembalikan fungsi pelepas. `selesai` dipanggil saat sesi berhenti.
+   */
+  dengarFrame(kameraId: string, p: PendengarFrame): (() => void) | null {
+    const s = this.sesi;
+    if (!s || s.dihentikan || s.sumber !== 'cctv' || s.kameraId !== kameraId) return null;
+    const e = { kameraId, p };
+    this.pendengar.add(e);
+    return () => {
+      this.pendengar.delete(e);
+    };
+  }
+
+  /**
+   * `klien` menonton (kameraId, sumber): bergabung ke sesi yang sama, mulai sesi baru, atau (super-admin dengan
+   * `ganti: true`) memindahkan sesi beserta semua penontonnya. Melempar GalatLive (pesan aman) bila ditolak.
+   */
+  async mulai(klien: KlienLive, minta: MintaMulai, konteks: KonteksLive): Promise<void> {
+    const { kameraId, sumber } = minta;
+    if (typeof kameraId !== 'string' || !kameraId || kameraId.length > 120)
+      throw new GalatLive('KAMERA_TIDAK_VALID', 'ID kamera tidak valid.');
+    if (sumber !== 'cctv' && sumber !== 'rekaman')
+      throw new GalatLive('SUMBER_TIDAK_VALID', 'Sumber harus "cctv" atau "rekaman".');
+    if (sumber === 'rekaman' && kameraId !== ID_REKAMAN)
+      throw new GalatLive('KAMERA_TIDAK_VALID', `Mode rekaman hanya untuk kamera "${ID_REKAMAN}".`);
+    const mintaMse = minta.mse === true && typeof klien.kirimBiner === 'function';
+    // Penonton yang ikut pindah saat super-admin mengganti kamera.
+    let pindahan: Penonton[] = [];
+    for (;;) {
+      // Pergantian model berjalan: tunggu sampai model baru tertulis (sesi baru tidak boleh memakai model lama).
+      if (this.pergantian) {
+        await this.pergantian;
+        continue;
+      }
+      const s = this.sesi;
+      // Sesi lama yang sedang berhenti (mis. halaman dimuat ulang, ganti kamera) ditunggu dulu, bukan ditolak.
+      if (s?.dihentikan) {
+        await s.selesai;
+        continue;
+      }
+      if (!s) break;
+      if (s.kameraId === kameraId && s.sumber === sumber) {
+        this.gabung(s, klien, konteks, mintaMse);
+        for (const p of pindahan) this.gabung(s, p.klien, p.konteks, p.mintaMse);
+        return;
+      }
+      const superAdmin = konteks.actor?.role === PERAN_SUPER_ADMIN;
+      if (superAdmin && minta.ganti === true && pindahan.length === 0) {
+        pindahan = [...s.penonton.values()].filter((p) => p.klien !== klien);
+        s.penonton.clear(); // dipindah: tidak menerima status diam dari sesi lama
+        this.dep.log?.('live: kamera diganti super-admin', {
+          dari: s.kameraId,
+          ke: kameraId,
+          penonton: pindahan.length,
+        });
+        this.berhenti(s, 'ganti-kamera');
+        continue;
+      }
+      for (const p of pindahan) this.kirimKe(p.klien, this.statusDiam());
+      throw this.galatKameraLain(s, superAdmin);
+    }
+    try {
+      // Kamera yang sama dengan pemegang lain (mis. rekaman klip latih) boleh; kamera lain ditolak.
+      if (sumber === 'cctv' && !bisaAmbilKunci(kameraId, PEMILIK_LIVE))
+        throw new GalatLive('SESI_SIBUK', 'Satu kamera sedang dipakai. Tunggu sesi itu selesai.');
+      this.dep.periksa(kameraId, sumber);
+    } catch (e) {
+      for (const p of pindahan) this.kirimKe(p.klien, this.statusDiam());
+      throw e;
+    }
+    if (sumber === 'cctv') ambilKunci(kameraId, PEMILIK_LIVE);
+
+    let nama: string | null = null;
+    try {
+      nama = this.dep.namaKamera?.(kameraId, sumber) ?? null;
+    } catch {
+      nama = null;
+    }
+    const s = {
+      kameraId,
+      sumber,
+      kameraNama: nama ? nama.slice(0, 200) : null,
+      mse: mintaMse && Boolean(this.dep.buatSumberMse),
+      fragmenDibuang: 0,
+      penonton: new Map(),
+      penontonMaks: 0,
+      konteks,
+      keadaan: 'menghubungkan',
+      percobaan: 0,
+      dasarSambung: 0,
+      dihentikan: false,
+      alasan: 'galat',
+      fatal: null,
+      seq: 0,
+      mulaiMs: this.sekarang(),
+      pertamaMs: null,
+      cap: [],
+      terakhirAdaPenontonMs: this.sekarang(),
+      sumberAktif: null,
+      rahasia: [],
+      ukuran: null,
+      video: null,
+      gop: [],
+      gopByte: 0,
+      gopSah: false,
+      kunciDikenal: false,
+      dasarHitung: { masuk: {}, keluar: {} },
+      hitungMesin: { masuk: {}, keluar: {} },
+      fpsPakai: null,
+      bingkaiFps: 0,
+      bangun: null,
+      timer: null,
+      selesai: Promise.resolve(),
+    } as Sesi;
+    this.sesi = s;
+    this.dep.audit?.({ aksi: 'mulai', kameraId, sumber, konteks });
+    this.dep.log?.('live: sesi dimulai', { kameraId, sumber });
+    this.gabung(s, klien, konteks, mintaMse);
+    for (const p of pindahan) this.gabung(s, p.klien, p.konteks, p.mintaMse);
+    s.timer = setInterval(() => this.ketuk(s), this.jedaStatusMs);
+    s.selesai = this.jalankan(s)
+      .catch((e) => this.dep.log?.('live: galat tak terduga', { galat: this.aman(s, e) }))
+      .finally(() => this.bersihkan(s));
+  }
+
+  /** Penonton meminta henti: hanya penonton itu yang dilepas; penonton terakhir = sesi berhenti. */
+  henti(klien: KlienLive): void {
+    if (this.menungguUlang?.delete(klien)) {
+      this.kirimKe(klien, this.statusDiam());
+      return;
+    }
+    const s = this.sesi;
+    if (s?.penonton.delete(klien)) {
+      this.kirimKe(klien, this.statusDiam());
+      this.dep.log?.('live: penonton keluar', { kameraId: s.kameraId, penonton: s.penonton.size });
+      if (s.penonton.size === 0) this.berhenti(s, 'klien-henti');
+      else this.kirimStatus(s);
+      return;
+    }
+    this.kirimKe(klien, this.statusDiam());
+  }
+
+  /** Sambungan klien putus: penonton dilepas; sesi berhenti bila tanpa penonton selama `batasTanpaKlienMs`. */
+  lepas(klien: KlienLive): void {
+    this.menungguUlang?.delete(klien);
+    const s = this.sesi;
+    if (!s?.penonton.delete(klien)) return;
+    this.dep.log?.('live: penonton terputus', { kameraId: s.kameraId, penonton: s.penonton.size });
+    if (s.penonton.size === 0) s.terakhirAdaPenontonMs = this.sekarang();
+    else this.kirimStatus(s);
+  }
+
+  /** Hentikan sesi bila ada dan tunggu pembersihan selesai (tes, penutupan server). */
+  async tutupSemua(): Promise<void> {
+    const s = this.sesi;
+    if (!s) return;
+    this.berhenti(s, 'tutup-server');
+    await s.selesai;
+  }
+
+  /**
+   * Mulai ulang sesi aktif dari server (mis. model deteksi diganti, keputusan 13 bagian H): sesi lama dihentikan dan
+   * DITUNGGU sampai selesai (detektor lama ditutup, satu sesi = satu model), lalu `antara` dijalankan (mis. tulis
+   * model aktif), lalu sesi baru dimulai untuk kamera/sumber yang sama dengan semua penonton yang masih tersambung
+   * (konteks dan mode video masing-masing). Penonton tidak menerima status "diam" di sela pergantian.
+   * Mengembalikan true bila sesi baru berjalan; false bila tidak ada sesi, tidak ada penonton tersambung, atau sesi
+   * baru ditolak (penonton menerima galat + status diam). Galat dari `antara` dilempar ulang SETELAH sesi dipulihkan.
+   */
+  async mulaiUlang(antara?: () => void | Promise<void>): Promise<boolean> {
+    if (this.pergantian) await this.pergantian; // pergantian lain diselesaikan dulu
+    let selesaiGanti: () => void = () => {};
+    this.pergantian = new Promise<void>((r) => {
+      selesaiGanti = r;
+    });
+    const s = this.sesi;
+    const pindahan = s ? [...s.penonton.values()] : [];
+    this.menungguUlang = new Set(pindahan.map((p) => p.klien));
+    let galat: unknown = null;
+    try {
+      if (s) {
+        s.penonton.clear();
+        this.dep.log?.('live: sesi dimulai ulang', {
+          kameraId: s.kameraId,
+          penonton: pindahan.length,
+        });
+        this.berhenti(s, 'mulai-ulang');
+        await s.selesai;
+      }
+      try {
+        await antara?.();
+      } catch (e) {
+        galat = e;
+      }
+    } finally {
+      // `mulai` yang menunggu boleh lanjut: model baru sudah tertulis.
+      this.pergantian = null;
+      selesaiGanti();
+    }
+    const masih = this.menungguUlang;
+    this.menungguUlang = null;
+    if (!s) {
+      if (galat) throw galat;
+      return false;
+    }
+    const hidup = pindahan.filter((p) => {
+      if (!masih.has(p.klien)) return false; // menekan henti / putus di sela pergantian
+      try {
+        return p.klien.tersambung();
+      } catch {
+        return false;
+      }
+    });
+    let dimulai = false;
+    if (hidup.length) {
+      try {
+        for (const p of hidup)
+          await this.mulai(
+            p.klien,
+            { kameraId: s.kameraId, sumber: s.sumber, mse: p.mintaMse },
+            p.konteks,
+          );
+        dimulai = true;
+      } catch (e) {
+        const g = e instanceof GalatLive ? e : null;
+        for (const p of hidup) {
+          if (this.sesi?.penonton.has(p.klien)) continue;
+          if (g) this.kirimKe(p.klien, { t: 'galat', kode: g.kode, pesan: g.message });
+          this.kirimKe(p.klien, this.statusDiam());
+        }
+        dimulai = this.sesi !== null;
+      }
+    }
+    if (galat) throw galat;
+    return dimulai;
+  }
+
+  // ---------------------------------------------------------------- internal
+
+  private labelKamera(s: Sesi): string {
+    const id = s.sumber === 'rekaman' ? `rekaman uji (${s.kameraId})` : s.kameraId;
+    const teks = s.kameraNama ? `"${s.kameraNama}" (${id})` : `"${id}"`;
+    return samarkan(teks, s.rahasia);
+  }
+
+  private galatKameraLain(s: Sesi, superAdmin: boolean): GalatLive {
+    const nama = s.kameraNama ? samarkan(s.kameraNama, s.rahasia) : null;
+    return new GalatLive(
+      'KAMERA_LAIN_AKTIF',
+      `Kamera lain sedang ditayangkan: ${this.labelKamera(s)}, ditonton ${s.penonton.size} orang. ` +
+        (superAdmin
+          ? 'Sebagai super-admin Anda bisa mengganti kamera untuk semua penonton.'
+          : 'Hanya satu kamera yang bisa ditayangkan pada satu waktu; tonton kamera itu atau tunggu sesinya selesai.'),
+      { id: s.kameraId, sumber: s.sumber, nama },
+    );
+  }
+
+  private gabung(s: Sesi, klien: KlienLive, konteks: KonteksLive, mintaMse: boolean): void {
+    const p: Penonton = {
+      klien,
+      konteks,
+      mintaMse,
+      mse: mintaMse && s.mse,
+      videoSiap: false,
+      jpegDiumumkan: false,
+      fragmenDibuang: 0,
+    };
+    s.penonton.set(klien, p);
+    s.penontonMaks = Math.max(s.penontonMaks, s.penonton.size);
+    this.dep.log?.('live: penonton bergabung', { kameraId: s.kameraId, penonton: s.penonton.size });
+    this.kirimStatus(s);
+    if (s.penanda !== undefined)
+      this.kirimKe(klien, { t: 'penanda', kameraId: s.kameraId, penanda: s.penanda });
+    if (p.mse) this.kirimAwalVideo(s, p);
+    else this.umumkanJpeg(s, p);
+  }
+
+  /** Penonton `mse` yang datang belakangan: pesan `video` + init + GOP tersimpan (bila ada). */
+  private kirimAwalVideo(s: Sesi, p: Penonton): void {
+    const v = s.video;
+    if (!v) return; // aliran belum mulai: init datang lewat kirimVideo
+    this.kirimKe(p.klien, this.pesanVideo(v.info));
+    try {
+      p.klien.kirimBiner?.(v.init);
+    } catch {
+      return;
+    }
+    if (!s.kunciDikenal) {
+      p.videoSiap = true; // aliran tanpa info keyframe: lanjut dari fragmen berikutnya (perilaku lama)
+      return;
+    }
+    p.videoSiap = false;
+    if (!s.gopSah) return; // tunggu keyframe berikutnya
+    for (const f of s.gop) {
+      try {
+        p.klien.kirimBiner?.(f);
+      } catch {
+        return;
+      }
+    }
+    p.videoSiap = true;
+  }
+
+  /** Klien minta `mse` tetapi sesi memakai JPEG: beri tahu (sekali) agar klien memilih tampilan JPEG. */
+  private umumkanJpeg(s: Sesi, p: Penonton): void {
+    if (!p.mintaMse || p.jpegDiumumkan || !s.ukuran) return;
+    p.jpegDiumumkan = true;
+    this.kirimKe(p.klien, {
+      t: 'video',
+      mode: 'jpeg',
+      mime: 'image/jpeg',
+      lebar: s.ukuran.lebar,
+      tinggi: s.ukuran.tinggi,
+    });
+  }
+
+  private berhenti(s: Sesi, alasan: AlasanHenti): void {
+    if (s.dihentikan) return;
+    s.dihentikan = true;
+    s.alasan = alasan;
+    s.bangun?.();
+    void s.sumberAktif?.tutup().catch(() => {});
+  }
+
+  private aman(s: Sesi | null, e: unknown): string {
+    const teks = e instanceof Error ? e.message : String(e);
+    return samarkan(teks, s?.rahasia ?? []).slice(0, 200);
+  }
+
+  private statusDiam(): PesanServer {
+    return {
+      t: 'status',
+      keadaan: 'diam',
+      kameraId: null,
+      sumber: null,
+      fps: 0,
+      peringatanFps: false,
+      percobaanSambung: 0,
+      penonton: 0,
+    };
+  }
+
+  private kirimKe(k: KlienLive, p: PesanServer): void {
+    try {
+      k.kirim(p);
+    } catch {
+      /* klien sudah putus */
+    }
+  }
+
+  private sibuk(p: Penonton): boolean {
+    try {
+      return p.klien.sibuk?.() ?? false;
+    } catch {
+      return false;
+    }
+  }
+
+  /** Siarkan satu pesan JSON ke penonton terpilih; teks diserialisasi sekali untuk semua. */
+  private siarkan(s: Sesi, p: PesanServer, pilih?: (pn: Penonton) => boolean): void {
+    let teks: string | null = null;
+    for (const pn of s.penonton.values()) {
+      if (pilih && !pilih(pn)) continue;
+      try {
+        if (pn.klien.kirimTeks) {
+          teks ??= JSON.stringify(p);
+          pn.klien.kirimTeks(teks);
+        } else pn.klien.kirim(p);
+      } catch {
+        /* klien sudah putus */
+      }
+    }
+  }
+
+  /** FPS efektif dari jendela waktu terakhir (frame selesai diproses). */
+  private ukurFps(s: Sesi): { fps: number; peringatan: boolean } {
+    const now = this.sekarang();
+    while (s.cap.length && now - (s.cap[0] as number) > this.jendelaFpsMs) s.cap.shift();
+    let fps = 0;
+    if (s.cap.length >= 2) {
+      const span = (s.cap[s.cap.length - 1] as number) - (s.cap[0] as number);
+      if (span > 0) fps = ((s.cap.length - 1) * 1000) / span;
+    }
+    const lama = s.pertamaMs !== null ? now - s.pertamaMs : 0;
+    const peringatan =
+      s.keadaan === 'berjalan' && lama >= this.awalPeringatanMs && fps < AMBANG_PERINGATAN_FPS;
+    return { fps: Math.round(fps * 10) / 10, peringatan };
+  }
+
+  /**
+   * Live: jendela "menunggu" (mesin) dan lepas kotak terkunci memakai fps TERUKUR sesi, bukan `fpsMaks` (live nyata
+   * ±5 fps padahal `fpsMaks` 8, sehingga jendela 1,5 dtk menjadi ±2,3 dtk). Dievaluasi tiap 15 frame setelah 3 dtk;
+   * diterapkan bila selisih >= 20% dari yang dipakai.
+   */
+  private selaraskanFps(s: Sesi, mesin: MesinLalin | null, lapis: LapisAntrean | null): void {
+    s.bingkaiFps++;
+    if (s.bingkaiFps % 15 !== 0) return;
+    if (s.pertamaMs === null || this.sekarang() - s.pertamaMs < 3000) return;
+    const fps = Math.min(this.ukurFps(s).fps, this.fpsMaks);
+    if (!(fps > 0)) return;
+    if (s.fpsPakai !== null && Math.abs(fps - s.fpsPakai) / s.fpsPakai < 0.2) return;
+    s.fpsPakai = fps;
+    mesin?.aturFpsEfektif(fps);
+    lapis?.aturFpsEfektif(fps);
+  }
+
+  private pesanStatus(s: Sesi): PesanServer {
+    const { fps, peringatan } = this.ukurFps(s);
+    return {
+      t: 'status',
+      keadaan: s.keadaan,
+      kameraId: s.kameraId,
+      sumber: s.sumber,
+      fps,
+      peringatanFps: peringatan,
+      percobaanSambung: s.percobaan,
+      penonton: s.penonton.size,
+      ...(s.kameraNama ? { kameraNama: samarkan(s.kameraNama, s.rahasia) } : {}),
+      ...(s.pesan ? { pesan: s.pesan } : {}),
+    };
+  }
+
+  private kirimStatus(s: Sesi): void {
+    this.siarkan(s, this.pesanStatus(s));
+  }
+
+  private setKeadaan(s: Sesi, k: KeadaanLive, pesan?: string): void {
+    const beda = s.keadaan !== k || s.pesan !== pesan;
+    s.keadaan = k;
+    s.pesan = pesan;
+    if (beda) this.kirimStatus(s);
+  }
+
+  /** Detak ~1 Hz: status berkala, laporan sambung ulang internal sumber, pengawas penonton. */
+  private ketuk(s: Sesi): void {
+    if (s.dihentikan) return;
+    const info = s.sumberAktif?.info;
+    // Sambung ulang INTERNAL sumber (HLS putus di tengah jalan atau tidak kunjung memberi frame).
+    if (info && info.status === 'menyambung' && info.sambungUlang > s.dasarSambung) {
+      s.keadaan = 'menyambung-ulang';
+      s.percobaan = info.sambungUlang - s.dasarSambung;
+      s.pesan = `Sumber terputus, menyambung ulang (percobaan ${s.percobaan}).`;
+    }
+    const now = this.sekarang();
+    for (const [k, p] of s.penonton) {
+      let hidup = false;
+      try {
+        hidup = p.klien.tersambung();
+      } catch {
+        hidup = false;
+      }
+      if (!hidup) {
+        s.penonton.delete(k);
+        this.dep.log?.('live: penonton terputus', {
+          kameraId: s.kameraId,
+          penonton: s.penonton.size,
+        });
+      }
+    }
+    this.kirimStatus(s);
+    if (s.penonton.size > 0) s.terakhirAdaPenontonMs = now;
+    else if (now - s.terakhirAdaPenontonMs >= this.batasTanpaKlienMs)
+      this.berhenti(s, 'tanpa-klien');
+  }
+
+  private tidur(s: Sesi, ms: number): Promise<void> {
+    if (s.dihentikan) return Promise.resolve();
+    return new Promise<void>((resolve) => {
+      const t = setTimeout(() => {
+        s.bangun = null;
+        resolve();
+      }, ms);
+      s.bangun = () => {
+        clearTimeout(t);
+        s.bangun = null;
+        resolve();
+      };
+    });
+  }
+
+  private async jalankan(s: Sesi): Promise<void> {
+    let detektor: Detektor | null = null;
+    try {
+      while (!s.dihentikan) {
+        // Pengode JPEG dibuat hanya bila ada penonton mode JPEG (mode `mse` tanpa penonton JPEG: tanpa encode).
+        const jpeg: { pengode: PengodeJpeg | null; buat: (() => PengodeJpeg) | null } = {
+          pengode: null,
+          buat: null,
+        };
+        let sumber: SumberVideo | null = null;
+        let tuntas = false;
+        try {
+          if (!detektor) {
+            const d = this.dep.fabrikDetektor();
+            try {
+              await d.muat();
+            } catch (e) {
+              this.dep.log?.('live: model gagal dimuat', { galat: this.aman(s, e) });
+              await d.tutup().catch(() => {});
+              throw new GalatLive('MODEL_GAGAL', 'Model deteksi tidak bisa dimuat di server.');
+            }
+            detektor = d;
+          }
+          const konfig = this.dep.muatPenanda(s.kameraId);
+          // Penanda versi aktif ke semua penonton (sesi mulai dan setiap sumber tersambung ulang).
+          s.penanda = konfig ? ringkasPenandaLive(konfig) : null;
+          this.siarkan(s, { t: 'penanda', kameraId: s.kameraId, penanda: s.penanda });
+          let privasi: AreaPrivasi | null;
+          try {
+            privasi = this.dep.muatPrivasi(s.kameraId);
+          } catch {
+            throw new GalatLive(
+              'PRIVASI_TIDAK_VALID',
+              'Konfigurasi area privasi kamera ini tidak valid; sesi live ditolak.',
+            );
+          }
+          const filter = filterPrivasi(gabungPrivasi(privasi, konfig));
+          const buatMse = s.mse ? this.dep.buatSumberMse : undefined;
+          let dibuat: SumberDibuat | SumberMseDibuat;
+          if (buatMse) {
+            dibuat = buatMse.call(this.dep, s.kameraId, s.sumber, this.fpsMaks, filter);
+            sumber = dibuat.sumber;
+            s.sumberAktif = sumber;
+            s.rahasia = dibuat.rahasia;
+            if (s.dihentikan) break;
+            (dibuat.sumber as SumberMse).pasangPenerima({
+              video: (info, init) => this.kirimVideo(s, info, init),
+              fragmen: (d) => this.kirimFragmen(s, d),
+            });
+          } else {
+            dibuat = this.dep.buatSumber(s.kameraId, s.sumber, this.fpsMaks);
+            sumber = dibuat.sumber;
+            s.sumberAktif = sumber;
+            s.rahasia = dibuat.rahasia;
+            if (s.dihentikan) break;
+          }
+          await sumber.buka();
+          if (s.dihentikan) break;
+          const { lebar, tinggi } = sumber.info;
+          s.ukuran = { lebar, tinggi };
+          if (!buatMse) for (const p of s.penonton.values()) this.umumkanJpeg(s, p);
+          jpeg.buat = () => this.dep.fabrikPengode({ lebar, tinggi, filter });
+          const latar = konfig
+            ? await this.dep.muatLatar(s.kameraId, s.sumber, lebar, tinggi)
+            : null;
+          s.infoLatar = konfig
+            ? (this.dep.infoLatar?.(s.kameraId, s.sumber, lebar, tinggi) ?? undefined)
+            : undefined;
+          // Live (cctv): pakai fps terukur sesi bila sudah ada (bukan `fpsMaks`); selain itu bawaan sumber.
+          const fpsMesin =
+            s.sumber === 'cctv' && s.fpsPakai ? s.fpsPakai : dibuat.fpsEfektif(sumber.info);
+          const mesin = konfig ? buatMesin(konfig, lebar, tinggi, fpsMesin, latar) : null;
+          const lapis = konfig
+            ? buatLapis(konfig, lebar, tinggi, fpsMesin, this.dedup, this.opsiIo)
+            : null;
+          const statusKotak = konfig ? buatStatusKotak(konfig, lebar, tinggi) : null;
+          const pelacak = new ByteTrack(KONFIG_BYTETRACK_PADAT);
+          const penyambung = this.dedup ? new PenyambungTrack() : null;
+          // Mesin baru: hitungan mesin sebelumnya menjadi dasar (masuk/keluar kumulatif sejak sesi dimulai).
+          s.dasarHitung = tambahKumulatif(s.dasarHitung, s.hitungMesin);
+          s.hitungMesin = { masuk: {}, keluar: {} };
+          s.dasarSambung = sumber.info.sambungUlang;
+          await this.prosesFrame(
+            s,
+            sumber,
+            detektor,
+            jpeg,
+            mesin,
+            pelacak,
+            konfig !== null,
+            penyambung,
+            lapis,
+            statusKotak,
+          );
+          // Berkas selesai dibaca (klip uji) = ulang dari awal; selain itu dianggap terputus.
+          tuntas = s.sumber === 'rekaman' && sumber.info.status === 'selesai';
+        } catch (e) {
+          if (e instanceof GalatLive) {
+            s.fatal = e;
+            return;
+          }
+          this.dep.log?.('live: sumber gagal', { kameraId: s.kameraId, galat: this.aman(s, e) });
+          // detektor yang mati diganti pada putaran berikutnya
+          if (detektor && /detektor|worker|deteksi/i.test(e instanceof Error ? e.message : '')) {
+            await detektor.tutup().catch(() => {});
+            detektor = null;
+          }
+        } finally {
+          jpeg.pengode?.tutup();
+          s.sumberAktif = null;
+          await sumber?.tutup().catch(() => {});
+        }
+        if (s.dihentikan) break;
+        if (tuntas) {
+          s.percobaan = 0;
+          continue;
+        }
+        s.percobaan++;
+        this.setKeadaan(
+          s,
+          'menyambung-ulang',
+          `Sumber belum bisa dihubungi, mencoba lagi (percobaan ${s.percobaan}).`,
+        );
+        await this.tidur(s, jedaSambung(s.percobaan, this.sambung));
+      }
+    } finally {
+      await detektor?.tutup().catch(() => {});
+    }
+  }
+
+  private async prosesFrame(
+    s: Sesi,
+    sumber: SumberVideo,
+    detektor: Detektor,
+    jpeg: { pengode: PengodeJpeg | null; buat: (() => PengodeJpeg) | null },
+    mesin: MesinLalin | null,
+    pelacak: ByteTrack,
+    adaPenanda: boolean,
+    penyambung: PenyambungTrack | null = null,
+    lapis: LapisAntrean | null = null,
+    statusKotak: PelacakStatusKotak | null = null,
+  ): Promise<void> {
+    const jarak = 1000 / this.fpsMaks;
+    let mulaiTerakhir = 0;
+    const it = sumber.bingkai()[Symbol.asyncIterator]();
+    while (!s.dihentikan) {
+      // pacing: tunggu dulu baru ambil, supaya yang diambil adalah frame TERBARU (yang lama sudah dibuang antrean)
+      const tunggu = mulaiTerakhir + jarak - this.sekarang();
+      if (tunggu > 1) await this.tidur(s, tunggu);
+      if (s.dihentikan) return;
+      const r = await it.next();
+      if (r.done || s.dihentikan) return;
+      mulaiTerakhir = this.sekarang();
+      const f = r.value;
+      for (const e of this.pendengar) {
+        if (e.kameraId !== s.kameraId || s.sumber !== 'cctv') continue;
+        try {
+          e.p.frame(f);
+        } catch {
+          /* pendengar tidak boleh menghentikan sesi */
+        }
+      }
+      let butuhJpeg = false;
+      for (const p of s.penonton.values()) if (!p.mse && !this.sibuk(p)) butuhJpeg = true;
+      if (butuhJpeg && !jpeg.pengode && jpeg.buat) jpeg.pengode = jpeg.buat();
+      const pengode = butuhJpeg ? jpeg.pengode : null;
+      const [det, gambar] = await Promise.all([
+        detektor.deteksi(f.data, f.lebar, f.tinggi),
+        pengode ? pengode.kode(f.data) : Promise.resolve(null),
+      ]);
+      if (s.dihentikan) return;
+      const dets: Deteksi[] = [];
+      for (let i = 0; i + 5 < det.dets.length; i += 6) {
+        const kelas = KELAS_NAMA[det.dets[i + 5] as number];
+        if (!kelas) continue;
+        dets.push({
+          kotak: [
+            det.dets[i] as number,
+            det.dets[i + 1] as number,
+            det.dets[i + 2] as number,
+            det.dets[i + 3] as number,
+          ],
+          skor: det.dets[i + 4] as number,
+          kelas,
+        });
+      }
+      const lacakPelacak = pelacak.perbarui(this.dedup ? dedupDeteksi(dets).simpan : dets, f.seq);
+      const lacak = penyambung ? penyambung.perbarui(lacakPelacak, f.seq) : lacakPelacak;
+      const pisah = lapis ? lapis.sebelumMesin(lacak) : { tampil: lacak, tersembunyi: [] };
+      const lintasan: { peristiwa: PeristiwaAntrean[] } = { peristiwa: [] };
+      const hitungan = hitungDari(
+        pisah.tampil,
+        mesin,
+        adaPenanda,
+        f,
+        s,
+        lapis,
+        this.sekarang(),
+        lintasan,
+      );
+      const warna = statusKotak?.perbarui(
+        this.sekarang(),
+        [...pisah.tampil, ...pisah.tersembunyi],
+        lintasan.peristiwa,
+      );
+      if (warna && warna.keluarBaru > 0) hitungan.keluarBaru = warna.keluarBaru;
+      const keKotak = (t: (typeof lacak)[number], sembunyi: boolean): KotakLive => ({
+        x1: round1(t.kotak[0]),
+        y1: round1(t.kotak[1]),
+        x2: round1(t.kotak[2]),
+        y2: round1(t.kotak[3]),
+        skor: Math.round(t.skor * 100) / 100,
+        kelas: t.kelas,
+        id: t.id,
+        ...(sembunyi ? { tersembunyi: true } : {}),
+        ...(warna?.status.get(t.id) ?? {}),
+      });
+      const kotak: KotakLive[] = [
+        ...pisah.tampil.map((t) => keKotak(t, false)),
+        ...pisah.tersembunyi.map((t) => keKotak(t, true)),
+      ];
+      if (lapis) hitungan.kotakTersembunyi = pisah.tersembunyi.length;
+      if (s.infoLatar) hitungan.latar = s.infoLatar;
+      if (s.pertamaMs === null) s.pertamaMs = this.sekarang();
+      s.cap.push(this.sekarang());
+      if (s.sumber === 'cctv' && (mesin || lapis)) this.selaraskanFps(s, mesin, lapis);
+      try {
+        this.dep.sampel?.catat({
+          kameraId: s.kameraId,
+          sumber: s.sumber,
+          waktuMs: this.sekarang(),
+          hitungan,
+          fps: this.ukurFps(s).fps,
+        });
+      } catch {
+        /* perekaman angka tidak boleh menghentikan sesi */
+      }
+      if (s.keadaan !== 'berjalan') {
+        s.percobaan = 0;
+        s.dasarSambung = sumber.info.sambungUlang;
+        this.setKeadaan(s, 'berjalan');
+      }
+      // Backpressure per penonton: yang antreannya menumpuk dilewati, yang lain tetap menerima.
+      const siap = (p: Penonton) => !this.sibuk(p);
+      if (gambar) {
+        this.siarkan(
+          s,
+          {
+            t: 'frame',
+            seq: s.seq,
+            pts: Math.round(f.pts * 1000) / 1000,
+            lebar: f.lebar,
+            tinggi: f.tinggi,
+            jpegBase64: Buffer.from(gambar).toString('base64'),
+            kotak,
+            hitungan,
+            fps: this.ukurFps(s).fps,
+            // Live: sejak frame diterima dari sumber. Rekaman (berkas, frame menunggu di antrean 'berurutan'):
+            // sejak frame diambil pengelola, supaya antrean pembaca tidak dihitung sebagai latensi.
+            latensiMs: Math.max(
+              0,
+              this.sekarang() - (s.sumber === 'rekaman' ? mulaiTerakhir : f.diterimaMs),
+            ),
+          },
+          (p) => !p.mse && siap(p),
+        );
+      }
+      if (s.mse) {
+        // Mode `mse`: hasil deteksi saja (tanpa gambar); `pts` = waktu pada garis waktu video yang dikirim.
+        this.siarkan(
+          s,
+          {
+            t: 'deteksi',
+            seq: s.seq,
+            pts: Number.isFinite(f.pts) ? Math.round(f.pts * 1000) / 1000 : -1,
+            kotak,
+            hitungan,
+            fps: this.ukurFps(s).fps,
+            latensiMs: Math.max(0, this.sekarang() - f.diterimaMs),
+          },
+          (p) => p.mse && siap(p),
+        );
+        const st = (sumber as Partial<SumberMse>).statistik?.();
+        if (st && s.seq > 0 && s.seq % 100 === 0)
+          this.dep.log?.('live: ukuran aliran video', {
+            kameraId: s.kameraId,
+            fpsSumber: st.fpsSumber,
+            kbpsKlien: st.kbpsKlien,
+            kodek: st.kodek,
+            encodeUlang: st.encodeUlang,
+            fragmenDibuang: s.fragmenDibuang,
+            penonton: s.penonton.size,
+            gopByte: s.gopByte,
+          });
+      }
+      s.seq++;
+    }
+  }
+
+  private pesanVideo(info: InfoVideo): PesanServer {
+    return { t: 'video', mode: 'mse', mime: info.mime, lebar: info.lebar, tinggi: info.tinggi };
+  }
+
+  /** Aliran video (re)mulai: simpan init, pesan `video` lalu init segment (biner) ke semua penonton `mse`. */
+  private kirimVideo(s: Sesi, info: InfoVideo, init: Uint8Array): void {
+    if (s.dihentikan) return;
+    s.video = { info, init };
+    s.gop = [];
+    s.gopByte = 0;
+    s.gopSah = false;
+    this.siarkan(s, this.pesanVideo(info), (p) => p.mse);
+    this.dep.log?.('live: video langsung dimulai', {
+      kameraId: s.kameraId,
+      kodek: info.kodek,
+      encodeUlang: info.encodeUlang,
+    });
+    for (const p of s.penonton.values()) {
+      if (!p.mse) continue;
+      try {
+        p.klien.kirimBiner?.(init);
+        p.videoSiap = true; // aliran baru dimulai dari keyframe
+      } catch {
+        /* klien sudah putus */
+      }
+    }
+  }
+
+  /**
+   * Potongan fMP4: disimpan ke GOP (untuk penonton terlambat) lalu dikirim ke tiap penonton `mse`. Penonton yang
+   * antreannya menumpuk dilewati dan menunggu keyframe berikutnya; penonton lain tidak terpengaruh.
+   */
+  private kirimFragmen(s: Sesi, data: Uint8Array): void {
+    if (s.dihentikan) return;
+    const kunci = fragmenKunci(data);
+    s.kunciDikenal = kunci !== null;
+    if (kunci === true) {
+      s.gop = [data];
+      s.gopByte = data.length;
+      s.gopSah = true;
+    } else if (kunci === false && s.gopSah) {
+      s.gop.push(data);
+      s.gopByte += data.length;
+      if (s.gopByte > BATAS_GOP_BYTE) {
+        s.gop = [];
+        s.gopByte = 0;
+        s.gopSah = false;
+      }
+    } else if (kunci === null) {
+      s.gop = [];
+      s.gopByte = 0;
+      s.gopSah = false;
+    }
+    for (const p of s.penonton.values()) {
+      if (!p.mse) continue;
+      if (!p.videoSiap) {
+        if (kunci === false) continue;
+        p.videoSiap = true;
+      }
+      try {
+        if (this.sibuk(p)) {
+          p.fragmenDibuang++;
+          s.fragmenDibuang++;
+          if (kunci !== null) p.videoSiap = false;
+          continue;
+        }
+        p.klien.kirimBiner?.(data);
+      } catch {
+        /* klien sudah putus */
+      }
+    }
+  }
+
+  private bersihkan(s: Sesi): void {
+    if (s.timer) clearInterval(s.timer);
+    s.timer = null;
+    s.video = null;
+    s.gop = [];
+    if (s.sumber === 'cctv' && kameraLiveAktif() === s.kameraId) lepasKunci(PEMILIK_LIVE);
+    for (const e of [...this.pendengar]) {
+      if (e.kameraId !== s.kameraId) continue;
+      this.pendengar.delete(e);
+      try {
+        e.p.selesai();
+      } catch {
+        /* abaikan */
+      }
+    }
+    try {
+      this.dep.sampel?.selesai(s.kameraId);
+    } catch {
+      /* abaikan */
+    }
+    const alasan = s.fatal ? 'galat' : s.alasan;
+    if (s.fatal) {
+      this.siarkan(s, { t: 'galat', kode: s.fatal.kode, pesan: s.fatal.message });
+      s.keadaan = 'galat';
+      s.pesan = s.fatal.message;
+      this.kirimStatus(s);
+    } else {
+      s.keadaan = 'diam';
+      s.pesan = undefined;
+      this.siarkan(s, this.statusDiam());
+    }
+    this.dep.audit?.({
+      aksi: 'henti',
+      kameraId: s.kameraId,
+      sumber: s.sumber,
+      konteks: s.konteks,
+      alasan,
+      durasiMs: this.sekarang() - s.mulaiMs,
+      frame: s.seq,
+      penontonMaks: s.penontonMaks,
+    });
+    this.dep.log?.('live: sesi berhenti', { kameraId: s.kameraId, sumber: s.sumber, alasan });
+    if (this.sesi === s) this.sesi = null;
+  }
+}
+
+const round1 = (v: number) => Math.round(v * 10) / 10;
+
+/** Area privasi file + lingkaran wajah dari penanda (ternormalisasi, jari-jari terhadap lebar). */
+export function gabungPrivasi(
+  file: AreaPrivasi | null,
+  konfig: KonfigKamera | null,
+): AreaPrivasi | null {
+  const hasil: AreaPrivasi = {
+    lingkaran: [...(file?.lingkaran ?? [])],
+    kotak: [...(file?.kotak ?? [])],
+  };
+  const dalam = (n: number) => Number.isFinite(n) && n >= 0 && n <= 1;
+  for (const c of konfig?.privasi.lingkaranWajah ?? []) {
+    const [x, y] = c.pusat;
+    if (dalam(x) && dalam(y) && dalam(c.jari2) && c.jari2 > 0)
+      hasil.lingkaran.push({ x, y, r: c.jari2 });
+  }
+  return hasil.lingkaran.length || hasil.kotak.length ? hasil : null;
+}
+
+export function buatMesin(
+  konfig: KonfigKamera,
+  lebar: number,
+  tinggi: number,
+  fpsEfektif: number,
+  latar: Citra | null,
+): MesinLalin {
+  const p = konfig.parameter;
+  const ok = latar && latar.lebar === lebar && latar.tinggi === tinggi;
+  return new MesinLalin(keKonfigPython(konfig, { lebar, tinggi }), {
+    lebar,
+    tinggi,
+    fpsEfektif,
+    garisMasuk: garisMasukPiksel(konfig, { lebar, tinggi }),
+    anchor: p.anchor,
+    stillSec: p.menunggu.stillSec,
+    stillFrac: p.menunggu.stillFrac,
+    ...(ok ? { latar } : {}),
+    opsiAntrean: {
+      diffThresh: p.antrean.diffThresh,
+      stripThresh: p.antrean.stripThresh,
+      nStrips: p.antrean.nStrips,
+      gapStrips: p.antrean.gapStrips,
+    },
+  });
+}
+
+export function buatLapis(
+  konfig: KonfigKamera,
+  lebar: number,
+  tinggi: number,
+  fpsEfektif: number,
+  aktif: boolean,
+  o: NonNullable<OpsiPengelola['antreanIo']>,
+): LapisAntrean {
+  return new LapisAntrean(
+    keKonfigPython(konfig, { lebar, tinggi }),
+    garisMasukPiksel(konfig, { lebar, tinggi }),
+    {
+      lebar,
+      tinggi,
+      fpsEfektif,
+      anchor: konfig.parameter.anchor,
+      aktif,
+      ...(o.io ? { io: o.io } : {}),
+      ...(o.kunci ? { kunci: o.kunci } : {}),
+    },
+  );
+}
+
+/** Pelacak status warna kotak (tampilan saja): zona antrean dalam piksel + ada tidaknya garis masuk antrean. */
+function buatStatusKotak(konfig: KonfigKamera, lebar: number, tinggi: number): PelacakStatusKotak {
+  const zona = keKonfigPython(konfig, { lebar, tinggi })
+    .zones.filter((z) => z.garis_henti !== undefined)
+    .map((z) => z.points.map((p) => [Math.trunc(p[0]), Math.trunc(p[1])] as const));
+  return new PelacakStatusKotak(zona, {
+    adaGarisMasuk: garisMasukPiksel(konfig, { lebar, tinggi }).length > 0,
+    anchor: konfig.parameter.anchor,
+  });
+}
+
+/** Jumlahkan dua hitungan kumulatif per kelas (objek baru). */
+export function tambahKumulatif(a: Kumulatif, b: Kumulatif): Kumulatif {
+  const satu = (x: Record<string, number>, y: Record<string, number>) => {
+    const h: Record<string, number> = { ...x };
+    for (const [k, v] of Object.entries(y)) h[k] = (h[k] ?? 0) + v;
+    return h;
+  };
+  return { masuk: satu(a.masuk, b.masuk), keluar: satu(a.keluar, b.keluar) };
+}
+
+const jumlah = (o: Record<string, number>) => Object.values(o).reduce((a, b) => a + b, 0);
+
+/**
+ * Masuk/keluar mesin per kelas: hitungan antrean (garis masuk + garis berhenti) bila ada garis masuk; selain itu
+ * cara lama (jumlah lintas semua garis per arah Python).
+ */
+export function kumulatifMesin(mesin: MesinLalin): Kumulatif & { adaGarisMasuk: boolean } {
+  const ant = mesin.ringkasanAntrean();
+  if (ant.adaGarisMasuk)
+    return { adaGarisMasuk: true, masuk: ant.masuk.perKelas, keluar: ant.keluar.perKelas };
+  let k: Kumulatif = { masuk: {}, keluar: {} };
+  for (const g of Object.values(mesin.ringkasan()))
+    k = tambahKumulatif(k, { masuk: g.masuk.perKelas, keluar: g.keluar.perKelas });
+  return { adaGarisMasuk: false, ...k };
+}
+
+export function hitungDari(
+  lacak: ReadonlyArray<{ id: number; kotak: readonly number[]; kelas: string }>,
+  mesin: MesinLalin | null,
+  adaPenanda: boolean,
+  f: { data: Uint8Array; lebar: number; tinggi: number },
+  s: Pick<Sesi, 'dasarHitung' | 'hitungMesin'>,
+  lapis: LapisAntrean | null = null,
+  waktuMs = 0,
+  keluaran?: { peristiwa: PeristiwaAntrean[] },
+): HitunganLive {
+  const perKelas: Record<string, number> = {};
+  if (!mesin) {
+    // Tanpa penanda: hanya jumlah kotak total (bukan "di zona").
+    for (const t of lacak) perKelas[t.kelas] = (perKelas[t.kelas] ?? 0) + 1;
+    return {
+      perKelasDiZona: perKelas,
+      totalDiZona: lacak.length,
+      masuk: 0,
+      keluar: 0,
+      menunggu: 0,
+      antreanPersen: null,
+      adaPenanda: false,
+    };
+  }
+  const masukan: DeteksiLacak[] = lacak.map((t) => ({
+    id: t.id,
+    kotak: [t.kotak[0] as number, t.kotak[1] as number, t.kotak[2] as number, t.kotak[3] as number],
+    kelas: t.kelas,
+  }));
+  const h = mesin.perbarui(masukan, citraDariBytes(f.data, f.lebar, f.tinggi));
+  if (keluaran) keluaran.peristiwa = h.peristiwaAntrean;
+  const zonaAntrean = new Set(mesin.zonaAntrean);
+  let total = 0;
+  let menunggu = 0;
+  let antrean: number | null = null;
+  const lain = { total: 0, perKelas: {} as Record<string, number> };
+  for (const [nama, z] of Object.entries(h.zona)) {
+    // Hanya zona antrean yang dijumlah; zona lain (tumpang tindih) hanya pembanding.
+    if (!zonaAntrean.has(nama)) {
+      lain.total += z.n;
+      for (const [k, v] of Object.entries(z.perKelas))
+        lain.perKelas[k] = (lain.perKelas[k] ?? 0) + v;
+      continue;
+    }
+    total += z.n;
+    menunggu += z.menunggu;
+    for (const [k, v] of Object.entries(z.perKelas)) perKelas[k] = (perKelas[k] ?? 0) + v;
+    if (z.antrean)
+      antrean = antrean === null ? z.antrean.persen : Math.max(antrean, z.antrean.persen);
+  }
+  let kaki: KakiLive[] | undefined;
+  let antreanKotak: number | null = null;
+  let antreanIo: HitunganLive['antreanIo'];
+  if (lapis) {
+    const persen: Record<string, number | null> = {};
+    for (const nama of zonaAntrean) persen[nama] = h.zona[nama]?.antrean?.persen ?? null;
+    const io = lapis.sesudahMesin(waktuMs, masukan, h.peristiwaAntrean, persen);
+    kaki = [];
+    antreanIo = null;
+    const kotakUkur = lapis.antreanKotak(masukan);
+    for (const nama of mesin.zonaAntrean) {
+      const z = h.zona[nama];
+      const r = io[nama] ?? null;
+      const ak = kotakUkur[nama];
+      if (ak) antreanKotak = antreanKotak === null ? ak.persen : Math.max(antreanKotak, ak.persen);
+      kaki.push({
+        nama,
+        antreanIo: r
+          ? {
+              total: r.total,
+              perKelas: r.perKelas,
+              awal: r.awal,
+              koreksiTerakhir: r.koreksiTerakhir,
+              jumlahKoreksi: r.jumlahKoreksi,
+              selisihBesar: r.selisihBesar,
+              masuk: r.masuk,
+              keluar: r.keluar,
+              masukPerKelas: r.masukPerKelas,
+              keluarPerKelas: r.keluarPerKelas,
+              masukSisi: r.masukSisi,
+              penyesuaian: r.penyesuaian,
+              masukMacet: r.masukMacet,
+              awalMs: r.awalMs,
+            }
+          : null,
+        terlihat: { total: z?.n ?? 0, perKelas: { ...(z?.perKelas ?? {}) } },
+        antreanPersen: z?.antrean ? round1(z.antrean.persen) : null,
+        ...(ak ? { antreanKotakPersen: round1(ak.persen) } : {}),
+      });
+      if (r) {
+        antreanIo ??= { total: 0, perKelas: {} };
+        antreanIo.total += r.total;
+        for (const [k, v] of Object.entries(r.perKelas))
+          antreanIo.perKelas[k] = (antreanIo.perKelas[k] ?? 0) + v;
+      }
+    }
+  }
+  const km = kumulatifMesin(mesin);
+  s.hitungMesin = { masuk: km.masuk, keluar: km.keluar };
+  const sesi = tambahKumulatif(s.dasarHitung, s.hitungMesin);
+  return {
+    perKelasDiZona: perKelas,
+    totalDiZona: total,
+    masuk: jumlah(sesi.masuk),
+    keluar: jumlah(sesi.keluar),
+    menunggu,
+    antreanPersen: antrean === null ? null : round1(antrean),
+    adaPenanda,
+    adaGarisMasuk: km.adaGarisMasuk,
+    masukPerKelas: sesi.masuk,
+    keluarPerKelas: sesi.keluar,
+    areaLain: lain,
+    ...(kaki
+      ? {
+          kaki,
+          antreanIo: antreanIo ?? null,
+          antreanKotakPersen: antreanKotak === null ? null : round1(antreanKotak),
+        }
+      : {}),
+  };
+}

@@ -1,0 +1,118 @@
+{
+  "label": "max_pressure_x0.9_kamera_ideal_s100_1800s_gui",
+  "algoritma": "max_pressure",
+  "param_algoritma": {
+    "satuan": "persen",
+    "ambang_histeresis": 10.0,
+    "belok_kiri_ikut_lampu": true
+  },
+  "rute": "C:\\Users\\Muhamad Sayid\\Documents\\TraficLight\\sumo\\rute\\permintaan_x0.90_simetris_utama_s100.rou.xml",
+  "varian": "ikut_lampu",
+  "akhir_s": 1800.0,
+  "pemanasan_s": 600.0,
+  "seed_sumo": 100,
+  "resolusi_lateral": 0.8,
+  "zona": {
+    "jenis": "kamera",
+    "panjang_m": 30.0
+  },
+  "galat": "ideal",
+  "param_lampu": {
+    "hijau_min": 10.0,
+    "hijau_maks": 60.0,
+    "kuning": 3.0,
+    "semua_merah": 2.0,
+    "interval_keputusan": 5.0,
+    "merah_maks": 150.0
+  },
+  "detik_nyata": 216.8,
+  "metrik": {
+    "kendaraan_dinilai": 1301,
+    "kendaraan_tanpa_data": 0,
+    "tundaan_rata_s": 64.27953881629516,
+    "tunggu_p95_s": 97.85,
+    "tunggu_rata_s": 48.43794004611837,
+    "antrean_terpanjang_m": 75.2725438123444,
+    "antrean_terpanjang_per_kaki_m": {
+      "U": 54.60745258783038,
+      "T": 75.2725438123444,
+      "S": 51.06736737243256,
+      "B": 61.29783011364901
+    },
+    "antrean_rata_per_kaki_m": {
+      "U": 24.544293729892225,
+      "T": 25.916582252016084,
+      "S": 23.422134559324842,
+      "B": 21.69690520772973
+    },
+    "lolos_per_jam": 3936.0,
+    "lolos_per_jam_per_kaki": {
+      "U": 996.0,
+      "T": 978.0,
+      "S": 936.0,
+      "B": 1026.0
+    },
+    "teleport": 0,
+    "tabrakan_statistik": 0,
+    "tabrakan_kendaraan_langkah": 0
+  },
+  "kekekalan": {
+    "dibangkitkan_sampai_langkah_akhir": 1961,
+    "berangkat": 1961,
+    "tiba": 1822,
+    "di_jaringan": 139,
+    "belum_masuk": 0,
+    "selisih": 0,
+    "t_akhir": 1800.0
+  },
+  "lampu": {
+    "perpindahan": 104,
+    "keputusan_algoritma": 153,
+    "pindah_per_alasan": {
+      "algoritma": 104
+    },
+    "hijau_rata_per_kaki_s": {
+      "U": 13.076923076923077,
+      "T": 12.5,
+      "S": 11.73076923076923,
+      "B": 12.115384615384615
+    },
+    "merah_terlama_teramati_s": 82.0,
+    "hijau_min_teramati_s": 10.0,
+    "hijau_maks_teramati_s": 45.0
+  },
+  "diagnosa_sensor": {
+    "keterangan": "setelah pemanasan; antrean sebenarnya dipotong panjang zona; keluar sensor vs lewat garis henti",
+    "selisih_antrean_rata_m": {
+      "U": 0.02247351025849871,
+      "T": 0.0,
+      "S": 0.0,
+      "B": 0.009845340709692512
+    },
+    "rasio_keluar_sensor": {
+      "U": 1.0,
+      "T": 1.0,
+      "S": 1.0032051282051282,
+      "B": 0.9941520467836257
+    }
+  },
+  "statistik_sumo": {
+    "vehicles": {
+      "loaded": "1965",
+      "inserted": "1961",
+      "running": "139",
+      "waiting": "0"
+    },
+    "teleports": {
+      "total": "0",
+      "jam": "0",
+      "yield": "0",
+      "wrongLane": "0"
+    },
+    "safety": {
+      "collisions": "0",
+      "emergencyStops": "0",
+      "emergencyBraking": "0"
+    }
+  }
+}

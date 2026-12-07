@@ -1,0 +1,39 @@
+{
+  "meta": {
+    "ultralytics": "8.4.210",
+    "video": "C:\\Users\\Muhamad Sayid\\Documents\\TraficLight\\asset\\clip_60s.mp4",
+    "model": "yolo26s.pt",
+    "conf": 0.25,
+    "imgsz": 960,
+    "tracker": "bytetrack.yaml",
+    "device": "cpu",
+    "vid_stride": 3,
+    "anchor": "bottom",
+    "still_sec": 1.5,
+    "still_frac": 0.004,
+    "pcu_placeholder": {
+      "mobil": 1.0,
+      "motor": 0.25,
+      "bus": 1.2,
+      "truk": 1.3
+    }
+  },
+  "frame_diproses": 600,
+  "durasi_video_detik": 59.9,
+  "fps_pemrosesan": 4.83,
+  "deteksi": {
+    "id_unik_per_kelas": {
+      "truk": 58,
+      "mobil": 37,
+      "motor": 103,
+      "bus": 16
+    },
+    "rata2_deteksi_per_frame": {
+      "truk": 4.26,
+      "mobil": 3.79,
+      "motor": 6.97,
+      "bus": 0.34
+    }
+  },
+  "garis": {}
+}

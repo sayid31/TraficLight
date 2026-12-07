@@ -1,0 +1,125 @@
+{
+  "keterangan": "arus jenuh = kendaraan lewat garis henti per jam hijau, jendela stabil = detik 5-25 hijau; lepas_per_jam_hijau = semua yang lewat selama hijau+kuning+semua-merah dibagi hijau tampil. Hanya fase yang antreannya masih ada di akhir hijau. Tergantung parameter motor asumsi.",
+  "arus_masuk_per_kaki": 2000.0,
+  "lama_s": 2700.0,
+  "pemanasan_s": 600.0,
+  "seed": 0,
+  "resolusi_lateral": 0.8,
+  "bobot_pcu": {
+    "motor": 0.25,
+    "mobil": 1.0,
+    "bus": 1.2,
+    "truk": 1.3
+  },
+  "fase_dihitung": 69,
+  "arus_jenuh_kaki_kend_jam": 5100.0,
+  "arus_jenuh_kaki_pcu_jam": 1978.434782608696,
+  "arus_jenuh_per_lajur_kend_jam": [
+    2259.1304347826085,
+    2840.869565217391
+  ],
+  "lepas_per_jam_hijau_kend": 4969.043478260869,
+  "lepas_per_jam_hijau_pcu": 1941.9130434782612,
+  "per_kaki": {
+    "U": {
+      "n_stabil": 499,
+      "pcu_stabil": 190.60000000000002,
+      "n_kotor": 610,
+      "pcu_kotor": 236.45000000000005,
+      "fase": 18,
+      "lajur": [
+        217,
+        282
+      ],
+      "kelas": {
+        "motor": 420,
+        "mobil": 55,
+        "truk": 18,
+        "bus": 6
+      },
+      "arus_jenuh_kend_jam": 4990.0,
+      "arus_jenuh_pcu_jam": 1906.0000000000002,
+      "arus_jenuh_per_lajur_kend_jam": [
+        2170.0,
+        2820.0
+      ],
+      "lepas_per_jam_hijau_kend": 4880.0,
+      "lepas_per_jam_hijau_pcu": 1891.6000000000004
+    },
+    "T": {
+      "n_stabil": 448,
+      "pcu_stabil": 187.60000000000002,
+      "n_kotor": 557,
+      "pcu_kotor": 226.55000000000007,
+      "fase": 17,
+      "lajur": [
+        202,
+        246
+      ],
+      "kelas": {
+        "motor": 358,
+        "mobil": 62,
+        "truk": 25,
+        "bus": 3
+      },
+      "arus_jenuh_kend_jam": 4743.529411764706,
+      "arus_jenuh_pcu_jam": 1986.352941176471,
+      "arus_jenuh_per_lajur_kend_jam": [
+        2138.823529411765,
+        2604.7058823529414
+      ],
+      "lepas_per_jam_hijau_kend": 4718.117647058823,
+      "lepas_per_jam_hijau_pcu": 1919.011764705883
+    },
+    "S": {
+      "n_stabil": 487,
+      "pcu_stabil": 190.05000000000004,
+      "n_kotor": 591,
+      "pcu_kotor": 236.00000000000017,
+      "fase": 17,
+      "lajur": [
+        207,
+        280
+      ],
+      "kelas": {
+        "motor": 407,
+        "mobil": 51,
+        "truk": 25,
+        "bus": 4
+      },
+      "arus_jenuh_kend_jam": 5156.470588235295,
+      "arus_jenuh_pcu_jam": 2012.2941176470592,
+      "arus_jenuh_per_lajur_kend_jam": [
+        2191.764705882353,
+        2964.7058823529414
+      ],
+      "lepas_per_jam_hijau_kend": 5006.117647058823,
+      "lepas_per_jam_hijau_pcu": 1999.0588235294133
+    },
+    "B": {
+      "n_stabil": 521,
+      "pcu_stabil": 190.15000000000006,
+      "n_kotor": 623,
+      "pcu_kotor": 231.50000000000006,
+      "fase": 17,
+      "lajur": [
+        240,
+        281
+      ],
+      "kelas": {
+        "motor": 449,
+        "mobil": 51,
+        "truk": 17,
+        "bus": 4
+      },
+      "arus_jenuh_kend_jam": 5516.470588235295,
+      "arus_jenuh_pcu_jam": 2013.3529411764714,
+      "arus_jenuh_per_lajur_kend_jam": [
+        2541.176470588235,
+        2975.294117647059
+      ],
+      "lepas_per_jam_hijau_kend": 5277.176470588235,
+      "lepas_per_jam_hijau_pcu": 1960.9411764705887
+    }
+  }
+}

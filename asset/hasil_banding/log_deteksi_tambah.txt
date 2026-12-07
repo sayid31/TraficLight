@@ -1,0 +1,33 @@
+﻿== yolo26s_960: yolo26s utuh_imgsz960
+   conf 0.1: rata2 total di zona 3.25, 157 ms/frame
+   conf 0.25: rata2 total di zona 2.15, 155 ms/frame
+== hf_rtdetr_v2_r18vd: PekingU/rtdetr_v2_r18vd utuh_640x640
+.\.venv\Scripts\python.exe : 
+At line:1 char:333
++ ... NG='utf-8'; .\.venv\Scripts\python.exe asset\banding_detektor.py dete ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+Loading weights:   0%|          | 0/529 [00:00<?, ?it/s]
+Loading weights:  29%|██▊       | 152/529 [00:00<00:00, 1518.38it/s]
+Loading weights:  75%|███████▌  | 398/529 [00:00<00:00, 2068.87it/s]
+Loading weights: 100%|██████████| 529/529 [00:00<00:00, 2474.26it/s]
+   conf 0.1: rata2 total di zona 31.05, 505 ms/frame
+   conf 0.25: rata2 total di zona 10.15, 497 ms/frame
+== rfdetr_small: rfdetr-small utuh_res512
+[2026-11-14 17:14:01] [INFO] rf-detr - File C:\Users\Muhamad Sayid\.roboflow\models\rf-detr-small.pth already exists with correct MD5 hash.
+[2026-11-14 17:14:03] [INFO] rf-detr - File C:\Users\Muhamad Sayid\.roboflow\models\rf-detr-small.pth already exists with correct MD5 hash.
+[2026-11-14 17:14:06] [WARNING] rf-detr - Model is not optimized for inference. Latency may be higher than expected. 
+Create predictor = native_model.inference(...) and use predictor.predict(...). For a checkpoint, first load 
+native_model = RFDETR.from_checkpoint(...).
+   conf 0.1: rata2 total di zona 15.05, 386 ms/frame
+   conf 0.25: rata2 total di zona 4.05, 378 ms/frame
+== rfdetr_medium: rfdetr-medium utuh_res576
+[2026-11-14 17:14:23] [INFO] rf-detr - File C:\Users\Muhamad Sayid\.roboflow\models\rf-detr-medium.pth already exists with correct MD5 hash.
+[2026-11-14 17:14:25] [INFO] rf-detr - File C:\Users\Muhamad Sayid\.roboflow\models\rf-detr-medium.pth already exists with correct MD5 hash.
+[2026-11-14 17:14:27] [WARNING] rf-detr - Model is not optimized for inference. Latency may be higher than expected. 
+Create predictor = native_model.inference(...) and use predictor.predict(...). For a checkpoint, first load 
+native_model = RFDETR.from_checkpoint(...).
+   conf 0.1: rata2 total di zona 16.35, 477 ms/frame
+   conf 0.25: rata2 total di zona 4.30, 479 ms/frame

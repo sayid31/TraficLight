@@ -1,0 +1,23 @@
+# Pembagian waktu asset/videoCoba.mp4 (plan/2026-11-12-mvp-deteksi-yolo.md, bagian "Data dan pembagian").
+# Semua skrip membaca batas dari file ini lewat asset/alat_data.py.
+# Tiap bagian = [mulai, selesai) dalam detik, kecuali bagian terakhir yang mencakup sampai akhir video.
+# Bagian uji HANYA untuk uji akhir: tidak boleh dipakai untuk menyetel model, ambang, atau latar.
+
+video: videoCoba.mp4
+fps: 30
+jumlah_frame: 37747
+
+# Frame yang diekspor tidak boleh berjarak < penyangga_detik dari batas bagian lain
+# (latih <= 698,6; validasi 710,6-874,8; uji >= 886,8).
+penyangga_detik: 6.0
+
+bagian:
+  latih:
+    mulai: 0.0
+    selesai: 704.6      # frame 0-21137
+  validasi:
+    mulai: 704.6
+    selesai: 880.8      # frame 21138-26423
+  uji:
+    mulai: 880.8
+    selesai: 1258.2     # frame 26424-37746

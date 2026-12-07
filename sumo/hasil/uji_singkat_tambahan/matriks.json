@@ -1,0 +1,38 @@
+{
+ "nama": "uji_singkat_tambahan",
+ "preset": null,
+ "konfig": "C:\\Users\\MUHAMA~1\\AppData\\Local\\Temp\\konfig_uji\\uji_singkat_tambahan.yaml",
+ "keterangan": "uji singkat tambahan - hibrida jam sibuk dengan syarat macet kaki mana saja (K19) + algoritma lain di jam sibuk, seed 0",
+ "definisi": {
+  "nama": "uji_singkat_tambahan",
+  "keterangan": "uji singkat tambahan - hibrida jam sibuk dengan syarat macet kaki mana saja (K19) + algoritma lain di jam sibuk, seed 0",
+  "blok": [
+   {
+    "algoritma": "hibrida",
+    "permintaan": "jamsibuk",
+    "macet_per_kaki": false,
+    "seed": 0
+   },
+   {
+    "algoritma": [
+     "waktu_tetap",
+     "teraktuasi",
+     "max_pressure"
+    ],
+    "permintaan": "jamsibuk",
+    "seed": 0
+   }
+  ]
+ },
+ "seed_ganti": null,
+ "atur": {},
+ "jenis_seed": "evaluasi",
+ "akhir_s": 4200.0,
+ "pemanasan_s": 600.0,
+ "run": [
+  "hibrida_jamsibuk_8ebcc173_s0",
+  "waktu_tetap_jamsibuk_af091a6b_s0",
+  "teraktuasi_jamsibuk_f0ce070d_s0",
+  "max_pressure_jamsibuk_730151eb_s0"
+ ]
+}

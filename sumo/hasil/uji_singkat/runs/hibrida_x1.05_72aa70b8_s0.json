@@ -1,0 +1,183 @@
+{
+ "label": "hibrida_x1.05_72aa70b8_s0",
+ "algoritma": "hibrida",
+ "param_algoritma": {
+  "wt": {
+   "hijau_s": [
+    20.0,
+    20.0,
+    20.0,
+    20.0
+   ],
+   "hijau_mentah_s": [
+    18.333333333333332,
+    18.333333333333332,
+    18.333333333333332,
+    18.333333333333332
+   ],
+   "siklus_s": 100.0,
+   "siklus_webster_s": 93.33333333333333,
+   "Y": 0.625,
+   "L": 20.0,
+   "langkah_s": 5.0,
+   "sumber": "Webster X=0.75, skema=simetris, s=5100 kend/jam"
+  },
+  "mp": {
+   "satuan": "persen",
+   "ambang_histeresis": 10.0,
+   "belok_kiri_ikut_lampu": true
+  },
+  "ambang_macet": 80.0,
+  "ambang_normal": 50.0,
+  "jeda_s": 120.0,
+  "macet_per_kaki": true
+ },
+ "rute": "C:\\Users\\Muhamad Sayid\\Documents\\TraficLight\\sumo\\rute\\permintaan_x1.05_simetris_utama_s0.rou.xml",
+ "varian": "ikut_lampu",
+ "akhir_s": 4200.0,
+ "pemanasan_s": 600.0,
+ "seed_sumo": 0,
+ "resolusi_lateral": 0.8,
+ "zona": {
+  "jenis": "kamera",
+  "panjang_m": 30.0
+ },
+ "galat": "ideal",
+ "param_lampu": {
+  "hijau_min": 10.0,
+  "hijau_maks": 60.0,
+  "kuning": 3.0,
+  "semua_merah": 2.0,
+  "interval_keputusan": 5.0,
+  "merah_maks": 150.0
+ },
+ "detik_nyata": 146.6,
+ "metrik": {
+  "kendaraan_dinilai": 4432,
+  "kendaraan_tanpa_data": 0,
+  "tundaan_rata_s": 275.17697653429605,
+  "tunggu_p95_s": 402.41349999999994,
+  "tunggu_rata_s": 208.66697879061374,
+  "antrean_terpanjang_m": 229.6774477250708,
+  "antrean_terpanjang_per_kaki_m": {
+   "U": 223.10002838696147,
+   "T": 211.55193369501814,
+   "S": 229.6774477250708,
+   "B": 113.55976959947213
+  },
+  "antrean_rata_per_kaki_m": {
+   "U": 95.34185586413874,
+   "T": 84.02843070511571,
+   "S": 107.10160902368442,
+   "B": 59.82585288683626
+  },
+  "lolos_per_jam": 4081.0,
+  "lolos_per_jam_per_kaki": {
+   "U": 1045.0,
+   "T": 1000.0,
+   "S": 999.0,
+   "B": 1037.0
+  },
+  "teleport": 0,
+  "tabrakan_statistik": 20,
+  "tabrakan_kendaraan_langkah": 40
+ },
+ "kekekalan": {
+  "dibangkitkan_sampai_langkah_akhir": 5174,
+  "berangkat": 5174,
+  "tiba": 4615,
+  "di_jaringan": 559,
+  "belum_masuk": 0,
+  "selisih": 0,
+  "t_akhir": 4200.0
+ },
+ "lampu": {
+  "perpindahan": 191,
+  "keputusan_algoritma": 457,
+  "pindah_per_alasan": {
+   "algoritma": 191
+  },
+  "hijau_rata_per_kaki_s": {
+   "U": 17.1875,
+   "T": 17.291666666666668,
+   "S": 16.5625,
+   "B": 16.70212765957447
+  },
+  "merah_terlama_teramati_s": 87.0,
+  "hijau_min_teramati_s": 10.0,
+  "hijau_maks_teramati_s": 40.0
+ },
+ "diagnosa_sensor": {
+  "keterangan": "setelah pemanasan; antrean sebenarnya dipotong panjang zona; keluar sensor vs lewat garis henti",
+  "selisih_antrean_rata_m": {
+   "U": 0.0,
+   "T": 0.0,
+   "S": 0.0,
+   "B": 4.46628913021622e-05
+  },
+  "rasio_keluar_sensor": {
+   "U": 1.0,
+   "T": 1.0,
+   "S": 1.0,
+   "B": 0.9971070395371263
+  }
+ },
+ "statistik_sumo": {
+  "vehicles": {
+   "loaded": "5176",
+   "inserted": "5174",
+   "running": "559",
+   "waiting": "0"
+  },
+  "teleports": {
+   "total": "0",
+   "jam": "0",
+   "yield": "0",
+   "wrongLane": "0"
+  },
+  "safety": {
+   "collisions": "20",
+   "emergencyStops": "0",
+   "emergencyBraking": "0"
+  }
+ },
+ "sel": {
+  "algoritma": "hibrida",
+  "permintaan": "x1.05",
+  "belok_kiri": "ikut_lampu",
+  "zona": "kamera",
+  "skema": "simetris",
+  "komposisi": "utama",
+  "satuan": "persen",
+  "ambang_histeresis": 10.0,
+  "wt_kejenuhan": 0.75,
+  "hibrida_x": 80.0,
+  "hibrida_y": 50.0,
+  "macet_per_kaki": true,
+  "p_motor": 1.0,
+  "derau_persen": 0.0,
+  "bias_kaki": "",
+  "tau_deteksi_s": null
+ },
+ "pelari": {
+  "id_run": "hibrida_x1.05_72aa70b8_s0",
+  "id_sel": "hibrida_x1.05_72aa70b8",
+  "seed": 0,
+  "pid": 5532,
+  "selesai": "2026-11-16 11:36:22",
+  "mode_awal": "normal",
+  "ganti_mode": [
+   {
+    "waktu_s": 1210.0,
+    "dari": "normal",
+    "ke": "macet",
+    "kaki": "U"
+   }
+  ],
+  "jumlah_ganti_mode": 1,
+  "detik_macet_setelah_pemanasan": 2990.0,
+  "keputusan_setelah_pemanasan": 385,
+  "keputusan_antrean_hijau_kosong": 60,
+  "tahan_saat_antrean_hijau_kosong": 8
+ }
+}

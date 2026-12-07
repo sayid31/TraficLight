@@ -1,0 +1,53 @@
+# Lingkungan dan dependensi
+.venv/
+node_modules/
+.vite/
+.pytest_cache/
+__pycache__/
+*.pyc
+
+# Rahasia dan token
+.env
+.env.*
+*.pem
+*.key
+*token*
+.claude/settings.local.json
+
+# Cadangan
+*.bak-*
+*.bak
+_eksperimen/pm-*
+
+# Video, bobot model, arsip besar
+*.mp4
+*.mkv
+*.avi
+*.pt
+*.onnx
+*.engine
+*.zip
+
+# Data proyek dan data besar
+dashboard/storage/
+dashboard/dataset_baru/
+dashboard/logs/
+latih/rekaman/
+latih/gt/
+latih/frame/
+latih/berlabel/*/images/
+asset/dataset/
+asset/hasil_antrean/
+asset/hasil_config/
+asset/hasil_demo/
+asset/hasil_uji/
+datasets/
+
+# Log, build, sementara
+*.log
+dashboard/build/
+.react-router/
+tmp/
+latih/dataset_eks0/
+latih/dataset*/
+/

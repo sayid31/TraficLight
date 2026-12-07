@@ -1,0 +1,139 @@
+{
+ "durasiDtk": 151,
+ "frame": 323,
+ "fpsNyata": 2.13,
+ "fpsEfektifMesin": 8,
+ "bingkaiRiwayatMenunggu": 12,
+ "jarakDiamPx": 2.9,
+ "aliran": "640x360",
+ "model": "yolo26s-448x960.onnx",
+ "dedup": true,
+ "versiPenanda": 3,
+ "arahTerbalik": [],
+ "garisPx": [
+  "berhenti a357,346 b123,201",
+  "masuk a424,5 b573,12"
+ ],
+ "nilaiAwal": {
+  "total": 2,
+  "perKelas": {
+   "mobil": 1,
+   "motor": 1
+  }
+ },
+ "ioAkhir": 1,
+ "jumlahKoreksi": 1,
+ "frameSelisihBesar": 109,
+ "terlihat": {
+  "min": 0,
+  "maks": 10,
+  "rata": 4.17
+ },
+ "io": {
+  "min": 0,
+  "maks": 2,
+  "rata": 1.37
+ },
+ "menunggu": {
+  "min": 0,
+  "maks": 8,
+  "rata": 2.7
+ },
+ "persen": {
+  "min": 0,
+  "maks": 100,
+  "rata": 1.59
+ },
+ "persenLompat30": 4,
+ "tersembunyiPerFrame": {
+  "min": 0,
+  "maks": 1,
+  "rata": 0.11
+ },
+ "ioMinusTerlihat": {
+  "min": -8,
+  "maks": 0,
+  "rata": -2.8
+ },
+ "frameIoNol_terlihatGe3": 12,
+ "peristiwaMesin": {
+  "masuk": 0,
+  "keluar": 4
+ },
+ "trackUnik": 66,
+ "lintasanGaris": {
+  "berhenti": {
+   "DIHITUNG": 4,
+   "lintas_diluar_segmen_berlawanan": 2,
+   "lintas_diluar_segmen_searah": 1,
+   "dekat_tidak_melintas_lain": 1,
+   "umur_kurang_3": 1
+  },
+  "masuk": {
+   "dekat_tidak_melintas_lain": 8,
+   "dekat_tidak_melintas_hilang_dekat_garis": 3
+  }
+ },
+ "transisiZona": {
+  "lahir_di_zona": 32,
+  "keluar_zona_lewat_sisi_lain": 5,
+  "keluar_zona_lewat_garis_berhenti": 5,
+  "hilang_di_zona_jauh_dari_garis_berhenti": 24,
+  "masuk_zona_lewat_sisi_lain": 3,
+  "track_selalu_tersembunyi": 2
+ },
+ "jarakLahirKeGarisMasuk_px": {
+  "n": 32,
+  "median": 61.46736688891385,
+  "min": 3.440456326186315
+ },
+ "anchorMinY": 11,
+ "anchorYdiBawah20_persenObs": 1.2,
+ "latar": {
+  "latarLama": "640x360",
+  "frameMedian": 84,
+  "latarLamaVsMedian_okupansiDepanZona": 5.4,
+  "latarLamaVsMedian_persen": 0,
+  "rata_persen_lama": 1.4,
+  "rata_persen_medianSesi": 0.8,
+  "rata_persen_dariKotak": 20.8,
+  "rata_okupansiDepan_lama": 16.4,
+  "rata_okupansiDepan_median": 8.9,
+  "frameZonaKosong": 9,
+  "persenLama_saatZonaKosong": 0,
+  "persenMedian_saatZonaKosong": 0,
+  "frame_lama_ge50_terlihat_le3": 0,
+  "contoh": "2:0/0/0 2:0/0/0 3:0/0/0 6:0/0/35 6:0/0/35 6:0/0/65 8:0/0/75 7:0/0/65 8:0/0/95 9:5/5/65 7:0/0/0 4:0/0/0 0:0/0/0 0:0/0/0 2:0/0/0 2:0/0/35 1:0/0/0"
+ },
+ "contoh": {
+  "berhenti:DIHITUNG": [
+   "id2 t90.8 umur195",
+   "id8 t104.5 umur189",
+   "id39 t94.9 umur6"
+  ],
+  "berhenti:lintas_diluar_segmen_berlawanan": [
+   "id4 t21.4 umur10",
+   "id58 t129.0 umur5"
+  ],
+  "berhenti:lintas_diluar_segmen_searah": [
+   "id35 t86.2 umur14"
+  ],
+  "berhenti:dekat_tidak_melintas_lain": [
+   "id38 minD4"
+  ],
+  "berhenti:umur_kurang_3": [
+   "id54 t121.0 umur2"
+  ],
+  "masuk:dekat_tidak_melintas_lain": [
+   "id2 minD13",
+   "id5 minD3",
+   "id12 minD4"
+  ],
+  "masuk:dekat_tidak_melintas_hilang_dekat_garis": [
+   "id30 minD12",
+   "id33 minD11",
+   "id43 minD5"
+  ]
+ },
+ "seriPerDetik": "12s t2/io2/w0/p0 19s t2/io2/w0/p0 27s t2/io2/w1/p0 30s t5/io2/w0/p0 33s t6/io2/w1/p0 38s t5/io2/w4/p0 44s t6/io2/w5/p0 47s t6/io2/w5/p0 53s t6/io2/w6/p0 55s t7/io2/w6/p0 60s t8/io2/w7/p0 65s t7/io2/w6/p0 69s t9/io2/w6/p0 73s t8/io2/w7/p0 79s t7/io2/w6/p0 82s t9/io2/w6/p15 89s t8/io2/w7/p0 93s t6/io1/w4/p0 100s t3/io0/w0/p0 103s t2/io0/w0/p5 105s t1/io0/w0/p0 109s t0/io0/w0/p0 115s t0/io0/w0/p0 118s t0/io0/w0/p0 120s t3/io1/w0/p0 125s t1/io1/w0/p0 129s t2/io1/w0/p0 132s t1/io1/w1/p0 136s t1/io1/w1/p0 138s t1/io1/w1/p0"
+}

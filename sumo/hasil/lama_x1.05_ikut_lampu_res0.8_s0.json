@@ -1,0 +1,95 @@
+{
+  "kejenuhan": 1.05,
+  "arus_jenuh_kaki": 5100.0,
+  "seed": 0,
+  "resolusi_lateral": 0.8,
+  "akhir_s": 4200.0,
+  "varian": "ikut_lampu",
+  "cpu_logis": 16,
+  "kendaraan_dibangkitkan": 5176,
+  "arus_kaki_kend_jam": {
+    "U": 1115.625,
+    "T": 1115.625,
+    "S": 1115.625,
+    "B": 1115.625
+  },
+  "detik_tanpa_traci": 33.900112399831414,
+  "statistik_tanpa_traci": {
+    "vehicles": {
+      "loaded": "5176",
+      "inserted": "5174",
+      "running": "245",
+      "waiting": "0"
+    },
+    "teleports": {
+      "total": "0",
+      "jam": "0",
+      "yield": "0",
+      "wrongLane": "0"
+    },
+    "safety": {
+      "collisions": "12",
+      "emergencyStops": "0",
+      "emergencyBraking": "1"
+    },
+    "vehicleTripStatistics": {
+      "count": "4929",
+      "routeLength": "994.45",
+      "speed": "5.69",
+      "duration": "194.61",
+      "waitingTime": "96.40",
+      "timeLoss": "121.32",
+      "departDelay": "0.52",
+      "departDelayWaiting": "-1.00",
+      "totalTravelTime": "959214.00",
+      "totalDepartDelay": "2582.93"
+    }
+  },
+  "detik_dengan_traci": 51.46268490003422,
+  "statistik_dengan_traci": {
+    "vehicles": {
+      "loaded": "5176",
+      "inserted": "5174",
+      "running": "245",
+      "waiting": "0"
+    },
+    "teleports": {
+      "total": "0",
+      "jam": "0",
+      "yield": "0",
+      "wrongLane": "0"
+    },
+    "safety": {
+      "collisions": "12",
+      "emergencyStops": "0",
+      "emergencyBraking": "1"
+    },
+    "vehicleTripStatistics": {
+      "count": "4929",
+      "routeLength": "994.45",
+      "speed": "5.69",
+      "duration": "194.61",
+      "waitingTime": "96.40",
+      "timeLoss": "121.32",
+      "departDelay": "0.52",
+      "departDelayWaiting": "-1.00",
+      "totalTravelTime": "959214.00",
+      "totalDepartDelay": "2582.93"
+    }
+  },
+  "kekekalan_traci": {
+    "dibangkitkan": 5176,
+    "dibangkitkan_sampai_langkah_akhir": 5174,
+    "depart_di_langkah_terakhir": 2,
+    "berangkat": 5174,
+    "tiba": 4929,
+    "di_jaringan": 245,
+    "belum_masuk": 0,
+    "selisih": 0,
+    "teleport": 0,
+    "tabrakan_langkah": 24,
+    "t_akhir": 4200.0
+  },
+  "tripinfo_selesai": 4929,
+  "departDelay_rata_s": 0.5240271860417934
+}

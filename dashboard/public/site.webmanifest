@@ -1,0 +1,13 @@
+{
+  "name": "Traffic Light",
+  "short_name": "Traffic Light",
+  "description": "Pemantau lalu lintas persimpangan.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#1a1b1e",
+  "theme_color": "#4c6ef5",
+  "icons": [
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "/apple-touch-icon.png", "sizes": "180x180", "type": "image/png" }
+  ]
+}

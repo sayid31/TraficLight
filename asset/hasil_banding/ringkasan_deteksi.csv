@@ -1,0 +1,21 @@
+model,varian,conf,n_frame,rata2_motor,rata2_mobil,rata2_bus,rata2_truk,rata2_lainnya,rata2_total,ms_per_frame,lisensi,versi_paket
+yolo26n,utuh_imgsz640,0.1,20,0.05,0.7,0.1,0.8,0.0,1.65,48.2,AGPL-3.0,ultralytics 8.4.210; torch 2.15.0+cpu (8 thread)
+yolo26n,utuh_imgsz640,0.25,20,0.0,0.15,0.05,0.5,0.0,0.7,46.1,AGPL-3.0,ultralytics 8.4.210; torch 2.15.0+cpu (8 thread)
+yolo26s,utuh_imgsz640,0.1,20,0.35,0.95,0.0,1.3,0.0,2.6,81.2,AGPL-3.0,ultralytics 8.4.210; torch 2.15.0+cpu (8 thread)
+yolo26s,utuh_imgsz640,0.25,20,0.1,0.3,0.0,0.9,0.0,1.3,78.3,AGPL-3.0,ultralytics 8.4.210; torch 2.15.0+cpu (8 thread)
+yolo26s,utuh_imgsz1280,0.1,20,1.9,0.85,0.0,1.15,0.0,3.9,253.4,AGPL-3.0,ultralytics 8.4.210; torch 2.15.0+cpu (8 thread)
+yolo26s,utuh_imgsz1280,0.25,20,1.1,0.35,0.0,0.9,0.0,2.35,245.5,AGPL-3.0,ultralytics 8.4.210; torch 2.15.0+cpu (8 thread)
+yolo26s,potong_zona_3x_imgsz864,0.1,20,1.65,1.95,0.2,0.95,0.0,4.75,241.5,AGPL-3.0,ultralytics 8.4.210; torch 2.15.0+cpu (8 thread)
+yolo26s,potong_zona_3x_imgsz864,0.25,20,1.05,0.9,0.0,0.55,0.0,2.5,244.9,AGPL-3.0,ultralytics 8.4.210; torch 2.15.0+cpu (8 thread)
+yolo26s,ubin320_tumpang0.2_imgsz640+utuh640_nms_ios0.5,0.1,20,1.95,2.5,0.55,1.35,0.0,6.35,1472.6,AGPL-3.0,ultralytics 8.4.210; torch 2.15.0+cpu (8 thread)
+yolo26s,ubin320_tumpang0.2_imgsz640+utuh640_nms_ios0.5,0.25,20,1.45,1.6,0.4,0.95,0.0,4.4,1421.8,AGPL-3.0,ultralytics 8.4.210; torch 2.15.0+cpu (8 thread)
+rtdetr-l,utuh_imgsz640,0.1,20,12.4,9.1,2.3,4.75,0.3,28.85,657.9,AGPL-3.0,ultralytics 8.4.210; torch 2.15.0+cpu (8 thread)
+rtdetr-l,utuh_imgsz640,0.25,20,3.65,1.8,0.6,1.45,0.0,7.5,657.0,AGPL-3.0,ultralytics 8.4.210; torch 2.15.0+cpu (8 thread)
+yolo26s,utuh_imgsz960,0.1,20,1.2,1.0,0.0,1.05,0.0,3.25,157.2,AGPL-3.0,ultralytics 8.4.210; torch 2.15.0+cpu (8 thread)
+yolo26s,utuh_imgsz960,0.25,20,0.9,0.3,0.0,0.95,0.0,2.15,154.6,AGPL-3.0,ultralytics 8.4.210; torch 2.15.0+cpu (8 thread)
+PekingU/rtdetr_v2_r18vd,utuh_640x640,0.1,20,6.95,12.5,3.4,7.75,0.45,31.05,504.8,Apache-2.0,"transformers 5.23.0, torch 2.15.0+cpu; torch 2.15.0+cpu (8 thread)"
+PekingU/rtdetr_v2_r18vd,utuh_640x640,0.25,20,2.9,3.8,1.25,2.2,0.0,10.15,497.3,Apache-2.0,"transformers 5.23.0, torch 2.15.0+cpu; torch 2.15.0+cpu (8 thread)"
+rfdetr-small,utuh_res512,0.1,20,7.2,4.3,0.6,2.9,0.05,15.05,386.4,Apache-2.0,rfdetr 1.12.1; torch 2.15.0+cpu (8 thread)
+rfdetr-small,utuh_res512,0.25,20,1.8,1.2,0.1,0.95,0.0,4.05,378.1,Apache-2.0,rfdetr 1.12.1; torch 2.15.0+cpu (8 thread)
+rfdetr-medium,utuh_res576,0.1,20,7.55,4.7,1.2,2.9,0.0,16.35,477.4,Apache-2.0,rfdetr 1.12.1; torch 2.15.0+cpu (8 thread)
+rfdetr-medium,utuh_res576,0.25,20,2.15,1.25,0.0,0.9,0.0,4.3,479.1,Apache-2.0,rfdetr 1.12.1; torch 2.15.0+cpu (8 thread)

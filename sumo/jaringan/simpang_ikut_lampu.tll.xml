@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<tlLogics>
+    <tlLogic id="C" type="static" programID="waktu_tetap_uji" offset="0">
+        <phase duration="25" state="GGGGrrrrrrrrrrrr"/>
+        <phase duration="3" state="yyyyrrrrrrrrrrrr"/>
+        <phase duration="2" state="rrrrrrrrrrrrrrrr"/>
+        <phase duration="25" state="rrrrGGGGrrrrrrrr"/>
+        <phase duration="3" state="rrrryyyyrrrrrrrr"/>
+        <phase duration="2" state="rrrrrrrrrrrrrrrr"/>
+        <phase duration="25" state="rrrrrrrrGGGGrrrr"/>
+        <phase duration="3" state="rrrrrrrryyyyrrrr"/>
+        <phase duration="2" state="rrrrrrrrrrrrrrrr"/>
+        <phase duration="25" state="rrrrrrrrrrrrGGGG"/>
+        <phase duration="3" state="rrrrrrrrrrrryyyy"/>
+        <phase duration="2" state="rrrrrrrrrrrrrrrr"/>
+    </tlLogic>
+    <connection from="U_masuk" to="T_keluar" fromLane="0" toLane="0" tl="C" linkIndex="0"/>
+    <connection from="U_masuk" to="S_keluar" fromLane="0" toLane="0" tl="C" linkIndex="1"/>
+    <connection from="U_masuk" to="S_keluar" fromLane="1" toLane="1" tl="C" linkIndex="2"/>
+    <connection from="U_masuk" to="B_keluar" fromLane="1" toLane="1" tl="C" linkIndex="3"/>
+    <connection from="T_masuk" to="S_keluar" fromLane="0" toLane="0" tl="C" linkIndex="4"/>
+    <connection from="T_masuk" to="B_keluar" fromLane="0" toLane="0" tl="C" linkIndex="5"/>
+    <connection from="T_masuk" to="B_keluar" fromLane="1" toLane="1" tl="C" linkIndex="6"/>
+    <connection from="T_masuk" to="U_keluar" fromLane="1" toLane="1" tl="C" linkIndex="7"/>
+    <connection from="S_masuk" to="B_keluar" fromLane="0" toLane="0" tl="C" linkIndex="8"/>
+    <connection from="S_masuk" to="U_keluar" fromLane="0" toLane="0" tl="C" linkIndex="9"/>
+    <connection from="S_masuk" to="U_keluar" fromLane="1" toLane="1" tl="C" linkIndex="10"/>
+    <connection from="S_masuk" to="T_keluar" fromLane="1" toLane="1" tl="C" linkIndex="11"/>
+    <connection from="B_masuk" to="U_keluar" fromLane="0" toLane="0" tl="C" linkIndex="12"/>
+    <connection from="B_masuk" to="T_keluar" fromLane="0" toLane="0" tl="C" linkIndex="13"/>
+    <connection from="B_masuk" to="T_keluar" fromLane="1" toLane="1" tl="C" linkIndex="14"/>
+    <connection from="B_masuk" to="S_keluar" fromLane="1" toLane="1" tl="C" linkIndex="15"/>
+</tlLogics>

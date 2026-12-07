@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- dibuat oleh buat_detektor.py: zona kamera 30 m (ASUMSI), zona ideal 200 m -->
+<additional>
+    <laneAreaDetector id="e2_kamera_U_0" lane="U_masuk_0" pos="459.00" endPos="489.00" period="86400" file="NUL"/>
+    <laneAreaDetector id="e2_ideal_U_0" lane="U_masuk_0" pos="289.00" endPos="489.00" period="86400" file="NUL"/>
+    <inductionLoop id="e1_U_0" lane="U_masuk_0" pos="488.90" period="86400" file="NUL"/>
+    <laneAreaDetector id="e2_kamera_U_1" lane="U_masuk_1" pos="459.00" endPos="489.00" period="86400" file="NUL"/>
+    <laneAreaDetector id="e2_ideal_U_1" lane="U_masuk_1" pos="289.00" endPos="489.00" period="86400" file="NUL"/>
+    <inductionLoop id="e1_U_1" lane="U_masuk_1" pos="488.90" period="86400" file="NUL"/>
+    <laneAreaDetector id="e2_kamera_T_0" lane="T_masuk_0" pos="459.00" endPos="489.00" period="86400" file="NUL"/>
+    <laneAreaDetector id="e2_ideal_T_0" lane="T_masuk_0" pos="289.00" endPos="489.00" period="86400" file="NUL"/>
+    <inductionLoop id="e1_T_0" lane="T_masuk_0" pos="488.90" period="86400" file="NUL"/>
+    <laneAreaDetector id="e2_kamera_T_1" lane="T_masuk_1" pos="459.00" endPos="489.00" period="86400" file="NUL"/>
+    <laneAreaDetector id="e2_ideal_T_1" lane="T_masuk_1" pos="289.00" endPos="489.00" period="86400" file="NUL"/>
+    <inductionLoop id="e1_T_1" lane="T_masuk_1" pos="488.90" period="86400" file="NUL"/>
+    <laneAreaDetector id="e2_kamera_S_0" lane="S_masuk_0" pos="459.00" endPos="489.00" period="86400" file="NUL"/>
+    <laneAreaDetector id="e2_ideal_S_0" lane="S_masuk_0" pos="289.00" endPos="489.00" period="86400" file="NUL"/>
+    <inductionLoop id="e1_S_0" lane="S_masuk_0" pos="488.90" period="86400" file="NUL"/>
+    <laneAreaDetector id="e2_kamera_S_1" lane="S_masuk_1" pos="459.00" endPos="489.00" period="86400" file="NUL"/>
+    <laneAreaDetector id="e2_ideal_S_1" lane="S_masuk_1" pos="289.00" endPos="489.00" period="86400" file="NUL"/>
+    <inductionLoop id="e1_S_1" lane="S_masuk_1" pos="488.90" period="86400" file="NUL"/>
+    <laneAreaDetector id="e2_kamera_B_0" lane="B_masuk_0" pos="459.00" endPos="489.00" period="86400" file="NUL"/>
+    <laneAreaDetector id="e2_ideal_B_0" lane="B_masuk_0" pos="289.00" endPos="489.00" period="86400" file="NUL"/>
+    <inductionLoop id="e1_B_0" lane="B_masuk_0" pos="488.90" period="86400" file="NUL"/>
+    <laneAreaDetector id="e2_kamera_B_1" lane="B_masuk_1" pos="459.00" endPos="489.00" period="86400" file="NUL"/>
+    <laneAreaDetector id="e2_ideal_B_1" lane="B_masuk_1" pos="289.00" endPos="489.00" period="86400" file="NUL"/>
+    <inductionLoop id="e1_B_1" lane="B_masuk_1" pos="488.90" period="86400" file="NUL"/>
+</additional>
