@@ -6,8 +6,10 @@ import {
   parseDaftarPutar,
   periksaDaftarPutar,
   pilihKamera,
+  pilihWajib,
   sampelBedaLokasi,
   saringPersimpangan,
+  uraiId,
 } from '../../tools/pilih-cctv';
 
 const URL_RAHASIA = 'https://kamera.contoh.invalid/hidup/index.m3u8?token=rahasia123';
@@ -169,5 +171,60 @@ describe('pilihKamera', () => {
     const teks = JSON.stringify(hasil) + log.join('\n');
     expect(teks).not.toContain('invalid');
     expect(teks).not.toContain('://');
+  });
+});
+
+describe('--tambah (pilihWajib, uraiId, wajib di pilihKamera)', () => {
+  test('uraiId: koma, berulang, spasi, duplikat', () => {
+    expect(uraiId(['a1, a3', 'a1', ''])).toEqual(['a1', 'a3']);
+  });
+
+  test('pilihWajib melewati filter nama', () => {
+    expect(pilihWajib(semua(), ['a3']).map((b) => b.id)).toEqual(['a3']);
+  });
+
+  test('galat jelas: id tak ada, bukan HLS, URL bukan http(s), id tak valid', () => {
+    expect(() => pilihWajib(semua(), ['zzz'])).toThrow('tidak ditemukan');
+    expect(() => pilihWajib(semua(), ['b2'])).toThrow('bukan HLS');
+    expect(() => pilihWajib(semua(), ['d1'])).toThrow('URL http(s)');
+    expect(() => pilihWajib(semua(), ['../x'])).toThrow('tidak valid');
+  });
+
+  test('wajib diperiksa, tidak dihitung ke n, tidak digandakan, mati tetap dicatat', async () => {
+    const wajib = pilihWajib(semua(), ['a3', 'a1']);
+    const kand = saringPersimpangan(semua());
+    const dipanggil: string[] = [];
+    const hasil = await pilihKamera(kand, {
+      n: 1,
+      seed: 1,
+      wajib,
+      tidur: async () => {},
+      periksa: async (u) => {
+        dipanggil.push(u);
+        const mati = u.includes('a.invalid/3');
+        return {
+          hidup: !mati,
+          alasan: mati ? 'jaringan' : null,
+          kodeHttp: mati ? null : 200,
+          fakta: null,
+        };
+      },
+    });
+    const ids = hasil.map((h) => h.id);
+    expect(ids.slice(0, 2)).toEqual(['a3', 'a1']);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(hasil[0].status).toBe('mati');
+    expect(hasil.filter((h) => h.status === 'hidup' && h.id !== 'a1').length).toBe(1);
+    expect(ids.length).toBe(3);
+  });
+
+  test('tanpa wajib perilaku lama', async () => {
+    const hasil = await pilihKamera(saringPersimpangan(semua()), {
+      n: 2,
+      seed: 1,
+      tidur: async () => {},
+      periksa: async () => ({ hidup: true, alasan: null, kodeHttp: 200, fakta: null }),
+    });
+    expect(hasil.length).toBe(2);
   });
 });
