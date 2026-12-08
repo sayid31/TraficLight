@@ -1,5 +1,10 @@
 // Pemilih CCTV persimpangan dari daftar CSV lokal (BUKAN untuk dikomit/dipublikasikan).
 //   bun tools/pilih-cctv.ts [--csv <jalur>] [--n 5] [--seed 1] [--jeda 500] [--out storage/cctv-pilihan.json]
+//                           [--tambah id1,id2]
+// --tambah (boleh diulang): paksa menyertakan kamera dengan id itu dari CSV, melewati filter nama (tetap wajib HLS,
+//   URL http(s), id valid). Id yang tidak ada di CSV = galat. Tidak digandakan bila sudah terpilih; tetap diperiksa
+//   hidup/mati dan tidak dihitung ke --n. CATATAN: tool menimpa seluruh berkas --out; untuk menambah ke berkas yang
+//   ada tanpa kehilangan isinya, tulis ke --out sementara (mis. --n 0) lalu gabungkan, atau cadangkan dulu.
 // Jalur CSV bawaan: env DETEKSI_DAFTAR_CCTV, lalu ../urlcctv.csv (root proyek).
 // Hanya mengunduh berkas TEKS daftar putar .m3u8 (1 GET per kamera, batas waktu dan ukuran). Tidak membuka segmen video.
 // URL tidak pernah ditulis ke hasil, log, atau galat: yang dicatat hanya `id`.
@@ -90,6 +95,32 @@ export function saringPersimpangan(baris: BarisCctv[]): BarisCctv[] {
       b.id !== '' &&
       kata.some((re) => re.test(b.nama)),
   );
+}
+
+const ID_WAJIB_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$/; // sama dengan ID_CCTV_RE (server/cctv/daftar.ts)
+
+/** Urai nilai `--tambah` (koma, boleh berulang): pangkas spasi, buang kosong dan duplikat. */
+export function uraiId(nilai: string[]): string[] {
+  return [
+    ...new Set(
+      nilai
+        .flatMap((v) => v.split(','))
+        .map((x) => x.trim())
+        .filter(Boolean),
+    ),
+  ];
+}
+
+/** Baris CSV untuk id yang dipaksa masuk (urutan sesuai `ids`). Melempar galat jelas bila tidak memenuhi syarat. */
+export function pilihWajib(baris: BarisCctv[], ids: string[]): BarisCctv[] {
+  return ids.map((id) => {
+    if (!ID_WAJIB_RE.test(id)) throw new Error(`id tidak valid: ${id.slice(0, 60)}`);
+    const b = baris.find((x) => x.id === id);
+    if (!b) throw new Error(`id tidak ditemukan di CSV: ${id}`);
+    if (b.format.trim().toUpperCase() !== 'HLS') throw new Error(`id bukan HLS: ${id}`);
+    if (!/^https?:\/\//i.test(b.url)) throw new Error(`id tanpa URL http(s): ${id}`);
+    return b;
+  });
 }
 
 /** PRNG kecil berbiji tetap (mulberry32). */
@@ -271,6 +302,8 @@ export interface OpsiPilih {
   seed: number;
   /** Total percobaan maksimum = n * faktorCadangan (kamera mati diganti kandidat berikutnya). */
   faktorCadangan?: number;
+  /** Kamera yang dipaksa masuk: diperiksa lebih dulu, tidak dihitung ke `n`, dan dibuang dari kandidat acak. */
+  wajib?: BarisCctv[];
   jedaMs?: number;
   periksa?: (url: string) => Promise<HasilPeriksa>;
   tidur?: (ms: number) => Promise<void>;
@@ -282,14 +315,23 @@ export async function pilihKamera(kandidat: BarisCctv[], o: OpsiPilih): Promise<
   const periksa = o.periksa ?? ((u: string) => periksaDaftarPutar(u));
   const tidur = o.tidur ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
   const batas = o.n * (o.faktorCadangan ?? 3);
-  const urut = sampelBedaLokasi(kandidat, batas, o.seed);
+  const wajib = o.wajib ?? [];
+  const idWajib = new Set(wajib.map((w) => w.id));
+  const urut = [
+    ...wajib,
+    ...sampelBedaLokasi(
+      kandidat.filter((k) => !idWajib.has(k.id)),
+      batas,
+      o.seed,
+    ),
+  ];
   const hasil: EntriPilihan[] = [];
   let hidup = 0;
   for (const k of urut) {
-    if (hidup >= o.n) break;
+    if (hidup >= o.n && !idWajib.has(k.id)) break;
     if (hasil.length > 0) await tidur(o.jedaMs ?? 500);
     const r = await periksa(k.url);
-    if (r.hidup) hidup++;
+    if (r.hidup && !idWajib.has(k.id)) hidup++;
     hasil.push({
       id: k.id,
       lokasi: k.lokasi,
@@ -301,6 +343,14 @@ export async function pilihKamera(kandidat: BarisCctv[], o: OpsiPilih): Promise<
     });
     o.log?.(`kamera ${k.id}: ${r.hidup ? 'hidup' : `mati (${r.alasan})`}`);
   }
+  return hasil;
+}
+
+function argumenSemua(nama: string): string[] {
+  const hasil: string[] = [];
+  process.argv.forEach((a, i) => {
+    if (a === `--${nama}` && process.argv[i + 1]) hasil.push(process.argv[i + 1]);
+  });
   return hasil;
 }
 
@@ -320,8 +370,10 @@ if (import.meta.main) {
   const baris = parseCsv(await Bun.file(jalurCsv).text()).map(keBaris);
   const kandidat = saringPersimpangan(baris);
   console.log(`CSV: ${baris.length} kamera; persimpangan HLS: ${kandidat.length}`);
+  const wajib = pilihWajib(baris, uraiId(argumenSemua('tambah')));
   const terpilih = await pilihKamera(kandidat, {
     n,
+    wajib,
     seed,
     jedaMs: Number(argumen('jeda', '500')),
     log: (t) => console.log(t),
