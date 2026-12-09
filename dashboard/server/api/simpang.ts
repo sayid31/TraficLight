@@ -1,0 +1,238 @@
+/**
+ * Simpang dan kaki (/api/app/simpang...). Baca (daftar, satu simpang): semua peran yang login (anonim 401).
+ * Tulis (buat, ubah, hapus simpang; tambah, ubah, lepas kaki): HANYA super-admin (403), dengan audit
+ * `simpang.buat|ubah|hapus`. Respons memuat info kamera tanpa alamat. `no-store`. Body `unknown`, validasi manual.
+ */
+import { Elysia } from 'elysia';
+import { AUDIT_ACTIONS, audit } from '../audit';
+import { layananCctv } from '../cctv/layanan';
+import { resolveActor } from '../guard';
+import { logger } from '../logger';
+import { ROLES } from '../permissions';
+import { repoSimpang } from '../simpang/bawaan';
+import type { SimpangLengkap } from '../simpang/repo';
+import {
+  GalatSimpang,
+  idSimpang,
+  parseBuat,
+  parseKaki,
+  parseUbah,
+  parseUbahKaki,
+} from '../simpang/validasi';
+
+type Jawab = (kode: number, isi: { error: string; code: string }) => unknown;
+
+function keGalat(e: unknown, status: Jawab) {
+  if (e instanceof GalatSimpang) return status(e.status, { error: e.message, code: e.code });
+  logger.error({ galat: e instanceof Error ? e.name : 'galat' }, 'simpang: galat tak terduga');
+  return status(500, {
+    error: 'Terjadi kesalahan saat memproses simpang. Coba lagi.',
+    code: 'SIMPANG_GALAT',
+  });
+}
+
+/** Tambahkan info kamera publik (nama, ada di daftar, status terakhir) tanpa alamat dan tanpa memicu pemeriksaan. */
+function perkaya(s: SimpangLengkap) {
+  const { daftar, status } = layananCctv();
+  return {
+    ...s,
+    kaki: s.kaki.map((k) => {
+      const kam = daftar.cari(k.kameraId);
+      return {
+        ...k,
+        kamera: {
+          ada: kam !== null,
+          nama: kam?.nama ?? null,
+          asal: kam?.asal ?? null,
+          status: kam ? status.keadaan(k.kameraId).status : null,
+        },
+      };
+    }),
+  };
+}
+
+const hanyaSuperAdmin = ({
+  actor,
+  status,
+}: {
+  actor: { role?: string | null } | null | undefined;
+  status: Jawab;
+}) => {
+  if (actor?.role !== ROLES.SUPER_ADMIN)
+    return status(403, {
+      error: 'Hanya pengelola (super-admin) yang boleh melakukan ini.',
+      code: 'FORBIDDEN',
+    });
+};
+
+export const simpangApi = new Elysia({ prefix: '/simpang' })
+  .derive(async ({ request }) => ({ actor: await resolveActor(request) }))
+  .onBeforeHandle(({ actor, status }) => {
+    if (!actor)
+      return status(401, { error: 'Silakan masuk terlebih dahulu.', code: 'UNAUTHORIZED' });
+  })
+  .onBeforeHandle(({ set }) => {
+    set.headers['cache-control'] = 'no-store';
+  })
+  .get('/', ({ query, status }) => {
+    try {
+      const daerah =
+        typeof query.daerah === 'string' && query.daerah.trim() ? query.daerah : undefined;
+      const semua = repoSimpang().daftar();
+      const dipilih = daerah
+        ? semua.filter((s) => s.daerah.toLowerCase() === daerah.toLowerCase())
+        : semua;
+      return {
+        daerah: [...new Set(semua.map((s) => s.daerah))].sort(),
+        simpang: dipilih.map(perkaya),
+      };
+    } catch (e) {
+      return keGalat(e, status as Jawab);
+    }
+  })
+  .get('/:id', ({ params, status }) => {
+    try {
+      const s = repoSimpang().ambil(idSimpang(params.id));
+      if (!s) throw new GalatSimpang('SIMPANG_TIDAK_ADA');
+      return { simpang: perkaya(s) };
+    } catch (e) {
+      return keGalat(e, status as Jawab);
+    }
+  })
+  .post(
+    '/',
+    ({ actor, body, request, status }) => {
+      const a = actor as NonNullable<typeof actor>;
+      try {
+        const s = repoSimpang().buat(parseBuat(body as unknown), a.user.email ?? a.user.id);
+        void audit({
+          actor: a.user,
+          headers: request.headers,
+          action: AUDIT_ACTIONS.SIMPANG_BUAT,
+          targetType: 'simpang',
+          targetId: s.id,
+          summary: `Simpang ${s.id} dibuat`,
+          meta: { simpangId: s.id, jumlahKaki: s.kaki.length },
+        });
+        return status(201, { simpang: perkaya(s) });
+      } catch (e) {
+        return keGalat(e, status as Jawab);
+      }
+    },
+    { beforeHandle: hanyaSuperAdmin },
+  )
+  .put(
+    '/:id',
+    ({ actor, params, body, request, status }) => {
+      const a = actor as NonNullable<typeof actor>;
+      try {
+        const s = repoSimpang().ubah(idSimpang(params.id), parseUbah(body as unknown));
+        void audit({
+          actor: a.user,
+          headers: request.headers,
+          action: AUDIT_ACTIONS.SIMPANG_UBAH,
+          targetType: 'simpang',
+          targetId: s.id,
+          summary: `Simpang ${s.id} diubah`,
+          meta: { simpangId: s.id },
+        });
+        return { simpang: perkaya(s) };
+      } catch (e) {
+        return keGalat(e, status as Jawab);
+      }
+    },
+    { beforeHandle: hanyaSuperAdmin },
+  )
+  .delete(
+    '/:id',
+    ({ actor, params, request, status }) => {
+      const a = actor as NonNullable<typeof actor>;
+      try {
+        const id = idSimpang(params.id);
+        repoSimpang().hapus(id);
+        void audit({
+          actor: a.user,
+          headers: request.headers,
+          action: AUDIT_ACTIONS.SIMPANG_HAPUS,
+          targetType: 'simpang',
+          targetId: id,
+          summary: `Simpang ${id} dihapus`,
+          meta: { simpangId: id },
+        });
+        return { dihapus: true };
+      } catch (e) {
+        return keGalat(e, status as Jawab);
+      }
+    },
+    { beforeHandle: hanyaSuperAdmin },
+  )
+  .post(
+    '/:id/kaki',
+    ({ actor, params, body, request, status }) => {
+      const a = actor as NonNullable<typeof actor>;
+      try {
+        const id = idSimpang(params.id);
+        const k = parseKaki(body as unknown);
+        const s = repoSimpang().tambahKaki(id, k);
+        void audit({
+          actor: a.user,
+          headers: request.headers,
+          action: AUDIT_ACTIONS.SIMPANG_UBAH,
+          targetType: 'simpang',
+          targetId: id,
+          summary: `Kaki ${k.kameraId} ditambahkan ke simpang ${id}`,
+          meta: { simpangId: id, kameraId: k.kameraId, arah: k.arah },
+        });
+        return status(201, { simpang: perkaya(s) });
+      } catch (e) {
+        return keGalat(e, status as Jawab);
+      }
+    },
+    { beforeHandle: hanyaSuperAdmin },
+  )
+  .put(
+    '/:id/kaki/:kameraId',
+    ({ actor, params, body, request, status }) => {
+      const a = actor as NonNullable<typeof actor>;
+      try {
+        const id = idSimpang(params.id);
+        const s = repoSimpang().ubahKaki(id, params.kameraId, parseUbahKaki(body as unknown));
+        void audit({
+          actor: a.user,
+          headers: request.headers,
+          action: AUDIT_ACTIONS.SIMPANG_UBAH,
+          targetType: 'simpang',
+          targetId: id,
+          summary: `Kaki ${params.kameraId} pada simpang ${id} diubah`,
+          meta: { simpangId: id, kameraId: params.kameraId },
+        });
+        return { simpang: perkaya(s) };
+      } catch (e) {
+        return keGalat(e, status as Jawab);
+      }
+    },
+    { beforeHandle: hanyaSuperAdmin },
+  )
+  .delete(
+    '/:id/kaki/:kameraId',
+    ({ actor, params, request, status }) => {
+      const a = actor as NonNullable<typeof actor>;
+      try {
+        const id = idSimpang(params.id);
+        const s = repoSimpang().hapusKaki(id, params.kameraId);
+        void audit({
+          actor: a.user,
+          headers: request.headers,
+          action: AUDIT_ACTIONS.SIMPANG_UBAH,
+          targetType: 'simpang',
+          targetId: id,
+          summary: `Kaki ${params.kameraId} dilepas dari simpang ${id}`,
+          meta: { simpangId: id, kameraId: params.kameraId },
+        });
+        return { simpang: perkaya(s) };
+      } catch (e) {
+        return keGalat(e, status as Jawab);
+      }
+    },
+    { beforeHandle: hanyaSuperAdmin },
+  );

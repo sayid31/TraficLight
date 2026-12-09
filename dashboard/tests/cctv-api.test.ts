@@ -241,6 +241,7 @@ describe('daftar, status, periksa ulang', () => {
     ]);
     expect(Object.keys(per['cam-hidup']).sort()).toEqual([
       'alasan',
+      'asal',
       'diperiksaPada',
       'id',
       'lokasi',

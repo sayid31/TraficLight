@@ -150,6 +150,8 @@ export interface SumberMseDibuat {
 export interface DepPengelola {
   /** Melempar GalatLive bila kamera/sumber tidak sah atau sedang dipakai. Sinkron. */
   periksa(kameraId: string, sumber: SumberLive): void;
+  /** Opsional: validasi ulang alamat kamera sebelum diberikan ke ffmpeg; melempar GalatLive (fatal untuk sesi). */
+  validasiAlamat?(kameraId: string, sumber: SumberLive): Promise<void>;
   buatSumber(kameraId: string, sumber: SumberLive, fpsMaks: number): SumberDibuat;
   /**
    * Sumber mode `mse` (video langsung + frame deteksi dari satu sambungan). Tidak ada = server hanya mode JPEG.
@@ -860,6 +862,7 @@ export class PengelolaLive {
             );
           }
           const filter = filterPrivasi(gabungPrivasi(privasi, konfig));
+          await this.dep.validasiAlamat?.(s.kameraId, s.sumber);
           const buatMse = s.mse ? this.dep.buatSumberMse : undefined;
           let dibuat: SumberDibuat | SumberMseDibuat;
           if (buatMse) {

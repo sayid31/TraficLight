@@ -501,7 +501,7 @@ describe('DaftarCctv (CSV sintetis)', () => {
     const isi = d.muat();
     expect(isi).toMatchObject({ pilihanAda: true, csvAda: true });
     expect(isi.kamera.map((k) => k.id)).toEqual(['kota-a-1', 'kota-b-2', 'tanpa-csv']);
-    expect(Object.keys(isi.kamera[0]).sort()).toEqual(['id', 'lokasi', 'nama']);
+    expect(Object.keys(isi.kamera[0]).sort()).toEqual(['asal', 'id', 'lokasi', 'nama']);
     const json = JSON.stringify(isi);
     expect(bocor(json)).toEqual([]);
     expect(json).not.toContain('http');

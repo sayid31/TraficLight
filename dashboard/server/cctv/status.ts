@@ -39,7 +39,8 @@ interface Rekam extends KeadaanStatus {
 
 export interface OpsiStatus {
   urlUntuk: (id: string) => string | null;
-  periksa?: (url: string) => Promise<HasilPeriksa>;
+  /** `id` dikirim sebagai argumen kedua (untuk memilih pemeriksa menurut asal kamera). */
+  periksa?: (url: string, id: string) => Promise<HasilPeriksa>;
   sekarang?: () => number;
   maksParalel?: number;
   /** Log tanpa URL: hanya id dan kategori. */
@@ -138,7 +139,7 @@ export class PemantauStatus {
         try {
           hasil = await (
             this.o.periksa ?? ((u) => periksaDaftarPutar(u, { timeoutMs: TIMEOUT_PERIKSA_MS }))
-          )(url);
+          )(url, id);
         } catch (e) {
           this.o.log?.(id, `pemeriksaan gagal: ${pesanGalatAman(e, turunanRahasia(url))}`);
           hasil = { hidup: false, alasan: 'jaringan', kodeHttp: null, fakta: null };

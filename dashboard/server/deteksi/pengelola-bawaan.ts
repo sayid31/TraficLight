@@ -177,6 +177,14 @@ export function buatDepBawaan(): DepPengelola {
         );
       modelSesi = m;
     },
+    async validasiAlamat(kameraId, sumber) {
+      if (sumber === 'rekaman') return;
+      try {
+        await layananCctv().pastikanAlamatAman(kameraId);
+      } catch {
+        throw new GalatLive('HOST_DILARANG', 'Alamat kamera ini tidak diizinkan.');
+      }
+    },
     buatSumber(kameraId, sumber, fpsMaks) {
       if (sumber === 'rekaman') {
         return {

@@ -16,11 +16,13 @@ import {
 } from '../izin';
 import { isAdminRole, ROLES } from '../permissions';
 import { cctvApi } from './cctv';
+import { cctvTambahanApi } from './cctv-tambahan';
 import { latihApi } from './latih';
 import { liveApi } from './live';
 import { pantauApi } from './pantau';
 import { penandaApi } from './penanda';
 import { sampelApi } from './sampel';
+import { simpangApi } from './simpang';
 import { simulasiApi } from './simulasi';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -34,7 +36,10 @@ export const appApi = new Elysia({ prefix: '/app' })
   /** Penanda berversi per kamera (khusus super-admin). */
   .use(penandaApi)
   /** CCTV: daftar, status, snapshot (khusus super-admin). */
+  .use(cctvTambahanApi)
   .use(cctvApi)
+  /** Simpang dan kaki (baca: semua peran login; tulis: super-admin). */
+  .use(simpangApi)
   /** Alat latih: rekam klip CCTV, daftar, hapus (khusus super-admin). */
   .use(latihApi)
   /** Simulasi lampu lalu lintas di SUMO (khusus super-admin). */

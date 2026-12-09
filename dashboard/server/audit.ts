@@ -43,6 +43,12 @@ export const AUDIT_ACTIONS = {
   CCTV_SNAPSHOT: 'cctv.snapshot',
   CCTV_ACUAN: 'cctv.acuan',
   CCTV_LATAR: 'cctv.latar',
+  CCTV_TAMBAH: 'cctv.tambah',
+  CCTV_UBAH: 'cctv.ubah',
+  CCTV_HAPUS: 'cctv.hapus',
+  SIMPANG_BUAT: 'simpang.buat',
+  SIMPANG_UBAH: 'simpang.ubah',
+  SIMPANG_HAPUS: 'simpang.hapus',
   LATIH_REKAM: 'latih.rekam',
   LATIH_REKAM_BATAL: 'latih.rekam_batal',
   LATIH_FRAME: 'latih.frame',
@@ -78,7 +84,8 @@ export type AuditTargetType =
   | 'kamera'
   | 'klip'
   | 'model'
-  | 'simulasi';
+  | 'simulasi'
+  | 'simpang';
 
 export type AuditInput = {
   actor: { id: string; email?: string | null } | null;

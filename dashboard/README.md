@@ -24,6 +24,7 @@ bun run dev          # http://localhost:3005 ; basis data dibuat otomatis di sto
 ```
 
 Sumber daftar kamera: salin `urlcctv.contoh.csv` (root repo) menjadi `urlcctv.csv` dan isi sendiri; berkas itu tidak ada di repo karena memuat alamat stream.
+Super-admin juga bisa menambah CCTV lewat API (`/api/app/cctv/tambahan`, tabel `cctv_tambahan`). Alamatnya disimpan polos di basis data (`storage/app.db`, tidak masuk git), setingkat `urlcctv.csv`, tidak pernah ikut respons, log, atau audit, dan divalidasi anti-SSRF (hanya http/https publik).
 
 **Basis data = SQLite** (`storage/app.db`, diubah lewat env `DATABASE_FILE`; `storage/` diabaikan git). Migrasi
 (`server/db/migrations`) dijalankan otomatis saat server mulai. Tidak ada PostgreSQL/RustFS dan tidak ada unduhan

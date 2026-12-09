@@ -174,3 +174,54 @@ export const sampelMenit = sqliteTable(
   },
   (t) => [uniqueIndex('sampel_menit_kamera_waktu_uq').on(t.kameraId, t.waktu)],
 );
+
+/**
+ * Simpang (kelompok kamera). id = slug (^[a-z0-9][a-z0-9_-]{0,63}$). Dibuat/diubah hanya oleh super-admin.
+ */
+export const simpang = sqliteTable('simpang', {
+  id: text('id').primaryKey(),
+  nama: text('nama').notNull(),
+  daerah: text('daerah').notNull(),
+  dibuatOleh: text('dibuat_oleh'),
+  dibuatPada: integer('dibuat_pada', { mode: 'timestamp_ms' })
+    .$defaultFn(() => new Date())
+    .notNull(),
+});
+
+/**
+ * Kaki simpang = satu kamera. arah U/T/S/B atau null (mis. kamera PTZ). kamera_id rujukan lunak ke daftar CCTV
+ * (berkas CSV atau `cctv_tambahan`), unik: satu kamera hanya di satu simpang.
+ */
+export const simpangKaki = sqliteTable(
+  'simpang_kaki',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    simpangId: text('simpang_id')
+      .notNull()
+      .references(() => simpang.id, { onDelete: 'cascade' }),
+    arah: text('arah'),
+    kameraId: text('kamera_id').notNull(),
+    urutan: integer('urutan').notNull().default(0),
+    zona: text('zona'),
+  },
+  (t) => [
+    uniqueIndex('simpang_kaki_kamera_uq').on(t.kameraId),
+    uniqueIndex('simpang_kaki_arah_uq').on(t.simpangId, t.arah),
+  ],
+);
+
+/**
+ * CCTV tambahan dari UI (super-admin). `url` RAHASIA, disimpan polos (setingkat CSV, dicatat di README) dan TIDAK
+ * PERNAH di-SELECT untuk daftar atau respons: hanya lewat `server/cctv/tambahan.ts#bacaUrl`.
+ */
+export const cctvTambahan = sqliteTable('cctv_tambahan', {
+  id: text('id').primaryKey(),
+  nama: text('nama').notNull(),
+  lokasi: text('lokasi').notNull().default(''),
+  url: text('url').notNull(),
+  aktif: integer('aktif', { mode: 'boolean' }).notNull().default(true),
+  dibuatOleh: text('dibuat_oleh'),
+  dibuatPada: integer('dibuat_pada', { mode: 'timestamp_ms' })
+    .$defaultFn(() => new Date())
+    .notNull(),
+});
