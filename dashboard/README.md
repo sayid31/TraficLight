@@ -23,6 +23,8 @@ bun install
 bun run dev          # http://localhost:3005 ; basis data dibuat otomatis di storage/app.db
 ```
 
+Sumber daftar kamera: salin `urlcctv.contoh.csv` (root repo) menjadi `urlcctv.csv` dan isi sendiri; berkas itu tidak ada di repo karena memuat alamat stream.
+
 **Basis data = SQLite** (`storage/app.db`, diubah lewat env `DATABASE_FILE`; `storage/` diabaikan git). Migrasi
 (`server/db/migrations`) dijalankan otomatis saat server mulai. Tidak ada PostgreSQL/RustFS dan tidak ada unduhan
 runtime. Skema PostgreSQL dan migrasi lamanya disimpan di `server/db/arsip-pg/`. Hanya SATU proses server yang boleh
