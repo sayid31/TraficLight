@@ -31,9 +31,13 @@ function keGalat(e: unknown, status: Jawab) {
 
 const iso = (ms: number | null) => (ms === null ? null : new Date(ms).toISOString());
 
-function publik(k: { id: string; lokasi: string; nama: string }, s: KeadaanStatus) {
+function publik(
+  k: { id: string; lokasi: string; nama: string; asal: 'berkas' | 'ui' },
+  s: KeadaanStatus,
+) {
   return {
     id: k.id,
+    asal: k.asal,
     lokasi: k.lokasi,
     nama: k.nama,
     status: s.status,

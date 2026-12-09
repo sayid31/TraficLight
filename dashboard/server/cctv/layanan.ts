@@ -6,12 +6,15 @@
  */
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { periksaDaftarPutar } from '../../tools/pilih-cctv';
 import { kameraLiveAktif } from '../deteksi/kunci-kamera';
 import { logger } from '../logger';
-import { DaftarCctv } from './daftar';
+import { DaftarCctv, type SumberTambahan } from './daftar';
 import { GalatCctv } from './galat';
 import { bacaPrivasi, PengambilSnapshot } from './snapshot';
-import { PemantauStatus } from './status';
+import { PemantauStatus, TIMEOUT_PERIKSA_MS } from './status';
+import { sumberTambahanDb } from './tambahan';
+import { GalatUrl, periksaDaftarPutarAman, periksaHost } from './validasi-url';
 
 export { GalatCctv } from './galat';
 
@@ -23,6 +26,11 @@ const DIR_DASHBOARD = path.resolve(
 const env = (k: string) => process.env[k]?.trim() || '';
 
 export interface LayananCctv {
+  /**
+   * Validasi ulang alamat tersimpan kamera asal 'ui' (sintaks + DNS + cek ulang IP). Kamera berkas: tidak melakukan
+   * apa pun. Melempar GalatCctv (kode `HOST_DILARANG`) tanpa membawa alamat. Dipanggil sebelum alamat diberikan ke ffmpeg.
+   */
+  pastikanAlamatAman(id: string): Promise<void>;
   daftar: DaftarCctv;
   status: PemantauStatus;
   snapshot: PengambilSnapshot;
@@ -32,6 +40,8 @@ export interface OpsiLayananCctv {
   jalurCsv?: () => string;
   jalurPilihan?: () => string;
   jalurPrivasi?: () => string;
+  /** Sumber CCTV tambahan (bawaan: tabel cctv_tambahan). */
+  tambahan?: SumberTambahan;
   status?: Partial<ConstructorParameters<typeof PemantauStatus>[0]>;
   snapshot?: Partial<ConstructorParameters<typeof PengambilSnapshot>[0]>;
 }
@@ -45,13 +55,26 @@ export function buatLayananCctv(o: OpsiLayananCctv = {}): LayananCctv {
     jalurPilihan:
       o.jalurPilihan ??
       (() => env('CCTV_PILIHAN') || path.resolve(DIR_DASHBOARD, 'storage/cctv-pilihan.json')),
+    tambahan: o.tambahan ?? sumberTambahanDb,
   });
   const jalurPrivasi =
     o.jalurPrivasi ??
     (() => env('CCTV_PRIVASI') || path.resolve(DIR_DASHBOARD, 'storage/privasi-cctv.json'));
   const urlUntuk = (id: string) => daftar.urlUntuk(id);
+  const pastikanAlamatAman = async (id: string): Promise<void> => {
+    if (daftar.cari(id)?.asal !== 'ui') return;
+    const url = daftar.urlUntuk(id);
+    if (!url) return;
+    try {
+      await periksaHost(url);
+    } catch (e) {
+      if (e instanceof GalatUrl && e.kode === 'TIDAK_HIDUP') return; // DNS gagal: biarkan ffmpeg gagal sendiri
+      throw new GalatCctv(403, 'HOST_DILARANG', 'Alamat kamera ini tidak diizinkan.');
+    }
+  };
   const snapshot = new PengambilSnapshot({
     urlUntuk,
+    validasiUrl: (id) => pastikanAlamatAman(id),
     privasi: (id) => bacaPrivasi(jalurPrivasi(), id),
     log: catat,
     ...o.snapshot,
@@ -71,7 +94,17 @@ export function buatLayananCctv(o: OpsiLayananCctv = {}): LayananCctv {
   };
   return {
     daftar,
-    status: new PemantauStatus({ urlUntuk, log: catat, ...o.status }),
+    pastikanAlamatAman,
+    status: new PemantauStatus({
+      urlUntuk,
+      log: catat,
+      // Kamera asal 'ui': probe berpagar SSRF (redirect manual, host divalidasi ulang). Kamera berkas: perilaku lama.
+      periksa: (url, id) =>
+        daftar.cari(id)?.asal === 'ui'
+          ? periksaDaftarPutarAman(url)
+          : periksaDaftarPutar(url, { timeoutMs: TIMEOUT_PERIKSA_MS }),
+      ...o.status,
+    }),
     snapshot,
   };
 }

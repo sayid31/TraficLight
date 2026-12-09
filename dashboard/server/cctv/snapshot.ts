@@ -169,6 +169,8 @@ export interface OpsiSnapshot {
   urlUntuk: (id: string) => string | null;
   /** Area privasi untuk id (null = tanpa). Melempar GalatCctv bila konfigurasi rusak. */
   privasi: (id: string) => AreaPrivasi | null;
+  /** Validasi ulang alamat sebelum ffmpeg dijalankan (kamera asal 'ui'); melempar GalatCctv bila terlarang. */
+  validasiUrl?: (id: string, url: string) => Promise<void>;
   ffmpeg?: () => string;
   pemijah?: Pemijah;
   sekarang?: () => number;
@@ -249,6 +251,7 @@ export class PengambilSnapshot {
     const c = this.cache.get(id);
     if (c && now - c.diambilMs < (maksUmurMs ?? this.o.jedaMinMs ?? JEDA_MIN_SNAPSHOT_MS))
       return { ...c, dariCache: true };
+    await this.o.validasiUrl?.(id, url);
     if (this.aktif !== null)
       throw new GalatCctv(
         409,
