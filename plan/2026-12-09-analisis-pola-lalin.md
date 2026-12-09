@@ -30,6 +30,19 @@ MVP itu dulu saja". Plan ini adalah MVP. Mode bayangan ditunda ke plan lanjutan
     lebih lama.
   - Tingkat: lancar, padat, macet, macet parah.
 
+## Revisi 9 Des (Simpang)
+Rujukan: `plan/2026-12-09-simpang-layar-pantau.md`. Isi lama di bawah tidak dihapus. Yang berubah ditandai
+"(direvisi)". Semua poin di bagian ini masih usulan, belum disepakati.
+- Unit perekaman = simpang, bukan kamera (direvisi, mengubah keputusan "bergilir antar kamera" di atas).
+  - Bila DML jadi dipakai (belum diuji paritasnya): profil per kaki direkam sinkron waktu dalam satu simpang.
+  - Bila tetap CPU: perekaman tetap bergilir per kamera.
+- A2 (direvisi): penjadwal memutar simpang, bukan kamera.
+- A3 (direvisi): agregasi per simpang (indeks kemacetan, macet parah per simpang, jumlah kaki yang punya data).
+- A5 (direvisi): mengisi arus semua kaki simpang sebagai sumber "kamera"; arah kaki dipetakan ke U/T/S/B.
+- Risiko "dua kaki beda lokasi bukan satu simpang nyata" (bagian Risiko) hanya berlaku untuk Denpasar. Simpang
+  Cacaban Magelang adalah satu simpang nyata.
+- Pertanyaan 1, jawaban usulan: Cacaban dulu (diasumsikan, belum dikonfirmasi).
+
 ## Langkah implementasi
 Cakupan MVP:
 1. Rekam lebih lengkap.

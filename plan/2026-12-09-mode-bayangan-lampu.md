@@ -22,6 +22,22 @@ live. Mode ini **tidak mengendalikan lampu nyata**.
 - SUMO sungguhan dari kamera live **tidak dipilih** (berat, bertabrakan dengan gerbang tugas berat). Tetap opsi masa
   depan.
 
+## Revisi 9 Des (Simpang)
+Rujukan: `plan/2026-12-09-simpang-layar-pantau.md`. Isi lama di bawah tidak dihapus. Yang berubah ditandai
+"(direvisi)". Semua poin di bagian ini masih usulan, belum disepakati.
+- Masukan (direvisi): kedatangan per kaki dari empat kamera satu simpang.
+- Kaki sintetis (direvisi): hanya untuk kaki tanpa kamera, yaitu Utara Cacaban sampai kamera PTZ dipastikan
+  (arah tetap atau kaki Utara; belum dicek). Kaki Utara tanpa kamera adalah hipotesis.
+- Dengan empat kaki penuh, perluasan dua fase tidak diperlukan dan paritas Python berlaku utuh. Perluasan dua fase
+  hanya relevan bila simpang punya kaki kurang dari empat.
+- Satu instans bayangan per simpang, dijalankan di koordinator (bukan per sesi kamera).
+- Pemetaan zona ke kaki pindah dari `storage/bayangan/<kameraId>.json` ke kolom `simpang_kaki.zona`.
+- Keluaran (direvisi): pesan WebSocket bayangan diganti REST poll `/simpang/:id/pantau`. `PanelBayangan` menjadi
+  bagian halaman Pantau.
+- Kebijakan data hilang (usulan baru): satu kamera putus lebih dari 5 detik tidak membekukan seluruh bayangan.
+  Dipakai laju kedatangan terakhir selama 60 detik dengan lencana "data lama", lalu beralih ke hipotesis.
+- Bayangan tetap tidak mengambil gerbang tugas berat.
+
 ## Langkah implementasi
 Rancangan arsitek (ringkas):
 
