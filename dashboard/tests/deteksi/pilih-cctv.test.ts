@@ -1,6 +1,11 @@
 import { describe, expect, test } from 'bun:test';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import {
   type BarisCctv,
+  type EntriPilihan,
+  gabungkanPilihan,
   keBaris,
   parseCsv,
   parseDaftarPutar,
@@ -9,7 +14,9 @@ import {
   pilihWajib,
   sampelBedaLokasi,
   saringPersimpangan,
+  tulisAtomik,
   uraiId,
+  uraiPilihanLama,
 } from '../../tools/pilih-cctv';
 
 const URL_RAHASIA = 'https://kamera.contoh.invalid/hidup/index.m3u8?token=rahasia123';
@@ -226,5 +233,71 @@ describe('--tambah (pilihWajib, uraiId, wajib di pilihKamera)', () => {
       periksa: async () => ({ hidup: true, alasan: null, kodeHttp: 200, fakta: null }),
     });
     expect(hasil.length).toBe(2);
+  });
+});
+
+describe('gabung (--gabung)', () => {
+  const e = (id: string, status: 'hidup' | 'mati' = 'hidup'): EntriPilihan => ({
+    id,
+    lokasi: 'L',
+    nama: id,
+    status,
+    alasan: status === 'mati' ? 'jaringan' : null,
+    kodeHttp: null,
+    fakta: null,
+  });
+  const lama = () =>
+    uraiPilihanLama(
+      JSON.stringify({
+        dibuat: 'x',
+        seed: 7,
+        jumlahCsv: 1,
+        jumlahKandidat: 1,
+        diperiksa: 2,
+        hidup: 1,
+        kamera: [e('p'), e('q', 'mati')],
+      }),
+    );
+  const meta = { dibuat: 'baru', jumlahCsv: 10, jumlahKandidat: 5 };
+
+  test('pertahankan lama dan tambah baru di akhir', () => {
+    const h = gabungkanPilihan(lama(), [e('r'), e('s', 'mati')], meta);
+    expect(h.kamera.map((k) => k.id)).toEqual(['p', 'q', 'r', 's']);
+    expect(h.diperiksa).toBe(4);
+    expect(h.hidup).toBe(2);
+    expect(h.seed).toBe(7);
+    expect(h.dibuat).toBe('baru');
+  });
+
+  test('id sama diganti di tempat, tanpa duplikat', () => {
+    const h = gabungkanPilihan(lama(), [e('q', 'hidup'), e('q', 'mati'), e('r')], meta);
+    expect(h.kamera.map((k) => k.id)).toEqual(['p', 'q', 'r']);
+    expect(h.kamera[1].status).toBe('mati');
+  });
+
+  test('tanpa entri baru, isi lama tetap', () => {
+    const h = gabungkanPilihan(lama(), [], meta);
+    expect(h.kamera.map((k) => k.id)).toEqual(['p', 'q']);
+  });
+
+  test('berkas rusak ditolak dengan galat jelas', () => {
+    expect(() => uraiPilihanLama('{bukan json')).toThrow('bukan JSON valid');
+    expect(() => uraiPilihanLama('{"a":1}')).toThrow('larik "kamera"');
+    expect(() => uraiPilihanLama('{"kamera":[{"nama":"x"}]}')).toThrow('tanpa id');
+    expect(() => uraiPilihanLama('null')).toThrow('larik "kamera"');
+  });
+
+  test('tulisAtomik menulis isi dan tidak meninggalkan berkas sementara', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'pilih-'));
+    try {
+      const f = join(dir, 'a.json');
+      writeFileSync(f, 'lama');
+      tulisAtomik(f, 'baru');
+      expect(readFileSync(f, 'utf8')).toBe('baru');
+      expect(readdirSync(dir)).toEqual(['a.json']);
+      expect(existsSync(f)).toBe(true);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

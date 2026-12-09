@@ -1,14 +1,18 @@
 // Pemilih CCTV persimpangan dari daftar CSV lokal (BUKAN untuk dikomit/dipublikasikan).
 //   bun tools/pilih-cctv.ts [--csv <jalur>] [--n 5] [--seed 1] [--jeda 500] [--out storage/cctv-pilihan.json]
-//                           [--tambah id1,id2]
+//                           [--tambah id1,id2] [--gabung]
 // --tambah (boleh diulang): paksa menyertakan kamera dengan id itu dari CSV, melewati filter nama (tetap wajib HLS,
 //   URL http(s), id valid). Id yang tidak ada di CSV = galat. Tidak digandakan bila sudah terpilih; tetap diperiksa
-//   hidup/mati dan tidak dihitung ke --n. CATATAN: tool menimpa seluruh berkas --out; untuk menambah ke berkas yang
-//   ada tanpa kehilangan isinya, tulis ke --out sementara (mis. --n 0) lalu gabungkan, atau cadangkan dulu.
+//   hidup/mati dan tidak dihitung ke --n.
+// --gabung: baca berkas --out yang sudah ada dan pertahankan semua entri lamanya (tidak diperiksa ulang). Hanya id yang
+//   diminta lewat --tambah yang diperiksa dan menggantikan entri lama berid sama (di tempatnya); id baru ditambahkan di
+//   akhir; tanpa duplikat. Tanpa --n, n = 0 (tidak mengacak/menambah kamera lain). Berkas --out harus ada dan valid,
+//   bila tidak: galat dan berkas TIDAK ditimpa. Penulisan atomik (tulis berkas sementara, lalu rename).
+//   Tanpa --gabung, tool menimpa seluruh berkas --out (perilaku bawaan).
 // Jalur CSV bawaan: env DETEKSI_DAFTAR_CCTV, lalu ../urlcctv.csv (root proyek).
 // Hanya mengunduh berkas TEKS daftar putar .m3u8 (1 GET per kamera, batas waktu dan ukuran). Tidak membuka segmen video.
 // URL tidak pernah ditulis ke hasil, log, atau galat: yang dicatat hanya `id`.
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 
 export interface BarisCctv {
@@ -346,6 +350,76 @@ export async function pilihKamera(kandidat: BarisCctv[], o: OpsiPilih): Promise<
   return hasil;
 }
 
+export interface RingkasPilihan {
+  dibuat: string;
+  seed: number;
+  jumlahCsv: number;
+  jumlahKandidat: number;
+  diperiksa: number;
+  hidup: number;
+  kamera: EntriPilihan[];
+  [lain: string]: unknown;
+}
+
+/** Urai teks berkas pilihan lama untuk `--gabung`. Melempar galat jelas bila bukan JSON dengan larik `kamera`. */
+export function uraiPilihanLama(teks: string): RingkasPilihan {
+  let m: unknown;
+  try {
+    m = JSON.parse(teks);
+  } catch {
+    throw new Error('berkas --out bukan JSON valid; --gabung dibatalkan (berkas tidak diubah)');
+  }
+  const o = m as Record<string, unknown> | null;
+  if (typeof o !== 'object' || o === null || !Array.isArray(o.kamera))
+    throw new Error(
+      'berkas --out tidak memuat larik "kamera"; --gabung dibatalkan (berkas tidak diubah)',
+    );
+  for (const e of o.kamera) {
+    if (typeof e !== 'object' || e === null || typeof (e as { id?: unknown }).id !== 'string')
+      throw new Error(
+        'berkas --out punya entri kamera tanpa id; --gabung dibatalkan (berkas tidak diubah)',
+      );
+  }
+  return o as RingkasPilihan;
+}
+
+/**
+ * Gabungkan hasil periksa baru ke ringkasan lama: entri lama dipertahankan apa adanya (urutan tetap), entri berid sama
+ * diganti di tempatnya, id baru ditambahkan di akhir. Id ganda di lama/baru dikurangi menjadi satu (yang pertama/terakhir
+ * untuk baru). Metadata lama dipertahankan; `dibuat`, `diperiksa`, dan `hidup` dihitung ulang.
+ */
+export function gabungkanPilihan(
+  lama: RingkasPilihan,
+  baru: EntriPilihan[],
+  meta: { dibuat: string; jumlahCsv: number; jumlahKandidat: number },
+): RingkasPilihan {
+  const peta = new Map(baru.map((b) => [b.id, b]));
+  const dipakai = new Set<string>();
+  const kamera: EntriPilihan[] = [];
+  for (const e of lama.kamera) {
+    if (dipakai.has(e.id)) continue;
+    dipakai.add(e.id);
+    kamera.push(peta.get(e.id) ?? e);
+  }
+  for (const [id, b] of peta) if (!dipakai.has(id)) kamera.push(b);
+  return {
+    ...lama,
+    dibuat: meta.dibuat,
+    jumlahCsv: meta.jumlahCsv,
+    jumlahKandidat: meta.jumlahKandidat,
+    diperiksa: kamera.length,
+    hidup: kamera.filter((k) => k.status === 'hidup').length,
+    kamera,
+  };
+}
+
+/** Tulis atomik: berkas sementara di folder yang sama, lalu rename. */
+export function tulisAtomik(jalur: string, isi: string): void {
+  const tmp = `${jalur}.tmp-${process.pid}`;
+  writeFileSync(tmp, isi);
+  renameSync(tmp, jalur);
+}
+
 function argumenSemua(nama: string): string[] {
   const hasil: string[] = [];
   process.argv.forEach((a, i) => {
@@ -364,9 +438,21 @@ if (import.meta.main) {
   const jalurCsv = resolve(
     argumen('csv', process.env.DETEKSI_DAFTAR_CCTV?.trim() || resolve(akar, 'urlcctv.csv')),
   );
-  const n = Number(argumen('n', '5'));
+  const gabung = process.argv.includes('--gabung');
+  const n = Number(argumen('n', gabung ? '0' : '5'));
   const seed = Number(argumen('seed', '1'));
   const keluar = resolve(argumen('out', resolve(import.meta.dir, '../storage/cctv-pilihan.json')));
+  // Baca berkas lama SEBELUM memeriksa kamera: galat jelas dan tidak menimpa apa pun.
+  let lama: RingkasPilihan | null = null;
+  if (gabung) {
+    let teks: string;
+    try {
+      teks = readFileSync(keluar, 'utf8');
+    } catch {
+      throw new Error('berkas --out tidak ada/tak terbaca; --gabung butuh berkas yang sudah ada');
+    }
+    lama = uraiPilihanLama(teks);
+  }
   const baris = parseCsv(await Bun.file(jalurCsv).text()).map(keBaris);
   const kandidat = saringPersimpangan(baris);
   console.log(`CSV: ${baris.length} kamera; persimpangan HLS: ${kandidat.length}`);
@@ -379,15 +465,23 @@ if (import.meta.main) {
     log: (t) => console.log(t),
   });
   mkdirSync(dirname(keluar), { recursive: true });
-  const ringkas = {
-    dibuat: new Date().toISOString(),
-    seed,
-    jumlahCsv: baris.length,
-    jumlahKandidat: kandidat.length,
-    diperiksa: terpilih.length,
-    hidup: terpilih.filter((t) => t.status === 'hidup').length,
-    kamera: terpilih,
-  };
-  writeFileSync(keluar, `${JSON.stringify(ringkas, null, 2)}\n`);
-  console.log(`diperiksa ${ringkas.diperiksa}, hidup ${ringkas.hidup}; ditulis ke ${keluar}`);
+  const ringkas: RingkasPilihan = lama
+    ? gabungkanPilihan(lama, terpilih, {
+        dibuat: new Date().toISOString(),
+        jumlahCsv: baris.length,
+        jumlahKandidat: kandidat.length,
+      })
+    : {
+        dibuat: new Date().toISOString(),
+        seed,
+        jumlahCsv: baris.length,
+        jumlahKandidat: kandidat.length,
+        diperiksa: terpilih.length,
+        hidup: terpilih.filter((t) => t.status === 'hidup').length,
+        kamera: terpilih,
+      };
+  tulisAtomik(keluar, `${JSON.stringify(ringkas, null, 2)}\n`);
+  console.log(
+    `${gabung ? `gabung: ${lama?.kamera.length ?? 0} lama, ${terpilih.length} diperiksa; ` : ''}diperiksa ${ringkas.diperiksa}, hidup ${ringkas.hidup}; ditulis ke ${keluar}`,
+  );
 }
