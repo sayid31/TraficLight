@@ -51,3 +51,6 @@ tmp/
 latih/dataset_eks0/
 latih/dataset*/
 /
+
+# Alamat stream CCTV (bisa memuat token); jangan masuk git. Salin urlcctv.contoh.csv lalu isi sendiri.
+urlcctv.csv

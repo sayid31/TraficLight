@@ -7,6 +7,7 @@ Semua perubahan penting di project ini dicatat di sini. Format mengikuti
 ## [Unreleased]
 
 ### Changed
+- `urlcctv.csv` (alamat stream CCTV, sebagian berparameter token) dikeluarkan dari git dan diabaikan lewat `.gitignore`; berkas lokal tetap dipakai. Tersedia `urlcctv.contoh.csv` sebagai templat (isi palsu). Riwayat git ditulis ulang agar berkas itu hilang dari semua commit.
 - Gambar latar antrean dipakai permanen; label "Mungkin basi" dihapus.
 - Model deteksi live kini dibaca sekali saat sesi live dimulai (satu sesi = satu model, tercatat di audit), bukan tetap dari berkas bawaan. Env `DETEKSI_MODEL`, bila diisi, mengunci model dan mengalahkan pilihan di UI.
 - Batas ukuran body permintaan dinaikkan menjadi 130 MB (produksi dan dev bridge) agar unggah model ONNX (maks 120 MB) muat. Sisa berkas `.sementara/` unggahan dibersihkan saat server mulai.
