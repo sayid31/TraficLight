@@ -5,7 +5,9 @@
  * titik-tetap setara cv2.INTER_LINEAR (uint8). Dipakai di worker thread (`pekerja-ort.ts`); fungsi murninya diuji
  * tanpa model.
  */
-import { resolve } from 'node:path';
+import { existsSync, readdirSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { dirname, join, resolve } from 'node:path';
 import {
   KELAS_COCO,
   KELAS_NAMA,
@@ -271,6 +273,36 @@ export interface OpsiMesin {
   kelasEnv?: string;
   /** Jalur model dipakai apa adanya (versi model unggahan); kepala dikenali dari bentuk keluaran. */
   jalurTetap?: boolean;
+  /** Penyedia eksekusi diminta: 'cpu' (bawaan) atau 'dml' (DirectML, hanya Windows; jatuh ke cpu bila gagal). */
+  provider?: ProviderOrt;
+}
+
+export type ProviderOrt = 'cpu' | 'dml';
+
+/**
+ * Baca env DETEKSI_PROVIDER (cpu|dml, bawaan cpu). Nilai tak sah -> cpu + `peringatan` (pemanggil yang mencatat log).
+ */
+export function providerDariEnv(nilai: string | undefined): {
+  provider: ProviderOrt;
+  peringatan?: string;
+} {
+  const v = nilai?.trim().toLowerCase();
+  if (!v) return { provider: 'cpu' };
+  if (v === 'cpu' || v === 'dml') return { provider: v };
+  return {
+    provider: 'cpu',
+    peringatan: 'DETEKSI_PROVIDER tidak sah (harus cpu atau dml); dipakai cpu',
+  };
+}
+
+/** Pesan galat ringkas tanpa jalur berkas (aturan galat aman proyek: tanpa jalur/URL di log). */
+function galatAman(e: unknown, jalur: string): string {
+  const m = e instanceof Error ? e.message : String(e);
+  return m
+    .split(jalur)
+    .join('<model>')
+    .replace(/[A-Za-z]:[\\/][^\s'"]*/g, '<jalur>')
+    .slice(0, 200);
 }
 
 export interface HasilMesin {
@@ -281,22 +313,79 @@ export interface HasilMesin {
   pasca: number;
 }
 
-interface TensorOrt {
+export interface TensorOrt {
   data: Float32Array;
   dims: readonly number[];
 }
-interface SesiOrt {
+export interface SesiOrt {
   inputNames: string[];
   outputNames: string[];
   run(masukan: Record<string, unknown>): Promise<Record<string, TensorOrt>>;
   release?(): Promise<void>;
 }
-interface ModulOrt {
+export interface ModulOrt {
   InferenceSession: { create(jalur: string, opsi: Record<string, unknown>): Promise<SesiOrt> };
   Tensor: new (tipe: string, data: Float32Array, dims: number[]) => unknown;
 }
 
+/**
+ * ORT TIDAK melempar galat bila penyedia tak tersedia (ia diam-diam membuangnya dan memakai cpu), jadi 'dml' dianggap
+ * aktif hanya bila Windows dan `DirectML.dll` ada di folder biner onnxruntime-node.
+ */
+export function dmlTersedia(platform: string = process.platform): boolean {
+  if (platform !== 'win32') return false;
+  try {
+    const akar = dirname(createRequire(import.meta.url).resolve('onnxruntime-node/package.json'));
+    const bin = join(akar, 'bin');
+    for (const napi of readdirSync(bin)) {
+      if (existsSync(join(bin, napi, 'win32', process.arch, 'DirectML.dll'))) return true;
+    }
+  } catch {
+    /* anggap tak tersedia */
+  }
+  return false;
+}
+
+/**
+ * Buat sesi ORT sesuai penyedia diminta. 'dml' dicoba dengan ['dml','cpu']; bila pembuatan sesi gagal, dibuat ulang
+ * dengan ['cpu'] (log lewat `log`, tanpa jalur). Mengembalikan penyedia AKTUAL yang dipakai.
+ */
+export async function buatSesiDenganFallback(
+  ort: ModulOrt,
+  jalur: string,
+  dasar: Record<string, unknown>,
+  provider: ProviderOrt,
+  log: (pesan: string) => void = (p) => console.warn(p),
+  platform: string = process.platform,
+  dmlAda: () => boolean = () => dmlTersedia(platform),
+): Promise<{ sesi: SesiOrt; provider: ProviderOrt }> {
+  if (provider === 'dml') {
+    if (platform !== 'win32') {
+      log(`[deteksi] provider dml hanya untuk Windows (platform ${platform}); dipakai cpu`);
+    } else if (!dmlAda()) {
+      log('[deteksi] DirectML.dll tidak ditemukan di onnxruntime-node; dipakai cpu');
+    } else {
+      try {
+        const sesi = await ort.InferenceSession.create(jalur, {
+          ...dasar,
+          executionProviders: ['dml', 'cpu'],
+          // Syarat DirectML: tanpa pola memori dan eksekusi berurutan.
+          enableMemPattern: false,
+          executionMode: 'sequential',
+        });
+        return { sesi, provider: 'dml' };
+      } catch (e) {
+        log(`[deteksi] sesi dml gagal dibuat, dipakai cpu: ${galatAman(e, jalur)}`);
+      }
+    }
+  }
+  const sesi = await ort.InferenceSession.create(jalur, { ...dasar, executionProviders: ['cpu'] });
+  return { sesi, provider: 'cpu' };
+}
+
 export class MesinOrt {
+  /** Penyedia AKTUAL setelah `muat()` (bisa 'cpu' walau 'dml' diminta). */
+  provider: ProviderOrt = 'cpu';
   private sesi: SesiOrt | null = null;
   private masukan = new Float32Array(0);
   private tensor: unknown = null;
@@ -309,7 +398,10 @@ export class MesinOrt {
   private readonly W: number;
   private readonly conf: number;
 
-  constructor(private readonly o: OpsiMesin) {
+  constructor(
+    private readonly o: OpsiMesin,
+    private readonly muatOrt?: () => Promise<ModulOrt>,
+  ) {
     this.H = o.H;
     this.W = o.W ?? 960;
     this.conf = o.conf ?? 0.1;
@@ -317,14 +409,24 @@ export class MesinOrt {
 
   async muat(): Promise<{ msMuat: number }> {
     const t0 = performance.now();
-    const m = (await import('onnxruntime-node')) as unknown as ModulOrt & { default?: ModulOrt };
-    const ort: ModulOrt = m.InferenceSession ? m : (m.default as ModulOrt);
-    const opsi: Record<string, unknown> = {
-      executionProviders: ['cpu'],
-      graphOptimizationLevel: 'all',
-    };
+    const ort: ModulOrt = this.muatOrt
+      ? await this.muatOrt()
+      : await (async () => {
+          const m = (await import('onnxruntime-node')) as unknown as ModulOrt & {
+            default?: ModulOrt;
+          };
+          return m.InferenceSession ? m : (m.default as ModulOrt);
+        })();
+    const opsi: Record<string, unknown> = { graphOptimizationLevel: 'all' };
     if (this.o.intra) opsi.intraOpNumThreads = this.o.intra;
-    this.sesi = await ort.InferenceSession.create(resolve(this.o.model), opsi);
+    const dibuat = await buatSesiDenganFallback(
+      ort,
+      resolve(this.o.model),
+      opsi,
+      this.o.provider ?? 'cpu',
+    );
+    this.sesi = dibuat.sesi;
+    this.provider = dibuat.provider;
     this.namaMetadata = namaDariBerkasOnnx(resolve(this.o.model));
     this.masukan = new Float32Array(3 * this.H * this.W);
     this.tensor = new ort.Tensor('float32', this.masukan, [1, 3, this.H, this.W]);
