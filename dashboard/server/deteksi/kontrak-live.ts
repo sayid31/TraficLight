@@ -152,6 +152,11 @@ export type PesanServer =
       penonton?: number;
       /** Nama kamera aktif (dari daftar CCTV; bukan alamat). */
       kameraNama?: string;
+      /**
+       * Penyedia inferensi AKTUAL ('cpu' | 'dml'). Opsional dan HANYA untuk super-admin (jangan dikirim ke peran
+       * lain). S0: tipe saja; pengisian di pengelola menyusul (S4).
+       */
+      provider?: 'cpu' | 'dml';
     }
   | {
       t: 'frame';

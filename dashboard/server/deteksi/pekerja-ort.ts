@@ -2,7 +2,7 @@
  * Worker thread Bun untuk inferensi ONNX (model dimuat sekali). Pesan sederhana, diproses SERIAL
  * (tensor masukan dipakai ulang). Hanya angka yang keluar; tidak ada gambar, alamat, atau jalur sumber.
  */
-import { MesinOrt, type OpsiMesin } from './mesin-ort';
+import { MesinOrt, type OpsiMesin, type ProviderOrt } from './mesin-ort';
 
 export type PesanKePekerja =
   | { t: 'init'; opsi: OpsiMesin }
@@ -10,7 +10,7 @@ export type PesanKePekerja =
   | { t: 'tutup' };
 
 export type PesanDariPekerja =
-  | { t: 'siap'; msMuat: number }
+  | { t: 'siap'; msMuat: number; provider?: ProviderOrt }
   | { t: 'hasil'; seq: number; dets: number[]; pra: number; infer: number; pasca: number }
   | { t: 'galat'; seq?: number; pesan: string }
   | { t: 'tutup' };
@@ -28,7 +28,7 @@ async function tangani(m: PesanKePekerja): Promise<void> {
     if (m.t === 'init') {
       mesin = new MesinOrt(m.opsi);
       const info = await mesin.muat();
-      self.postMessage({ t: 'siap', msMuat: info.msMuat });
+      self.postMessage({ t: 'siap', msMuat: info.msMuat, provider: mesin.provider });
     } else if (m.t === 'frame') {
       if (!mesin) throw new Error('model belum dimuat');
       const r = await mesin.deteksi(new Uint8Array(m.data), m.w, m.h);

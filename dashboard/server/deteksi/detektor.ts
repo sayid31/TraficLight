@@ -9,7 +9,8 @@
  */
 import { existsSync } from 'node:fs';
 import { basename } from 'node:path';
-import type { OpsiMesin } from './mesin-ort';
+import type { OpsiMesin, ProviderOrt } from './mesin-ort';
+import { providerDariEnv } from './mesin-ort';
 import { jalurModelKepala, kepalaDariEnv } from './nms';
 import type { PesanDariPekerja, PesanKePekerja } from './pekerja-ort';
 
@@ -20,11 +21,13 @@ export function sesuaikanKepala(
 ): OpsiMesin {
   const adaKepala = Boolean(env.DETEKSI_KEPALA?.trim());
   // `opsi.jalurTetap` (model versi unggahan): jalur apa adanya, kepala dikenali dari bentuk keluaran.
-  if (opsi.jalurTetap) return { ...opsi, kelasEnv: opsi.kelasEnv ?? env.DETEKSI_KELAS };
+  const provider = opsi.provider ?? providerDariEnv(env.DETEKSI_PROVIDER).provider;
+  if (opsi.jalurTetap) return { ...opsi, provider, kelasEnv: opsi.kelasEnv ?? env.DETEKSI_KELAS };
   const jalurTetap = Boolean(env.DETEKSI_MODEL?.trim());
   const kepala = opsi.kepala ?? kepalaDariEnv(env.DETEKSI_KEPALA);
   return {
     ...opsi,
+    provider,
     kelasEnv: opsi.kelasEnv ?? env.DETEKSI_KELAS,
     kepala: opsi.kepala ?? (jalurTetap && !adaKepala ? undefined : kepala),
     model: jalurModelKepala(opsi.model, kepala, jalurTetap),
@@ -41,6 +44,8 @@ export interface Detektor {
   muat(): Promise<void>;
   deteksi(rgb: Uint8Array, lebar: number, tinggi: number): Promise<HasilDetektor>;
   tutup(): Promise<void>;
+  /** Penyedia AKTUAL setelah `muat()` (opsional; hanya untuk ditampilkan ke super-admin). */
+  readonly provider?: ProviderOrt;
 }
 
 export type FabrikDetektor = () => Detektor;
@@ -57,6 +62,8 @@ export class DetektorWorker implements Detektor {
     reject: (e: Error) => void;
     timer: ReturnType<typeof setTimeout>;
   } | null = null;
+  /** Penyedia AKTUAL dari pesan `siap` Worker. */
+  provider: ProviderOrt | undefined;
   private siap: { resolve: () => void; reject: (e: Error) => void } | null = null;
 
   constructor(private readonly opsi: OpsiMesin) {}
@@ -67,6 +74,8 @@ export class DetektorWorker implements Detektor {
 
   async muat(): Promise<void> {
     const opsi = sesuaikanKepala(this.opsi, process.env);
+    const { peringatan } = providerDariEnv(process.env.DETEKSI_PROVIDER);
+    if (peringatan) console.warn(`[deteksi] ${peringatan}`);
     if (!existsSync(opsi.model))
       throw new Error(
         `model tidak ada: ${basename(opsi.model)} (kepala ${opsi.kepala ?? 'otomatis'}; ekspor dengan tools/python/ekspor_onnx.py --kepala nms, atau DETEKSI_KEPALA=e2e)`,
@@ -74,7 +83,11 @@ export class DetektorWorker implements Detektor {
     const w = new Worker(new URL('./pekerja-ort.ts', import.meta.url).href);
     this.worker = w;
     w.onmessage = (e: MessageEvent<PesanDariPekerja>) => this.terima(e.data);
-    w.onerror = (e) => this.putus(new Error(`worker deteksi mati: ${String(e.message ?? e)}`));
+    w.onerror = (e) => {
+      // Worker DML mati saat berjalan: S0 hanya mencatat log (kolam ulang di CPU = S4).
+      if (this.provider === 'dml') console.warn('[deteksi] worker dml mati');
+      this.putus(new Error(`worker deteksi mati: ${String(e.message ?? e)}`));
+    };
     const siap = new Promise<void>((resolve, reject) => {
       this.siap = { resolve, reject };
     });
@@ -92,6 +105,7 @@ export class DetektorWorker implements Detektor {
 
   private terima(m: PesanDariPekerja): void {
     if (m.t === 'siap') {
+      this.provider = m.provider;
       this.siap?.resolve();
       this.siap = null;
     } else if (m.t === 'hasil') {
