@@ -397,6 +397,7 @@ singkat; uji pengguna.
 durasi simulasi lama.
 - **Perkiraan kasar:** ±3-5 hari (S2). S1 lebih singkat, belum diperkirakan.
 - Lanjutan: plan/2026-12-07-diagram-ringkas-simulasi.md
+- Lanjutan: plan/2026-12-09-analisis-pola-lalin.md dan plan/2026-12-09-mode-bayangan-lampu.md
 
 #### Rancangan rinci G (arsitek, 4 Des 2026; belum dikerjakan)
 
