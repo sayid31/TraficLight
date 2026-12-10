@@ -6,10 +6,12 @@
 import { Elysia } from 'elysia';
 import { AUDIT_ACTIONS, audit } from '../audit';
 import { layananCctv } from '../cctv/layanan';
+import type { StatusKoleksi } from '../deteksi/koleksi-live';
 import { resolveActor } from '../guard';
 import { logger } from '../logger';
 import { ROLES } from '../permissions';
 import { repoSimpang } from '../simpang/bawaan';
+import { ringkasanSimpangCache } from '../simpang/muat-pantau';
 import type { SimpangLengkap } from '../simpang/repo';
 import {
   GalatSimpang,
@@ -19,6 +21,7 @@ import {
   parseUbah,
   parseUbahKaki,
 } from '../simpang/validasi';
+import { koleksiApi } from './live-simpang';
 
 type Jawab = (kode: number, isi: { error: string; code: string }) => unknown;
 
@@ -86,6 +89,27 @@ export const simpangApi = new Elysia({ prefix: '/simpang' })
         daerah: [...new Set(semua.map((s) => s.daerah))].sort(),
         simpang: dipilih.map(perkaya),
       };
+    } catch (e) {
+      return keGalat(e, status as Jawab);
+    }
+  })
+  .get('/:id/pantau', ({ params, status }) => {
+    // Hanya BACA: tidak memulai atau memperpanjang sewa live simpang (itu tugas GET /live-simpang).
+    try {
+      const s = repoSimpang().ambil(idSimpang(params.id));
+      if (!s) throw new GalatSimpang('SIMPANG_TIDAK_ADA');
+      const { daftar } = layananCctv();
+      return ringkasanSimpangCache(
+        s,
+        (): StatusKoleksi | null => {
+          try {
+            return koleksiApi().status(false);
+          } catch {
+            return null;
+          }
+        },
+        { namaKamera: (id) => daftar.cari(id)?.nama ?? null },
+      );
     } catch (e) {
       return keGalat(e, status as Jawab);
     }

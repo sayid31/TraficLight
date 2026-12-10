@@ -118,6 +118,7 @@ export const apiSimpang = {
       'GET',
       daerah ? `/api/app/simpang?daerah=${enc(daerah)}` : '/api/app/simpang',
     ),
+  pantau: (id: string) => panggil<RingkasanPantau>('GET', `/api/app/simpang/${enc(id)}/pantau`),
   buat: (b: { nama: string; daerah: string }) =>
     panggil<{ simpang: Simpang }>('POST', '/api/app/simpang', b),
   ubah: (id: string, b: { nama?: string; daerah?: string }) =>
@@ -247,3 +248,108 @@ export function kameraBebas(kamera: KameraCctv[], semuaSimpang: Simpang[]): Kame
 export function urutanBaru(kaki: Array<{ urutan: number }>): number {
   return kaki.length === 0 ? 0 : Math.max(...kaki.map((k) => k.urutan)) + 1;
 }
+
+// ---- Ringkasan pantau (GET /api/app/simpang/:id/pantau; kontrak S5, dipakai Layar pantau S6) ----
+
+export type TingkatMacet = 'lancar' | 'padat' | 'macet' | 'macet-parah';
+
+export interface RingkasanKakiPantau {
+  arah: string | null;
+  kameraId: string;
+  nama: string | null;
+  live: {
+    disesi: boolean;
+    hidup: boolean;
+    keadaan: string | null;
+    fps: number | null;
+    galatKode: string | null;
+    basi: boolean;
+  };
+  waktuData: number | null;
+  usiaDetik: number | null;
+  basi: boolean;
+  arus: {
+    kendaraanPerJam: number | null;
+    /** Perkiraan, bobot PCU placeholder. */
+    pcuPerJam: number | null;
+    keluarPerJam: number | null;
+    rasioKeluarMasuk: number | null;
+    jendelaDetik: number | null;
+    totalJamIni: number | null;
+    cakupanJamIniMenit: number | null;
+    /** Rekaman sempat putus (> 5 detik) di jendela; durasi hanya dari bagian berdata. */
+    adaCelah: boolean;
+    celahDetik: number;
+    alasan: string | null;
+  };
+  komposisi: {
+    dasar: 'kendaraan-sesaat-di-zona';
+    jendelaDetik: number;
+    data: {
+      rataDiZona: Record<string, number>;
+      bagian: Record<string, number>;
+      jumlahSampel: number;
+    } | null;
+    alasan: string | null;
+    masukPerJenis: null;
+    alasanMasukPerJenis: string;
+  };
+  antrean: {
+    persen: number | null;
+    sumber: 'kotak' | 'latar' | null;
+    persenLatar: number | null;
+    antreanIo: number | null;
+    totalDiZona: number | null;
+  };
+  indeks: {
+    nilai: number | null;
+    tingkat: TingkatMacet | null;
+    tingkatSesaat: TingkatMacet | null;
+    lamaMacetMenit: number | null;
+    alasan: string | null;
+  };
+}
+
+export interface RingkasanPantau {
+  simpangId: string;
+  nama: string;
+  waktuServer: number;
+  live: {
+    aktif: boolean;
+    simpangLainAktif: boolean;
+    sewaSampai: string | null;
+    fpsPerKamera: number | null;
+    peringatanAnggaran: boolean;
+  };
+  ambang: {
+    padat: number;
+    macet: number;
+    parah: number;
+    menitMacet: number;
+    menitParah: number;
+    eksperimental: true;
+  };
+  catatan: string[];
+  jumlahKaki: number;
+  kakiBerdata: number;
+  basi: boolean;
+  arus: {
+    kendaraanPerJam: number | null;
+    pcuPerJam: number | null;
+    totalJamIni: number | null;
+  };
+  indeks: {
+    nilai: number | null;
+    tingkat: TingkatMacet | null;
+    kakiMacetParah: number;
+    lamaMacetMenit: number | null;
+  };
+  kaki: RingkasanKakiPantau[];
+}
+
+export const NAMA_TINGKAT: Record<TingkatMacet, string> = {
+  lancar: 'Lancar',
+  padat: 'Padat',
+  macet: 'Macet',
+  'macet-parah': 'Macet parah',
+};
