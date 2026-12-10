@@ -71,5 +71,18 @@ export function useDaftarCctv() {
     }
   };
 
-  return { daftar, galat, periksaId, periksaUlang };
+  // Muat ulang saat tab kembali terlihat / jendela mendapat fokus.
+  useEffect(() => {
+    const saatKembali = () => {
+      if (!document.hidden) void muat();
+    };
+    document.addEventListener('visibilitychange', saatKembali);
+    window.addEventListener('focus', saatKembali);
+    return () => {
+      document.removeEventListener('visibilitychange', saatKembali);
+      window.removeEventListener('focus', saatKembali);
+    };
+  }, [muat]);
+
+  return { daftar, galat, periksaId, periksaUlang, segarkan: muat };
 }

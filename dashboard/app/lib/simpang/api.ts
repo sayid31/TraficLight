@@ -1,0 +1,249 @@
+/**
+ * Klien endpoint simpang dan CCTV tambahan (/api/app/simpang, /api/app/cctv/tambahan) + logika murni
+ * (peta kode galat, pengelompokan kamera per simpang). Alamat (URL) CCTV hanya dikirim sekali saat tambah/uji,
+ * tidak pernah disimpan di state global/URL/penyimpanan browser, dan tidak pernah dikembalikan server.
+ */
+import type { KameraCctv } from '~/lib/cctv/api';
+
+export type Arah = 'U' | 'T' | 'S' | 'B';
+export const URUTAN_ARAH: Arah[] = ['U', 'T', 'S', 'B'];
+export const NAMA_ARAH: Record<Arah, string> = {
+  U: 'Utara',
+  T: 'Timur',
+  S: 'Selatan',
+  B: 'Barat',
+};
+
+export interface KakiSimpang {
+  arah: Arah | null;
+  kameraId: string;
+  urutan: number;
+  zona: string | null;
+  kamera: {
+    ada: boolean;
+    nama: string | null;
+    asal: 'berkas' | 'ui' | null;
+    status: string | null;
+  };
+}
+
+export interface Simpang {
+  id: string;
+  nama: string;
+  daerah: string;
+  dibuatPada: string;
+  kaki: KakiSimpang[];
+}
+
+export interface KameraTambahan {
+  id: string;
+  nama: string;
+  lokasi: string;
+  aktif: boolean;
+  dibuatPada: string;
+}
+
+export interface HasilUji {
+  hidup: boolean;
+  kode: string | null;
+  kodeHttp: number | null;
+  jenis: string | null;
+  jumlahSegmen: number | null;
+  targetDurasiDetik: number | null;
+  resolusi: string | null;
+}
+
+export class GalatApp extends Error {
+  readonly code: string;
+  readonly status: number;
+  constructor(status: number, code: string, message: string) {
+    super(message);
+    this.status = status;
+    this.code = code;
+  }
+}
+
+const PESAN_GALAT: Record<string, string> = {
+  SIMPANG_TIDAK_ADA: 'Simpang tidak ditemukan.',
+  SIMPANG_SUDAH_ADA: 'Id simpang sudah dipakai.',
+  KAKI_TIDAK_ADA: 'Kaki simpang tidak ditemukan.',
+  KAMERA_TIDAK_ADA: 'Kamera tidak ada di daftar CCTV.',
+  KAMERA_SUDAH_TERTAUT: 'Kamera ini sudah menjadi kaki simpang.',
+  ARAH_SUDAH_ADA: 'Arah ini sudah dipakai kaki lain di simpang yang sama.',
+  DATA_TIDAK_VALID: 'Isian belum valid. Periksa nama, alamat, atau pilihan Anda.',
+  URL_TIDAK_VALID: 'Alamat tidak valid. Pakai alamat http/https lengkap.',
+  HOST_DILARANG: 'Alamat ini tidak diizinkan (alamat internal atau terlarang).',
+  TIDAK_HIDUP: 'Alamat tidak menghasilkan siaran HLS yang hidup.',
+  ID_SUDAH_ADA: 'Id kamera sudah dipakai.',
+  BATAS_KAMERA: 'Batas jumlah CCTV tambahan sudah tercapai.',
+  KAMERA_TERTAUT: 'Kamera masih menjadi kaki simpang. Lepaskan dari simpang dulu.',
+  TERLALU_SERING: 'Terlalu sering. Tunggu sebentar lalu coba lagi.',
+};
+
+/** Teks galat Indonesia dari kode; kode asing memakai pesan umum (tidak memantulkan pesan server). */
+export function teksGalat(e: unknown): string {
+  const kode = e instanceof GalatApp ? e.code : '';
+  if (kode && PESAN_GALAT[kode]) return PESAN_GALAT[kode];
+  if (e instanceof GalatApp && e.status === 401) return 'Sesi berakhir, masuk lagi.';
+  if (e instanceof GalatApp && e.status === 403)
+    return 'Hanya super-admin yang boleh melakukan ini.';
+  if (e instanceof GalatApp && e.status === 429) return PESAN_GALAT.TERLALU_SERING;
+  return 'Permintaan gagal. Coba lagi.';
+}
+
+async function panggil<T>(method: string, jalur: string, badan?: unknown): Promise<T> {
+  const res = await fetch(jalur, {
+    method,
+    credentials: 'same-origin',
+    cache: 'no-store',
+    headers: badan === undefined ? undefined : { 'content-type': 'application/json' },
+    body: badan === undefined ? undefined : JSON.stringify(badan),
+  });
+  if (!res.ok) {
+    let kode = 'GALAT';
+    try {
+      const b = (await res.json()) as { code?: string };
+      if (typeof b.code === 'string') kode = b.code;
+    } catch {}
+    throw new GalatApp(res.status, kode, 'Permintaan gagal.');
+  }
+  return (await res.json()) as T;
+}
+
+const enc = encodeURIComponent;
+
+export const apiSimpang = {
+  daftar: (daerah?: string) =>
+    panggil<{ daerah: string[]; simpang: Simpang[] }>(
+      'GET',
+      daerah ? `/api/app/simpang?daerah=${enc(daerah)}` : '/api/app/simpang',
+    ),
+  buat: (b: { nama: string; daerah: string }) =>
+    panggil<{ simpang: Simpang }>('POST', '/api/app/simpang', b),
+  ubah: (id: string, b: { nama?: string; daerah?: string }) =>
+    panggil<{ simpang: Simpang }>('PUT', `/api/app/simpang/${enc(id)}`, b),
+  hapus: (id: string) => panggil<unknown>('DELETE', `/api/app/simpang/${enc(id)}`),
+  tambahKaki: (id: string, b: { kameraId: string; arah?: Arah | null; urutan?: number }) =>
+    panggil<{ simpang: Simpang }>('POST', `/api/app/simpang/${enc(id)}/kaki`, b),
+  ubahKaki: (id: string, kameraId: string, b: { arah?: Arah | null; urutan?: number }) =>
+    panggil<{ simpang: Simpang }>('PUT', `/api/app/simpang/${enc(id)}/kaki/${enc(kameraId)}`, b),
+  hapusKaki: (id: string, kameraId: string) =>
+    panggil<{ simpang: Simpang }>('DELETE', `/api/app/simpang/${enc(id)}/kaki/${enc(kameraId)}`),
+};
+
+export const apiTambahan = {
+  daftar: () => panggil<{ kamera: KameraTambahan[] }>('GET', '/api/app/cctv/tambahan'),
+  /** Alamat hanya dikirim di badan permintaan ini. */
+  tambah: (b: { nama: string; url: string; lokasi?: string }) =>
+    panggil<unknown>('POST', '/api/app/cctv/tambahan', b),
+  ubah: (id: string, b: { nama?: string; lokasi?: string; aktif?: boolean }) =>
+    panggil<unknown>('PATCH', `/api/app/cctv/tambahan/${enc(id)}`, b),
+  hapus: (id: string) => panggil<unknown>('DELETE', `/api/app/cctv/tambahan/${enc(id)}`),
+  ujiBaru: (url: string) =>
+    panggil<{ hasil: HasilUji }>('POST', '/api/app/cctv/tambahan/uji', { url }),
+  ujiTersimpan: (id: string) =>
+    panggil<{ hasil: HasilUji }>('POST', `/api/app/cctv/tambahan/${enc(id)}/uji`),
+};
+
+/** Ringkasan angka hasil uji (tanpa gambar, tanpa alamat). */
+export function teksHasilUji(h: HasilUji): string {
+  const bagian = [
+    h.hidup ? 'Hidup' : `Tidak hidup${h.kode ? ` (${h.kode})` : ''}`,
+    h.kodeHttp != null ? `HTTP ${h.kodeHttp}` : null,
+    h.jenis ? `jenis ${h.jenis}` : null,
+    h.resolusi ? `resolusi ${h.resolusi}` : null,
+    h.jumlahSegmen != null ? `${h.jumlahSegmen} segmen` : null,
+    h.targetDurasiDetik != null ? `target ${h.targetDurasiDetik} dtk` : null,
+  ];
+  return bagian.filter(Boolean).join(', ');
+}
+
+/** Keadaan awal/sesudah simpan form tambah CCTV: alamat selalu dikosongkan. */
+export interface IsiFormTambah {
+  nama: string;
+  url: string;
+  lokasi: string;
+}
+export const formTambahKosong = (): IsiFormTambah => ({ nama: '', url: '', lokasi: '' });
+
+export function badanTambah(f: IsiFormTambah): { nama: string; url: string; lokasi?: string } {
+  const lokasi = f.lokasi.trim();
+  return { nama: f.nama.trim(), url: f.url.trim(), ...(lokasi ? { lokasi } : {}) };
+}
+
+export interface KelompokKamera {
+  kunci: string;
+  simpang: Simpang | null;
+  /** true = daftar polos tanpa judul kelompok (belum ada simpang). */
+  tanpaJudul?: boolean;
+  /** Kamera + label arah (null = tanpa arah). */
+  butir: Array<{ kamera: KameraCctv; arah: Arah | null }>;
+}
+
+export function labelArah(a: Arah | null): string {
+  return a ? NAMA_ARAH[a] : 'Tanpa arah';
+}
+
+/**
+ * Kelompokkan kamera per simpang (urut sesuai `urutan` kaki), lalu "Belum masuk simpang". Filter daerah
+ * (kosong = semua) menyaring simpang; kelompok "Belum masuk simpang" hanya tampil bila tanpa filter daerah.
+ */
+export function kelompokkanKamera(
+  kamera: KameraCctv[],
+  simpang: Simpang[],
+  daerah: string | null = null,
+): KelompokKamera[] {
+  if (kamera.length === 0) return [];
+  if (simpang.length === 0)
+    return [
+      {
+        kunci: '_semua',
+        simpang: null,
+        tanpaJudul: true,
+        butir: kamera.map((k) => ({ kamera: k, arah: null })),
+      },
+    ];
+  const peta = new Map(kamera.map((k) => [k.id, k]));
+  const dipakai = new Set<string>();
+  const hasil: KelompokKamera[] = [];
+  const dae = daerah?.trim().toLowerCase() ?? '';
+  for (const s of simpang) {
+    for (const kk of s.kaki) dipakai.add(kk.kameraId);
+    if (dae && s.daerah.trim().toLowerCase() !== dae) continue;
+    const butir = [...s.kaki]
+      .sort((a, b) => a.urutan - b.urutan)
+      .flatMap((kk) => {
+        const k = peta.get(kk.kameraId);
+        return k ? [{ kamera: k, arah: kk.arah }] : [];
+      });
+    if (butir.length > 0) hasil.push({ kunci: s.id, simpang: s, butir });
+  }
+  if (!dae) {
+    const sisa = kamera.filter((k) => !dipakai.has(k.id));
+    if (sisa.length > 0)
+      hasil.push({
+        kunci: '_belum',
+        simpang: null,
+        butir: sisa.map((k) => ({ kamera: k, arah: null })),
+      });
+  }
+  return hasil;
+}
+
+/** Daerah terpilih yang sah (cocok tanpa beda huruf besar/kecil dengan daftar) atau null. */
+export function daerahSah(pilihan: string | null, daftar: string[]): string | null {
+  if (!pilihan) return null;
+  const p = pilihan.trim().toLowerCase();
+  return daftar.find((d) => d.trim().toLowerCase() === p) ?? null;
+}
+
+/** Kamera yang belum menjadi kaki simpang mana pun (kamera hanya boleh di satu simpang). */
+export function kameraBebas(kamera: KameraCctv[], semuaSimpang: Simpang[]): KameraCctv[] {
+  const dipakai = new Set(semuaSimpang.flatMap((s) => s.kaki.map((k) => k.kameraId)));
+  return kamera.filter((k) => !dipakai.has(k.id));
+}
+
+/** Urutan kaki baru = urutan terbesar + 1 (0 bila belum ada kaki). */
+export function urutanBaru(kaki: Array<{ urutan: number }>): number {
+  return kaki.length === 0 ? 0 : Math.max(...kaki.map((k) => k.urutan)) + 1;
+}
