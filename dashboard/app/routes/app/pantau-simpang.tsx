@@ -1,13 +1,13 @@
 import {
   Alert,
   Badge,
+  Box,
   Button,
   Grid,
   Group,
   Loader,
   Paper,
   SegmentedControl,
-  SimpleGrid,
   Stack,
   Switch,
   Text,
@@ -23,15 +23,17 @@ import { ROLES } from '@server/permissions';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FiAlertTriangle, FiArrowLeft, FiPlay, FiRepeat, FiSquare } from 'react-icons/fi';
 import { Link } from 'react-router';
+import { PanelLampuBayangan } from '~/components/simpang/PanelLampuBayangan';
 import { PanelRingkasan } from '~/components/simpang/PanelRingkasan';
 import { TileKamera } from '~/components/simpang/TileKamera';
 import { usePakaiSimpang } from '~/lib/live/pakai-simpang';
-import { apiSimpang, GalatApp, NAMA_ARAH, type RingkasanPantau } from '~/lib/simpang/api';
+import { apiSimpang, GalatApp, type RingkasanPantau } from '~/lib/simpang/api';
 import {
   buatApiLiveSimpang,
   idTileDialirkan,
   JEDA_RINGKASAN_MS,
   JEDA_SEWA_MS,
+  jumlahKolom,
   PenjadwalPoll,
   type StatusLiveSimpang,
   susunTileDesktop,
@@ -390,34 +392,35 @@ export default function LayarPantauSimpang({ loaderData }: Route.ComponentProps)
               )}
             </Stack>
           ) : (
-            <SimpleGrid cols={2} spacing="xs">
+            <Box
+              style={{
+                display: 'grid',
+                gridTemplateColumns: `repeat(${Math.max(1, jumlahKolom(slot))}, minmax(0, 1fr))`,
+                gap: 'var(--mantine-spacing-xs)',
+              }}
+            >
               {slot.map((s) => (
-                <TileKamera
-                  key={s.arah}
-                  kaki={s.kaki}
-                  arahKosong={NAMA_ARAH[s.arah]}
-                  t={s.kaki ? tile[s.kaki.kameraId] : undefined}
-                  ringkas={s.kaki ? ringkasPer.get(s.kaki.kameraId) : undefined}
-                  kotak={kotak}
-                  liveAktif={aktif}
-                />
+                <div key={s.arah} style={{ gridRow: s.baris, gridColumn: s.kolom, minWidth: 0 }}>
+                  <TileKamera
+                    kaki={s.kaki}
+                    t={tile[s.kaki.kameraId]}
+                    ringkas={ringkasPer.get(s.kaki.kameraId)}
+                    kotak={kotak}
+                    liveAktif={aktif}
+                  />
+                </div>
               ))}
-            </SimpleGrid>
+              {slot.length === 0 && (
+                <Text size="sm" c="dimmed">
+                  Belum ada kaki berarah (U/T/S/B).
+                </Text>
+              )}
+            </Box>
           )}
         </Grid.Col>
         <Grid.Col span={{ base: 12, md: 5 }}>
           <Stack gap="sm">
-            <Paper withBorder radius="md" p="sm">
-              <Group justify="space-between" gap="xs" wrap="wrap">
-                <Text fw={600}>Lampu</Text>
-                <Badge color="gray" variant="outline">
-                  SIMULASI, bukan lampu sebenarnya
-                </Badge>
-              </Group>
-              <Text size="sm" c="dimmed" mt={4}>
-                Lampu simulasi belum aktif (menyusul).
-              </Text>
-            </Paper>
+            <PanelLampuBayangan b={data.bayangan} />
             <PanelRingkasan data={data} />
           </Stack>
         </Grid.Col>

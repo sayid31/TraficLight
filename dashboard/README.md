@@ -30,6 +30,22 @@ Super-admin juga bisa menambah CCTV lewat API (`/api/app/cctv/tambahan`, tabel `
 
 **Layar pantau simpang** (S6, 10 Des 2026; belum diuji di browser/ponsel/CCTV nyata): halaman `/app/pantau/:simpangId` (semua peran login). Tile kamera lewat WebSocket `/api/app/live/ws` dengan pesan `{ t: 'mulai', kameraId, sumber: 'cctv', simpangId }`: hanya bergabung ke sesi kamera live simpang yang sudah berjalan (tidak memulai, tidak memperpanjang sewa), menerima pesan `frame` JPEG kecil (lebar maks 480 px, ±2 FPS, kotak diskalakan) dari frame yang sudah didekode untuk deteksi; ditolak `SIMPANG_TIDAK_AKTIF`, `KAMERA_BUKAN_SIMPANG`, `KAMERA_BERHENTI`. Halaman membaca `GET /api/app/simpang/:id/pantau` tiap 3 detik dan `GET /api/app/live-simpang` tiap 30 detik hanya selama tab terlihat dan simpang itu aktif.
 
+**Lampu bayangan** (S7, 10 Des 2026; SIMULASI, tidak mengendalikan lampu sebenarnya; belum diuji di browser/CCTV nyata): bagian `bayangan` di `GET /api/app/simpang/:id/pantau`, dihitung di server (`server/bayangan/`) dan ditampilkan di Layar pantau simpang. Menyala otomatis bersama live simpang, satu instans per simpang, tick 1 detik. Fase = jumlah kaki berarah (urut U, T, S, B). Max Pressure atas antrean model (kedatangan kamera dikurangi pelepasan saat hijau); bila satu kamera tanpa frame lebih dari `BAYANGAN_PUTUS_S`, tidak dijalankan (batas kamera), atau belum tersambung, simpang memakai timer (waktu tetap) mulai titik keputusan berikutnya (hijau minimum tetap dihormati) dan kembali ke Max Pressure setelah semua kamera sehat `BAYANGAN_PULIH_S` detik, di batas fase. Env (opsional; kosong/tidak sah = bawaan; dibaca saat live simpang dimulai):
+
+| Env | Bawaan | Arti (sumber) |
+|---|---|---|
+| `BAYANGAN_HIJAU_MIN` / `BAYANGAN_HIJAU_MAKS` | 10 / 60 | hijau minimum/maksimum, detik (`sumo/pembungkus.py` `ParamLampu`) |
+| `BAYANGAN_KUNING` / `BAYANGAN_SEMUA_MERAH` | 3 / 2 | detik (idem) |
+| `BAYANGAN_INTERVAL` | 5 | keputusan tiap sekian detik setelah hijau minimum (idem) |
+| `BAYANGAN_MERAH_MAKS` | 150 | pindah paksa agar tidak ada kaki merah lebih lama (idem) |
+| `BAYANGAN_AMBANG_MP` | 2 | ambang histeresis Max Pressure, kendaraan antrean model (`max_pressure.AMBANG_AWAL["pcu"]`; Python utama memakai % zona) |
+| `BAYANGAN_HIJAU_TIMER` | 20 | hijau per kaki mode timer (`waktu_tetap.param_awal()`) |
+| `BAYANGAN_ARUS_JENUH` | 5100 | arus jenuh model antrean, kend/jam per kaki (asumsi, `buat_permintaan.ARUS_JENUH_KAKI`) |
+| `BAYANGAN_HILANG_AWAL` | 3 | detik awal hijau tanpa pelepasan (asumsi) |
+| `BAYANGAN_KURAS_KUNING` | 1 | 1 = antrean tetap dilepas selama kuning, 0 = tidak |
+| `BAYANGAN_PUTUS_S` | 5 | kamera tanpa frame lebih dari ini = putus |
+| `BAYANGAN_PULIH_S` | 30 | detik semua kamera sehat berturut-turut sebelum kembali ke Max Pressure |
+
 **Basis data = SQLite** (`storage/app.db`, diubah lewat env `DATABASE_FILE`; `storage/` diabaikan git). Migrasi
 (`server/db/migrations`) dijalankan otomatis saat server mulai. Tidak ada PostgreSQL/RustFS dan tidak ada unduhan
 runtime. Skema PostgreSQL dan migrasi lamanya disimpan di `server/db/arsip-pg/`. Hanya SATU proses server yang boleh

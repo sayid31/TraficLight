@@ -2,11 +2,13 @@
  * Perakitan nyata `KoleksiLive` (singleton proses, S4 plan simpang): simpang dari SQLite (`repoSimpang`), satu
  * `PengelolaLive` per kamera dengan dep bawaan live (sumber HLS, penanda, privasi, latar, sampel, audit per kamera),
  * TANPA video langsung (`mse`), kunci kamera bergrup `simpang:<simpangId>`, detektor dari kolam bersama
- * (`KolamDetektor`), dan anggaran FPS dinamis.
+ * (`KolamDetektor`), anggaran FPS dinamis, dan kait sampel yang juga meneruskan kedatangan ke lampu bayangan (S7).
  *
  * Env (opsional): DETEKSI_KAMERA_MAKS (bawaan dml 4, cpu 1), DETEKSI_FPS_TOTAL (bawaan dml 20, cpu 4), ditambah env
  * live yang sudah ada (DETEKSI_FPS_MAKS, DETEKSI_THREAD, DETEKSI_PROVIDER, ...). Log tanpa alamat kamera.
  */
+import { koordinatorBayangan } from '../bayangan';
+import { teeSampel } from '../bayangan/koordinator';
 import { layananCctv } from '../cctv/layanan';
 import { logger } from '../logger';
 import { modelAktif } from '../model/simpan';
@@ -72,6 +74,8 @@ export function buatDepKoleksi(): DepKoleksi {
           ...dep,
           periksaAwal: undefined, // penjaga "simpang aktif" hanya untuk mode satu kamera
           buatSumberMse: undefined, // simpang: tanpa video langsung (tile JPEG kecil menyusul di S5/S6)
+          // S7: kedatangan per frame juga ke koordinator lampu bayangan (galat bayangan ditelan).
+          sampel: teeSampel(dep.sampel, koordinatorBayangan),
           fabrikDetektor: () => kolam.pegang(kameraId),
         },
         {

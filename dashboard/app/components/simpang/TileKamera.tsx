@@ -54,43 +54,22 @@ function KanvasTile({ t, kotak, label }: { t: KeadaanTile; kotak: boolean; label
 }
 
 /**
- * Satu tile kaki simpang: label arah + nama, FPS, status kaki (basi/gagal), gambar kecil. Slot tanpa kamera atau
- * tile tanpa gambar menampilkan kotak pengganti berisi keterangan (bukan kosong).
+ * Satu tile kaki simpang: label arah + nama, FPS, status kaki (basi/gagal), gambar kecil. Tile tanpa gambar
+ * menampilkan kotak pengganti berisi keterangan (bukan kosong). Hanya kaki yang ada yang digambar (S7).
  */
 export function TileKamera({
   kaki,
-  arahKosong,
   t,
   ringkas,
   kotak,
   liveAktif,
 }: {
-  kaki: KakiTile | null;
-  arahKosong?: string;
+  kaki: KakiTile;
   t: KeadaanTile | undefined;
   ringkas: RingkasanKakiPantau | undefined;
   kotak: boolean;
   liveAktif: boolean;
 }) {
-  if (!kaki)
-    return (
-      <Paper withBorder radius="md" p="xs" h="100%">
-        <Box
-          style={{
-            aspectRatio: '16 / 9',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            background: 'var(--mantine-color-default-hover)',
-            borderRadius: 4,
-          }}
-        >
-          <Text size="sm" c="dimmed" ta="center" px="sm">
-            {arahKosong ? `${arahKosong}: tidak ada kamera` : 'Tidak ada kamera'}
-          </Text>
-        </Box>
-      </Paper>
-    );
   const label = labelTile(kaki);
   const st = t?.status;
   const fps = st && st.fps > 0 ? st.fps : (ringkas?.live.fps ?? 0);

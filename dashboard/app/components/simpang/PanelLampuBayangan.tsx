@@ -1,0 +1,207 @@
+import { Alert, Badge, Group, Paper, Stack, Text, Tooltip } from '@mantine/core';
+import { useEffect, useRef, useState } from 'react';
+import { FiAlertTriangle } from 'react-icons/fi';
+import { Lampu, Lencana, TATA, WARNA } from '~/components/simulasi/DiagramSimpang';
+import {
+  type BayanganPantau,
+  type KakiBayangan,
+  NAMA_MODE,
+  sisaLokal,
+  TEKS_WARNA,
+  teksAntrean,
+  teksDatang,
+  teksHitungMundur,
+  teksHitungMundurPendek,
+  teksParam,
+  teksSumber,
+} from '~/lib/simpang/bayangan';
+
+const NAMA_ARAH: Record<string, string> = { U: 'Utara', T: 'Timur', S: 'Selatan', B: 'Barat' };
+const LABEL = 'SIMULASI, bukan lampu sebenarnya';
+
+/**
+ * Detik yang lewat sejak potret `b` diterima. Waktu dasar dikunci ke objek potret (ref, diperbarui saat render
+ * pertama dengan potret baru), jadi tidak ada satu frame dengan selisih lama; `kini` diperbarui tiap detik.
+ */
+function useLewatDetik(b: object | undefined): number {
+  const dasar = useRef<{ b: object | undefined; t: number }>({ b: undefined, t: 0 });
+  if (dasar.current.b !== b) dasar.current = { b, t: Date.now() };
+  const [kini, setKini] = useState(0);
+  useEffect(() => {
+    if (!b) return;
+    const id = setInterval(() => setKini(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [b]);
+  return Math.max(0, (kini - dasar.current.t) / 1000);
+}
+
+/** Diagram salib bergaya diagram Simulasi; hanya kaki yang ada yang digambar. */
+function DiagramLampu({ b, lewat }: { b: BayanganPantau; lewat: number }) {
+  const kaki = b.kaki.filter((k) => k.arah in TATA);
+  const ringkas = kaki
+    .map((k) => {
+      const s = sisaLokal(k, lewat);
+      return `${NAMA_ARAH[k.arah] ?? k.arah} ${TEKS_WARNA[k.lampu]} ${teksHitungMundur(s.min, s.maks, k.lampu === 'hijau')}`;
+    })
+    .join(', ');
+  return (
+    <svg
+      viewBox="0 0 360 360"
+      width="100%"
+      role="img"
+      aria-label={`Diagram lampu simulasi, mode ${b.mode ? NAMA_MODE[b.mode] : '-'}. ${ringkas}.`}
+      style={{ display: 'block', maxWidth: 360, margin: '0 auto' }}
+    >
+      <rect x={130} y={130} width={100} height={100} fill="var(--mantine-color-default-hover)" />
+      <text
+        x={180}
+        y={174}
+        fontSize={11}
+        fontWeight={700}
+        textAnchor="middle"
+        fill="var(--mantine-color-text)"
+      >
+        {b.mode === 'timer' ? 'Timer' : 'Max Pressure'}
+      </text>
+      <text x={180} y={192} fontSize={9} textAnchor="middle" fill="var(--mantine-color-dimmed)">
+        SIMULASI
+      </text>
+      {kaki.map((k) => {
+        const tt = TATA[k.arah as keyof typeof TATA];
+        const s = sisaLokal(k, lewat);
+        return (
+          <g key={k.arah}>
+            <rect
+              x={tt.x}
+              y={tt.y}
+              width={tt.w}
+              height={tt.h}
+              fill="var(--mantine-color-default-hover)"
+              stroke={k.lampu === 'hijau' ? WARNA.hijau : 'var(--mantine-color-dimmed)'}
+              strokeWidth={2}
+              strokeDasharray={k.sumber === 'tanpa-data' ? '7 5' : undefined}
+            />
+            <text
+              x={tt.cx}
+              y={tt.nama + 4}
+              fontSize={13}
+              fontWeight={700}
+              textAnchor="middle"
+              fill="var(--mantine-color-text)"
+            >
+              {NAMA_ARAH[k.arah] ?? k.arah}
+            </text>
+            <Lencana
+              cx={tt.cx}
+              cy={tt.lencana}
+              teks={teksHitungMundurPendek(s.min, s.maks, k.lampu === 'hijau')}
+            />
+            <Lampu cx={tt.cx} cy={tt.lampu} warna={k.lampu} />
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
+function BarisKaki({ k, lewat }: { k: KakiBayangan; lewat: number }) {
+  const s = sisaLokal(k, lewat);
+  const sumber = teksSumber(k);
+  return (
+    <Paper withBorder radius="sm" p="xs">
+      <Group justify="space-between" gap="xs" wrap="wrap">
+        <Group gap={6} wrap="nowrap" style={{ minWidth: 0 }}>
+          <span
+            aria-hidden
+            style={{
+              width: 12,
+              height: 12,
+              borderRadius: 6,
+              flex: '0 0 auto',
+              background: WARNA[k.lampu],
+            }}
+          />
+          <Text size="sm" fw={600} style={{ overflowWrap: 'anywhere' }}>
+            {NAMA_ARAH[k.arah] ?? k.arah}
+            {k.nama ? ` · ${k.nama}` : ''}
+          </Text>
+        </Group>
+        <Text size="sm" data-lampu={k.lampu}>
+          {TEKS_WARNA[k.lampu]} · {teksHitungMundur(s.min, s.maks, k.lampu === 'hijau')}
+        </Text>
+      </Group>
+      <Group justify="space-between" gap="xs" wrap="wrap" mt={4}>
+        <Text size="xs" c="dimmed">
+          Datang {teksDatang(k.datangPerMenit)} · Antrean model {teksAntrean(k.antreanModel)}
+        </Text>
+        <Tooltip label={k.alasan ?? 'Kedatangan dari hitungan kamera live.'} multiline w={240}>
+          <Badge size="sm" variant="light" color={sumber.warna}>
+            {sumber.teks}
+          </Badge>
+        </Tooltip>
+      </Group>
+    </Paper>
+  );
+}
+
+/** Panel lampu bayangan per simpang di Layar pantau. Label simulasi wajib dan tidak bisa ditutup. */
+export function PanelLampuBayangan({ b }: { b: BayanganPantau | undefined }) {
+  const lewat = useLewatDetik(b);
+  return (
+    <Paper withBorder radius="md" p="sm">
+      <Group justify="space-between" gap="xs" wrap="wrap">
+        <Text fw={600}>Lampu</Text>
+        <Group gap={4} wrap="wrap">
+          {b?.aktif && b.mode && (
+            <Badge variant="light" color={b.mode === 'timer' ? 'orange' : 'blue'}>
+              {NAMA_MODE[b.mode]}
+            </Badge>
+          )}
+          <Badge color="gray" variant="outline">
+            {LABEL}
+          </Badge>
+        </Group>
+      </Group>
+      {!b ? (
+        <Text size="sm" c="dimmed" mt={4}>
+          Lampu simulasi belum tersedia dari server.
+        </Text>
+      ) : !b.aktif ? (
+        <Text size="sm" c="dimmed" mt={4}>
+          {b.alasan ?? 'Lampu simulasi tidak aktif.'}
+        </Text>
+      ) : (
+        <Stack gap="xs" mt="xs">
+          {b.spanduk && (
+            <Alert color="orange" variant="light" icon={<FiAlertTriangle />} p="xs">
+              <Text size="sm">{b.spanduk}</Text>
+            </Alert>
+          )}
+          <DiagramLampu b={b} lewat={lewat} />
+          {b.kaki.map((k) => (
+            <BarisKaki key={k.arah} k={k} lewat={lewat} />
+          ))}
+          {b.keputusan && (
+            <Text size="xs" c="dimmed">
+              Keputusan terakhir (detik {b.keputusan.detik}): {b.keputusan.teks}
+            </Text>
+          )}
+          <Text size="xs" c="dimmed">
+            Hitung mundur Max Pressure berupa rentang (hijau bisa diperpanjang sampai maksimum);
+            timer pasti. Jam simulasi dari server, diperbarui tiap poll.
+          </Text>
+          {b.catatan.map((c) => (
+            <Text key={c} size="xs" c="dimmed">
+              {c}
+            </Text>
+          ))}
+          {b.param && (
+            <Text size="xs" c="dimmed">
+              Parameter: {teksParam(b.param)}
+            </Text>
+          )}
+        </Stack>
+      )}
+    </Paper>
+  );
+}

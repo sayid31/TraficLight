@@ -4,6 +4,7 @@
  * tidak pernah disimpan di state global/URL/penyimpanan browser, dan tidak pernah dikembalikan server.
  */
 import type { KameraCctv } from '~/lib/cctv/api';
+import type { BayanganPantau } from './bayangan';
 
 export type Arah = 'U' | 'T' | 'S' | 'B';
 export const URUTAN_ARAH: Arah[] = ['U', 'T', 'S', 'B'];
@@ -345,6 +346,8 @@ export interface RingkasanPantau {
     lamaMacetMenit: number | null;
   };
   kaki: RingkasanKakiPantau[];
+  /** Lampu bayangan (S7; SIMULASI, bukan lampu sebenarnya). Opsional untuk server lama. */
+  bayangan?: BayanganPantau;
 }
 
 export const NAMA_TINGKAT: Record<TingkatMacet, string> = {

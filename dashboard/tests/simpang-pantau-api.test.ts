@@ -5,6 +5,9 @@
 import { afterAll, afterEach, beforeAll, describe, expect, test } from 'bun:test';
 import { eq } from 'drizzle-orm';
 import { gantiKoleksiApi } from '../server/api/live-simpang';
+import { gantiKoordinatorBayanganApi } from '../server/api/simpang';
+import { PARAM_BAYANGAN_BAWAAN } from '../server/bayangan/konfig';
+import { KoordinatorBayangan } from '../server/bayangan/koordinator';
 import { db } from '../server/db';
 import { sampelDetik, sampelMenit, simpang, simpangKaki } from '../server/db/schema';
 import type { KoleksiLive, StatusKoleksi } from '../server/deteksi/koleksi-live';
@@ -111,6 +114,7 @@ afterEach(() => {
 });
 afterAll(async () => {
   gantiKoleksiApi(null);
+  gantiKoordinatorBayanganApi(null);
   db.delete(simpangKaki).run();
   db.delete(simpang).run();
   lepas();
@@ -208,5 +212,47 @@ describe('GET /simpang/:id/pantau', () => {
     const r = await panggilJson('GET', '/simpang/sp-pantau/pantau', u.cookie);
     expect(r.json.live.aktif).toBe(false);
     expect(r.json.kaki[0].basi).toBe(true);
+  });
+
+  test('bayangan (S7): mati tanpa live; aktif = kaki berarah simpang, label simulasi, tanpa alamat', async () => {
+    statusPalsu = status(false, true);
+    const u = await siap.pengguna('user');
+    let r = await panggilJson('GET', '/simpang/sp-pantau/pantau', u.cookie);
+    expect(r.json.bayangan).toMatchObject({
+      aktif: false,
+      label: 'SIMULASI, bukan lampu sebenarnya',
+      kaki: [],
+    });
+    const k = new KoordinatorBayangan({
+      aktif: () => ({ simpangId: 'sp-pantau' }),
+      ambilKaki: (id) => repoSimpang().ambil(id)?.kaki ?? null,
+      param: () => PARAM_BAYANGAN_BAWAAN,
+      sekarang: () => Date.now(),
+      jadwal: () => () => {},
+    });
+    k.catat('pantau-a', Date.now(), { masuk: 2, adaPenanda: true });
+    k.tick();
+    gantiKoordinatorBayanganApi(() => k);
+    bersihkanCachePantau();
+    r = await panggilJson('GET', '/simpang/sp-pantau/pantau', u.cookie);
+    expect(r.status).toBe(200);
+    expect(r.json.bayangan.aktif).toBe(true);
+    expect(r.json.bayangan.kaki.map((x: { arah: string }) => x.arah)).toEqual(['T', 'S']);
+    expect(r.json.bayangan.mode).toBe('timer');
+    expect(r.json.bayangan.kaki[1]).toMatchObject({ kamera: 'belum', sumber: 'tanpa-data' });
+    expect(r.teks).not.toContain(PENANDA);
+    expect(r.teks).not.toMatch(/https?:\/\//);
+    // galat koordinator: ringkasan tetap tersaji, bayangan mati
+    gantiKoordinatorBayanganApi(() => ({
+      potret: () => {
+        throw new Error('rusak');
+      },
+    }));
+    bersihkanCachePantau();
+    r = await panggilJson('GET', '/simpang/sp-pantau/pantau', u.cookie);
+    expect(r.status).toBe(200);
+    expect(r.json.bayangan.aktif).toBe(false);
+    expect(r.json.kaki.length).toBe(2);
+    gantiKoordinatorBayanganApi(null);
   });
 });

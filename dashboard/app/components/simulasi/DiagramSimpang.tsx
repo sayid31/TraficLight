@@ -9,13 +9,13 @@ import {
 } from '~/lib/simulasi/diagram';
 import { namaAlgoritma } from '~/lib/simulasi/format';
 
-const WARNA: Record<WarnaLampu, string> = {
+export const WARNA: Record<WarnaLampu, string> = {
   hijau: '#2f9e44',
   kuning: '#f59f00',
   merah: '#e03131',
 };
 
-interface Tata {
+export interface Tata {
   /** Persegi jalan kaki. */
   x: number;
   y: number;
@@ -28,7 +28,8 @@ interface Tata {
   lampu: number;
 }
 
-const TATA: Record<KodeKaki, Tata> = {
+/** Tata letak kaki dalam viewBox 360x360 (dipakai ulang diagram lampu bayangan di Layar pantau). */
+export const TATA: Record<KodeKaki, Tata> = {
   U: { x: 130, y: 0, w: 100, h: 130, cx: 180, nama: 20, lencana: 44, lampu: 94 },
   T: { x: 230, y: 130, w: 130, h: 100, cx: 295, nama: 150, lencana: 174, lampu: 208 },
   S: { x: 130, y: 230, w: 100, h: 130, cx: 180, nama: 340, lencana: 316, lampu: 266 },
@@ -37,7 +38,7 @@ const TATA: Record<KodeKaki, Tata> = {
 
 const KODE: KodeKaki[] = ['U', 'T', 'S', 'B'];
 
-function Lampu({ cx, cy, warna }: { cx: number; cy: number; warna: WarnaLampu }) {
+export function Lampu({ cx, cy, warna }: { cx: number; cy: number; warna: WarnaLampu }) {
   return (
     <g>
       <rect
@@ -64,7 +65,7 @@ function Lampu({ cx, cy, warna }: { cx: number; cy: number; warna: WarnaLampu })
   );
 }
 
-function Lencana({ cx, cy, teks }: { cx: number; cy: number; teks: string }) {
+export function Lencana({ cx, cy, teks }: { cx: number; cy: number; teks: string }) {
   const w = teks.length * 5.8 + 14;
   return (
     <g>
