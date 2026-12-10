@@ -5,6 +5,9 @@
  */
 import { Elysia } from 'elysia';
 import { AUDIT_ACTIONS, audit } from '../audit';
+import { koordinatorBayangan } from '../bayangan';
+import { type BayanganPantau, bayanganMati } from '../bayangan/kontrak';
+import type { KoordinatorBayangan } from '../bayangan/koordinator';
 import { layananCctv } from '../cctv/layanan';
 import type { StatusKoleksi } from '../deteksi/koleksi-live';
 import { resolveActor } from '../guard';
@@ -22,6 +25,28 @@ import {
   parseUbahKaki,
 } from '../simpang/validasi';
 import { koleksiApi } from './live-simpang';
+
+type G = typeof globalThis & {
+  __koordinatorBayanganApi?: () => Pick<KoordinatorBayangan, 'potret'>;
+};
+/** Untuk tes: koordinator bayangan palsu. */
+export function gantiKoordinatorBayanganApi(
+  f: (() => Pick<KoordinatorBayangan, 'potret'>) | null,
+): void {
+  (globalThis as G).__koordinatorBayanganApi = f ?? undefined;
+}
+
+/** Potret bayangan; galat apa pun = bagian bayangan mati dengan alasan umum (ringkasan tetap tersaji). */
+function potretBayangan(simpangId: string): BayanganPantau {
+  try {
+    return ((globalThis as G).__koordinatorBayanganApi?.() ?? koordinatorBayangan()).potret(
+      simpangId,
+    );
+  } catch (e) {
+    logger.error({ galat: e instanceof Error ? e.name : 'galat' }, 'bayangan: potret gagal');
+    return bayanganMati('Lampu simulasi tidak tersedia saat ini.');
+  }
+}
 
 type Jawab = (kode: number, isi: { error: string; code: string }) => unknown;
 
@@ -99,7 +124,7 @@ export const simpangApi = new Elysia({ prefix: '/simpang' })
       const s = repoSimpang().ambil(idSimpang(params.id));
       if (!s) throw new GalatSimpang('SIMPANG_TIDAK_ADA');
       const { daftar } = layananCctv();
-      return ringkasanSimpangCache(
+      const ringkasan = ringkasanSimpangCache(
         s,
         (): StatusKoleksi | null => {
           try {
@@ -110,6 +135,8 @@ export const simpangApi = new Elysia({ prefix: '/simpang' })
         },
         { namaKamera: (id) => daftar.cari(id)?.nama ?? null },
       );
+      // S7: lampu bayangan (simulasi), tidak di-cache: potret jam server terbaru tiap permintaan.
+      return { ...ringkasan, bayangan: potretBayangan(s.id) };
     } catch (e) {
       return keGalat(e, status as Jawab);
     }

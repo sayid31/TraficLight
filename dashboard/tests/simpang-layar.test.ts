@@ -11,6 +11,7 @@ import {
   type DokumenMini,
   idTileDialirkan,
   JEDA_SEWA_MS,
+  jumlahKolom,
   lamaMacet,
   nilai,
   PenjadwalPoll,
@@ -69,10 +70,46 @@ describe('tata letak tile', () => {
     { arah: 'T', kameraId: 'timur-2', nama: 'Ganda' },
   ];
 
-  test('desktop 2x2 searah jarum jam: U kiri atas, T kanan atas, B kiri bawah, S kanan bawah; arah kosong = null', () => {
+  test('desktop: hanya kaki yang ada (3 kaki = 3 tile), posisi mengikuti arah; tanpa slot kosong', () => {
     const s = susunTileDesktop(kaki);
-    expect(s.map((x) => x.arah)).toEqual(['U', 'T', 'B', 'S']);
-    expect(s.map((x) => x.kaki?.kameraId ?? null)).toEqual([null, 'timur', 'barat', 'selatan']);
+    expect(s.map((x) => [x.arah, x.kaki.kameraId, x.baris, x.kolom])).toEqual([
+      ['T', 'timur', 1, 2],
+      ['B', 'barat', 2, 1],
+      ['S', 'selatan', 2, 2],
+    ]);
+    expect(jumlahKolom(s)).toBe(2);
+  });
+
+  test('desktop 4 kaki = 2x2 searah jarum jam (U kiri atas, T kanan atas, B kiri bawah, S kanan bawah)', () => {
+    const s = susunTileDesktop([...kaki, { arah: 'U', kameraId: 'utara', nama: 'Gempol' }]);
+    expect(s.map((x) => [x.arah, x.baris, x.kolom])).toEqual([
+      ['U', 1, 1],
+      ['T', 1, 2],
+      ['B', 2, 1],
+      ['S', 2, 2],
+    ]);
+  });
+
+  test('desktop: baris/kolom yang seluruhnya kosong dirapatkan; tanpa kaki = kosong', () => {
+    const ts = susunTileDesktop([
+      { arah: 'S', kameraId: 's', nama: null },
+      { arah: 'T', kameraId: 't', nama: null },
+    ]);
+    expect(ts.map((x) => [x.arah, x.baris, x.kolom])).toEqual([
+      ['T', 1, 1],
+      ['S', 2, 1],
+    ]);
+    expect(jumlahKolom(ts)).toBe(1);
+    const ut = susunTileDesktop([
+      { arah: 'T', kameraId: 't', nama: null },
+      { arah: 'U', kameraId: 'u', nama: null },
+    ]);
+    expect(ut.map((x) => [x.arah, x.baris, x.kolom])).toEqual([
+      ['U', 1, 1],
+      ['T', 1, 2],
+    ]);
+    expect(susunTileDesktop([])).toEqual([]);
+    expect(jumlahKolom([])).toBe(0);
   });
 
   test('ponsel satu kolom urut U, T, S, B tanpa slot kosong; PTZ tanpa arah tidak tampil', () => {

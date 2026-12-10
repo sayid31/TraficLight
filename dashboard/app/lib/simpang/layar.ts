@@ -106,12 +106,17 @@ export interface KakiTile {
   nama: string | null;
 }
 
-export type SlotTile = { arah: Arah; kaki: KakiTile | null };
+/** Satu tile desktop: posisi grid 1-based (baris, kolom) setelah baris/kolom kosong dirapatkan. */
+export type SlotTile = { arah: Arah; kaki: KakiTile; baris: number; kolom: number };
+
+/** Posisi dasar 2x2 searah jarum jam mulai kiri atas: U kiri atas, T kanan atas, S kanan bawah, B kiri bawah. */
+const POSISI: Record<Arah, [number, number]> = { U: [1, 1], T: [1, 2], B: [2, 1], S: [2, 2] };
 
 /**
- * Desktop: grid 2x2 searah jarum jam mulai kiri atas (U kiri atas, T kanan atas, S kanan bawah, B kiri bawah),
- * dikembalikan urut baris (U, T, B, S) untuk `SimpleGrid cols=2`. Arah tanpa kamera = slot kosong (null).
- * Kaki tanpa arah tidak ditampilkan (live simpang hanya memantau kaki berarah). Arah ganda: yang pertama dipakai.
+ * Desktop: HANYA kaki yang ada (S7; 4 kaki = 4 tile, 3 = 3, tanpa kotak pengganti arah kosong). Posisi mengikuti arah
+ * pada grid 2x2 (U kiri atas, T kanan atas, S kanan bawah, B kiri bawah); baris atau kolom yang seluruhnya kosong
+ * dirapatkan (mis. hanya T dan S = satu kolom). Urut baris (U, T, B, S). Kaki tanpa arah tidak ditampilkan (live
+ * simpang hanya memantau kaki berarah). Arah ganda: yang pertama dipakai.
  */
 export function susunTileDesktop(
   kaki: Array<{ arah: string | null; kameraId: string; nama?: string | null }>,
@@ -122,7 +127,20 @@ export function susunTileDesktop(
     if (!per.has(k.arah))
       per.set(k.arah, { arah: k.arah, kameraId: k.kameraId, nama: k.nama ?? null });
   }
-  return (['U', 'T', 'B', 'S'] as Arah[]).map((arah) => ({ arah, kaki: per.get(arah) ?? null }));
+  const ada = (['U', 'T', 'B', 'S'] as Arah[]).filter((a) => per.has(a));
+  const baris = [...new Set(ada.map((a) => POSISI[a][0]))].sort((x, y) => x - y);
+  const kolom = [...new Set(ada.map((a) => POSISI[a][1]))].sort((x, y) => x - y);
+  return ada.map((arah) => ({
+    arah,
+    kaki: per.get(arah) as KakiTile,
+    baris: baris.indexOf(POSISI[arah][0]) + 1,
+    kolom: kolom.indexOf(POSISI[arah][1]) + 1,
+  }));
+}
+
+/** Jumlah kolom grid desktop (1 atau 2; 0 bila tanpa kaki). */
+export function jumlahKolom(slot: SlotTile[]): number {
+  return Math.max(0, ...slot.map((s) => s.kolom));
 }
 
 /** Ponsel: satu kolom, urut U, T, S, B, hanya arah yang punya kamera. */
@@ -159,7 +177,7 @@ export function idTileDialirkan(
     return pilih && disesi.has(pilih.kameraId) ? [pilih.kameraId] : [];
   }
   return susunTileDesktop(kaki).flatMap((s) =>
-    s.kaki && disesi.has(s.kaki.kameraId) ? [s.kaki.kameraId] : [],
+    disesi.has(s.kaki.kameraId) ? [s.kaki.kameraId] : [],
   );
 }
 

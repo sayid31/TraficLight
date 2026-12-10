@@ -431,3 +431,49 @@ Perbaikan review S6 (10 Des 2026):
   pesan SambunganLive, `bolehHenti`, `idTileDialirkan`.
 - Verifikasi: tsc 0 galat, biome bersih, `bun test tests` penuh sekali sendirian 1764 lulus, 23 dilewati, 0 gagal
   (1787 tes, 178 berkas, 95 detik); kali ini proses keluar normal (EXIT 0), jadi tidak dibandingkan dengan `main`.
+
+### S7 (10 Des 2026, cabang `fitur/lampu-bayangan`; belum di-commit)
+Status: dikerjakan (kode + tes sintetis + paritas Python). Belum diuji: browser desktop/ponsel, CCTV nyata, server
+berjalan. Rincian keputusan, parameter, dan sumbernya: `plan/2026-12-09-mode-bayangan-lampu.md` bagian Hasil.
+
+Berkas baru: `server/bayangan/mesin.ts` (logika murni), `konfig.ts` (env `BAYANGAN_*`), `kontrak.ts` (bentuk
+`bayangan` + teks), `koordinator.ts` (instans per simpang, `teeSampel`), `index.ts` (singleton);
+`app/lib/simpang/bayangan.ts`, `app/components/simpang/PanelLampuBayangan.tsx`; tes `tests/bayangan/mesin.test.ts`,
+`koordinator.test.ts`, `paritas.test.ts` + `tests/fixtures/bayangan/*` (generator Python + 4 fixture),
+`tests/simpang-bayangan-klien.test.ts`. Diubah: `server/api/simpang.ts` (`bayangan` di `GET /:id/pantau`, tidak
+di-cache), `server/deteksi/koleksi-bawaan.ts` (kait sampel diteruskan ke bayangan), `app/lib/simpang/layar.ts`
+(`susunTileDesktop` hanya kaki yang ada + `baris`/`kolom`, `jumlahKolom`), `app/routes/app/pantau-simpang.tsx`,
+`app/components/simpang/TileKamera.tsx` (kotak arah kosong dihapus), `app/components/simulasi/DiagramSimpang.tsx`
+(`TATA`, `WARNA`, `Lampu`, `Lencana` diekspor untuk dipakai ulang), `app/lib/simpang/api.ts` (`bayangan?`),
+`tests/simpang-layar.test.ts`, `tests/simpang-pantau-api.test.ts`, `.env.example`, `CHANGELOG.md`.
+
+Keputusan tampilan (worker, belum dikonfirmasi pemilik):
+- Tile = tepat sebanyak kaki berarah; posisi mengikuti arah pada grid 2x2, baris/kolom kosong dirapatkan (3 kaki
+  T/S/B = T kanan atas, B kiri bawah, S kanan bawah, satu sel kosong tanpa kotak). Ponsel tetap satu kolom + pemilih.
+- Panel Lampu (kolom kanan, di atas ringkasan): lencana mode (Max Pressure/Timer) + label wajib, spanduk mode timer,
+  diagram salib (hanya kaki yang ada; garis putus = kaki tanpa data; lencana = hitung mundur), kartu per kaki (warna,
+  hitung mundur, datang kend/mnt, antrean model, lencana sumber bertooltip alasan), keputusan terakhir, catatan, dan
+  parameter. Hitung mundur lokal diperbarui tiap detik antara poll 3 detik.
+
+Hasil verifikasi (10 Des 2026):
+- `bun run tsc --noEmit -p .` (dashboard): 0 galat. Biome 20 berkas yang disentuh: bersih.
+- Tes baru: `tests/bayangan/paritas.test.ts` 5 lulus (4 fixture x 1800 tick, cocok per tick dengan Python),
+  `mesin.test.ts` 18 lulus (17 tes, satu dibangkitkan untuk 3 dan 4 kaki), `koordinator.test.ts` 12 lulus, `tests/simpang-bayangan-klien.test.ts` 4 lulus,
+  `tests/simpang-pantau-api.test.ts` +1 tes bayangan (6 lulus), `tests/simpang-layar.test.ts` diperbarui.
+- `bun test tests` penuh sekali sendirian: 1806 lulus, 23 dilewati, 0 gagal (1829 tes, 182 berkas, 90 detik), EXIT 0.
+- Fixture dibangkitkan dengan `python3` WSL (bukan `.venv` Windows; logika murni sama). `sumo/` tidak diubah, jadi
+  pytest `sumo/tests` tidak dijalankan.
+- Tidak ada server dijalankan, tidak ada CCTV dipakai, tidak ada tile/frame dilihat.
+- Belum diuji: tampilan browser desktop/ponsel, live simpang nyata dengan 3-4 kamera, kamera putus sungguhan,
+  beban tick 1 Hz di server.
+
+Perbaikan review S7 (10 Des 2026): timer dipakai langsung pada titik keputusan berikutnya saat kamera putus (hijau
+minimum dihormati; kembali ke MP tetap di batas fase); kaki yang tidak dijalankan batas kamera tampil "Tidak dijalankan"
+dan memblokir MP; keadaan kamera dibuang saat instans mulai/berakhir; simpang tanpa kaki berarah tidak memicu jadwal
+ulang; hitung mundur hijau MP = waktu ke keputusan berikut; env `BAYANGAN_*` didokumentasikan di `dashboard/README.md`
+(`.env.example` diabaikan git, tidak diubah). Cakupan paritas: lihat Hasil plan bayangan. Verifikasi: lihat di bawah.
+
+
+Verifikasi setelah perbaikan review S7 (10 Des 2026): `bun run tsc --noEmit -p .` 0 galat; Biome berkas yang
+disentuh bersih; `bun test tests` penuh sekali sendirian 1815 lulus, 23 dilewati, 0 gagal (1838 tes, 182 berkas, 94
+detik), EXIT 0. Masih belum diuji: browser, CCTV nyata, server berjalan.
