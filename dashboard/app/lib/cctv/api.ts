@@ -11,6 +11,8 @@ export interface KameraCctv {
   alasan: string | null;
   diperiksaPada: string | null;
   periksaBerikutnya: string | null;
+  /** 'ui' = CCTV tambahan dari UI. */
+  asal?: 'berkas' | 'ui';
 }
 
 export interface DaftarCctv {

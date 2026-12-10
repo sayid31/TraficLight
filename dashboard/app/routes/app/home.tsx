@@ -1,23 +1,27 @@
 import {
   Alert,
-  Box,
   Button,
   Code,
   Group,
   Loader,
   Paper,
+  Select,
   Stack,
-  Table,
+  Tabs,
   Text,
   ThemeIcon,
   Title,
 } from '@mantine/core';
 import { requireUser } from '@server/guard';
 import { ROLES } from '@server/permissions';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { FiVideoOff } from 'react-icons/fi';
 import { Link } from 'react-router';
-import { infoWaktu, LencanaStatus } from '~/components/cctv/KameraCctvUi';
+import { KelompokKameraUi } from '~/components/simpang/KameraBerkelompok';
+import { KelolaCctvTambahan } from '~/components/simpang/KelolaCctvTambahan';
+import { KelolaSimpang } from '~/components/simpang/KelolaSimpang';
 import { useDaftarCctv } from '~/lib/cctv/pakai-daftar';
+import { apiSimpang, daerahSah, kelompokkanKamera, type Simpang } from '~/lib/simpang/api';
 import type { Route } from './+types/home';
 
 export function meta() {
@@ -32,25 +36,50 @@ export async function loader({ request }: Route.LoaderArgs) {
 /** Beranda: daftar kamera CCTV nyata (lokasi, nama, status hidup/mati, waktu periksa). */
 export default function AppHome({ loaderData }: Route.ComponentProps) {
   const { superAdmin } = loaderData;
-  const { daftar, galat } = useDaftarCctv();
+  const { daftar, galat, segarkan } = useDaftarCctv();
   const kamera = daftar?.kamera ?? [];
+  const [simpang, setSimpang] = useState<Simpang[]>([]);
+  const [daerahAda, setDaerahAda] = useState<string[]>([]);
+  const [daerahPilih, setDaerahPilih] = useState<string | null>(null);
+  const daerah = daerahSah(daerahPilih, daerahAda);
+  const [galatSimpang, setGalatSimpang] = useState(false);
 
-  return (
-    <Stack gap="md" p={{ base: 'sm', md: 'md' }} maw={1200} w="100%">
-      <Group justify="space-between" align="flex-start" wrap="wrap">
-        <div>
-          <Title order={3}>Kamera</Title>
-          <Text size="sm" c="dimmed">
-            Pantau kamera CCTV dan status hidup atau matinya. Buka satu kamera untuk detailnya.
-          </Text>
-        </div>
-        <Group gap="xs" wrap="wrap" justify="flex-end">
-          <Button component={Link} to="/app/pantau" variant="light" size="sm">
-            Buka layar pantau
-          </Button>
-        </Group>
-      </Group>
+  const muatSimpang = useCallback(async () => {
+    try {
+      const d = await apiSimpang.daftar();
+      setSimpang(d.simpang);
+      setDaerahAda(d.daerah);
+      setGalatSimpang(false);
+    } catch {
+      setGalatSimpang(true);
+    }
+  }, []);
+  useEffect(() => {
+    void muatSimpang();
+  }, [muatSimpang]);
+  useEffect(() => {
+    const saatKembali = () => {
+      if (!document.hidden) void muatSimpang();
+    };
+    document.addEventListener('visibilitychange', saatKembali);
+    window.addEventListener('focus', saatKembali);
+    return () => {
+      document.removeEventListener('visibilitychange', saatKembali);
+      window.removeEventListener('focus', saatKembali);
+    };
+  }, [muatSimpang]);
+  const segarkanSemua = useCallback(() => {
+    void muatSimpang();
+    void segarkan();
+  }, [muatSimpang, segarkan]);
 
+  const kelompok = useMemo(
+    () => kelompokkanKamera(kamera, simpang, daerah),
+    [kamera, simpang, daerah],
+  );
+
+  const daftarUi = (
+    <>
       {galat && (
         <Alert color="red" title="Daftar kamera gagal dimuat">
           {galat}
@@ -92,85 +121,69 @@ export default function AppHome({ loaderData }: Route.ComponentProps) {
         </Paper>
       )}
 
-      {kamera.length > 0 && (
-        <>
-          {/* Desktop: tabel */}
-          <Box visibleFrom="sm" style={{ overflowX: 'auto' }}>
-            <Table verticalSpacing="xs" highlightOnHover>
-              <Table.Thead>
-                <Table.Tr>
-                  <Table.Th>Lokasi</Table.Th>
-                  <Table.Th>Nama</Table.Th>
-                  <Table.Th>Status</Table.Th>
-                  <Table.Th>Waktu periksa</Table.Th>
-                  <Table.Th />
-                </Table.Tr>
-              </Table.Thead>
-              <Table.Tbody>
-                {kamera.map((k) => (
-                  <Table.Tr key={k.id}>
-                    <Table.Td>{k.lokasi}</Table.Td>
-                    <Table.Td>{k.nama}</Table.Td>
-                    <Table.Td style={{ whiteSpace: 'nowrap', minWidth: 120 }}>
-                      <LencanaStatus k={k} />
-                    </Table.Td>
-                    <Table.Td>
-                      <Text size="sm" c="dimmed">
-                        {infoWaktu(k)}
-                      </Text>
-                    </Table.Td>
-                    <Table.Td>
-                      <Button
-                        component={Link}
-                        to={`/app/kamera/${encodeURIComponent(k.id)}`}
-                        size="xs"
-                        variant="light"
-                      >
-                        Buka kamera
-                      </Button>
-                    </Table.Td>
-                  </Table.Tr>
-                ))}
-              </Table.Tbody>
-            </Table>
-          </Box>
+      {galatSimpang && (
+        <Alert color="yellow" title="Pengelompokan simpang gagal dimuat">
+          Kamera ditampilkan tanpa kelompok simpang.
+        </Alert>
+      )}
 
-          {/* Mobile: kartu */}
-          <Stack gap="xs" hiddenFrom="sm">
-            {kamera.map((k) => (
-              <Paper key={k.id} withBorder p="sm" radius="md">
-                <Stack gap={6}>
-                  <Group justify="space-between" align="flex-start" wrap="nowrap" gap="xs">
-                    <Stack gap={2} style={{ minWidth: 0, flex: 1 }}>
-                      <Text fw={600} truncate style={{ minWidth: 0 }}>
-                        {k.nama}
-                      </Text>
-                      <Text size="xs" c="dimmed">
-                        {k.lokasi}
-                      </Text>
-                    </Stack>
-                    <div style={{ flexShrink: 0 }}>
-                      <LencanaStatus k={k} />
-                    </div>
-                  </Group>
-                  <Text size="xs" c="dimmed">
-                    {infoWaktu(k)}
-                  </Text>
-                  <Group>
-                    <Button
-                      component={Link}
-                      to={`/app/kamera/${encodeURIComponent(k.id)}`}
-                      size="sm"
-                      variant="light"
-                    >
-                      Buka kamera
-                    </Button>
-                  </Group>
-                </Stack>
-              </Paper>
-            ))}
-          </Stack>
-        </>
+      {daerahAda.length > 0 && (
+        <Select
+          aria-label="Filter daerah"
+          placeholder="Semua daerah"
+          data={daerahAda}
+          value={daerah}
+          onChange={setDaerahPilih}
+          clearable
+          maw={280}
+        />
+      )}
+
+      {kamera.length > 0 && (
+        <Stack gap="lg">
+          {kelompok.map((g) => (
+            <KelompokKameraUi key={g.kunci} kelompok={g} />
+          ))}
+        </Stack>
+      )}
+    </>
+  );
+
+  return (
+    <Stack gap="md" p={{ base: 'sm', md: 'md' }} maw={1200} w="100%">
+      <Group justify="space-between" align="flex-start" wrap="wrap">
+        <div>
+          <Title order={3}>Kamera</Title>
+          <Text size="sm" c="dimmed">
+            Pantau kamera CCTV dan status hidup atau matinya. Buka satu kamera untuk detailnya.
+          </Text>
+        </div>
+        <Group gap="xs" wrap="wrap" justify="flex-end">
+          <Button component={Link} to="/app/pantau" variant="light" size="sm">
+            Buka layar pantau
+          </Button>
+        </Group>
+      </Group>
+
+      {superAdmin ? (
+        <Tabs defaultValue="kamera" keepMounted={false}>
+          <Tabs.List style={{ flexWrap: 'wrap' }}>
+            <Tabs.Tab value="kamera">Kamera</Tabs.Tab>
+            <Tabs.Tab value="tambahan">Tambah CCTV</Tabs.Tab>
+            <Tabs.Tab value="simpang">Kelola simpang</Tabs.Tab>
+          </Tabs.List>
+          <Tabs.Panel value="kamera" pt="md">
+            <Stack gap="md">{daftarUi}</Stack>
+          </Tabs.Panel>
+          <Tabs.Panel value="tambahan" pt="md">
+            <KelolaCctvTambahan onBerubah={segarkanSemua} />
+          </Tabs.Panel>
+          <Tabs.Panel value="simpang" pt="md">
+            <KelolaSimpang simpang={simpang} kamera={kamera} onBerubah={segarkanSemua} />
+          </Tabs.Panel>
+        </Tabs>
+      ) : (
+        daftarUi
       )}
     </Stack>
   );
