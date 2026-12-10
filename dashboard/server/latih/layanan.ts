@@ -1185,6 +1185,8 @@ export function buatLayananLatihNyata(): LayananLatih {
   return new LayananLatih({
     dir,
     urlUntuk: (id) => layananCctv().daftar.urlUntuk(id),
+    // SSRF: alamat kamera asal UI divalidasi ulang sebelum ffmpeg (sisa temuan review S2).
+    validasiAlamat: (id) => layananCctv().pastikanAlamatAman(id),
     lokasi: (id) => {
       const k = layananCctv().daftar.cari(id);
       return k ? slugLokasi(k.lokasi) : null;

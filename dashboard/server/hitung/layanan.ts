@@ -13,6 +13,7 @@ import path from 'node:path';
 import { AUDIT_ACTIONS, audit } from '../audit';
 import { muatLatarCctv } from '../cctv/latar';
 import { BerkasVideo } from '../deteksi/berkas';
+import { adaLiveAktif } from '../deteksi/live-aktif';
 import { detektorUntuk, konfigDeteksi } from '../deteksi/pengelola-bawaan';
 import type { FungsiDeteksi } from '../deteksi/putar-ulang';
 import {
@@ -712,7 +713,7 @@ export function buatLayananHitungNyata(): LayananHitung {
       return v ? { nomor: v.nomor, konfig: v.konfig } : null;
     },
     ukur: ukurNyata,
-    liveAktif: () => Boolean(g.__pengelolaLive?.aktif),
+    liveAktif: adaLiveAktif, // live satu kamera ATAU live simpang
     pralabelSibuk: () => Boolean(g.__pralabel?.berjalan),
     tutupPralabel: async () => {
       const p = g.__pralabel;

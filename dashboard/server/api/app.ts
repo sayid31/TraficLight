@@ -19,6 +19,7 @@ import { cctvApi } from './cctv';
 import { cctvTambahanApi } from './cctv-tambahan';
 import { latihApi } from './latih';
 import { liveApi } from './live';
+import { liveSimpangApi } from './live-simpang';
 import { pantauApi } from './pantau';
 import { penandaApi } from './penanda';
 import { sampelApi } from './sampel';
@@ -46,6 +47,7 @@ export const appApi = new Elysia({ prefix: '/app' })
   .use(simulasiApi)
   /** Tampilan live (WebSocket dicegat di prod.ts/dev.ts; rute ini untuk non-upgrade). Khusus super-admin. */
   .use(liveApi)
+  .use(liveSimpangApi)
   /** Deret sampel angka per kamera (semua peran yang login). */
   .use(sampelApi)
   /** Ringkasan Layar pantau: angka terakhir per kamera (semua peran yang login). */

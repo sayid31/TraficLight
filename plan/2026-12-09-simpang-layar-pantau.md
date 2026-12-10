@@ -257,3 +257,69 @@ Semua jawaban: diasumsikan mengikuti usulan, belum dikonfirmasi.
 
 ## Hasil (diisi setelah selesai)
 - Belum dikerjakan.
+
+### S4 (10 Des 2026, cabang `fitur/simpang-live`; belum di-commit)
+Status: dikerjakan (kode + tes sintetis). Belum diuji: CCTV nyata, DML di Bun Windows, beban 4 stream, browser.
+
+Berkas baru: `server/deteksi/koleksi-live.ts`, `koleksi-bawaan.ts`, `detektor-bersama.ts`, `live-aktif.ts`,
+`server/api/live-simpang.ts`; tes `tests/deteksi/koleksi-live.test.ts`, `detektor-bersama.test.ts`,
+`validasi-alamat-s4.test.ts`, `tests/live-simpang-api.test.ts`.
+
+Keputusan desain (rancangan worker, belum dikonfirmasi pemilik):
+- `PengelolaLive` tidak dipecah: koleksi membuat satu instans per kamera dengan opsi baru `kunci` (pemilik
+  `simpang:<kameraId>`, grup `simpang:<simpangId>`) dan `fpsMaksDinamis`. Live satu kamera (`pengelolaLive()`) tetap
+  singleton terpisah dan tidak berubah perilakunya.
+- `kunci-kamera.ts`: pemegang bergrup. Satu grup boleh banyak kamera; pemegang tanpa grup (live satu kamera, rekam,
+  latar) tidak bisa menyela grup, walau kameranya sama, dan sebaliknya.
+- Mode satu kamera ditolak `SIMPANG_AKTIF` (dep `periksaAwal`) selagi simpang aktif; simpang ditolak
+  `LIVE_KAMERA_AKTIF` selagi live satu kamera (termasuk rekaman uji) berjalan.
+- Kamera melebihi batas: kaki pertama menurut `urutan` dipakai, sisanya `dilewati` (`BATAS_KAMERA`). Bergilir belum
+  dibuat. Dengan `kameraIds`: harus kaki berarah simpang itu, tidak melebihi batas.
+- Alamat SEMUA kamera divalidasi dulu (paralel, `HOST_DILARANG`), lalu sesi dimulai. Semua-atau-tidak HANYA
+  untuk penolakan SAAT MULAI (kunci kamera, gerbang tugas berat, kamera tidak ada): kamera yang sempat mulai
+  dihentikan. Kegagalan per kamera SETELAH berjalan (sumber, privasi, model) TIDAK menghentikan kamera lain; kamera
+  itu tampil `keadaan: 'galat'`, `gagal: true`, `berhenti: true` (+ `galat.kode`) di status, dan anggaran FPS dibagi
+  ulang ke kamera yang masih berjalan.
+- `ganti` (super-admin): pilihan kamera dan validasi alamat simpang BARU dilakukan SEBELUM simpang lama dihentikan;
+  bila ditolak, simpang lama tetap berjalan. Penolakan yang baru muncul saat sesi dimulai (mis. kunci rekam) terjadi
+  setelah simpang lama berhenti (diterima sebagai batasan).
+- Sesi kamera dijaga "penonton jangkar" internal (tanpa gambar) selama sewa 2 menit. Sewa HANYA diperpanjang
+  `GET /live-simpang` (semua peran yang boleh melihat = semua peran login); `POST` bergabung tanpa memperpanjang.
+  Setelah sewa habis jangkar dilepas; `perpanjang` memasang lagi jangkar pada sesi yang masih berjalan, sesi yang
+  sudah berhenti tidak dihidupkan (status `berhenti`, atau `aktif: false` bila semua berhenti). Jumlah `penonton`
+  di status tidak menghitung jangkar. Tanpa pembaca: berhenti sendiri ±2,5 menit (sewa + 30 detik).
+- Izin (keputusan koordinator): mulai/bergabung = semua peran login, sama seperti live satu kamera (WebSocket live
+  terbuka untuk semua peran login); `ganti` hanya super-admin (sama seperti `ganti` live satu kamera); henti =
+  super-admin atau pemulai. Pesan `LIVE_KAMERA_AKTIF` memuat nama/id kamera hanya untuk super-admin.
+- Tidak pernah macet: frame bersama punya batas tunggu `DETEKSI_BATAS_FRAME_MS` (bawaan 10 detik); kolam kosong
+  setelah pembuatan ulang gagal dicoba muat paling banyak 2 kali, lalu frame ditolak "detektor tidak tersedia";
+  mulai/henti berurutan dengan batas 120 detik (macet = `LIVE_SIBUK`, rantai tetap jalan; operasi yang macet
+  membawa token batal: setelah validasi dan di tiap langkah mulai ia berhenti dan menghentikan apa yang sudah ia buat,
+  jadi tidak ada grup ganda/ffmpeg yatim); henti macet >75 detik (di atas batas muat Worker 60 detik, supaya muat DML
+  pertama tidak memicu pembersihan palsu) = pembersihan paksa (kolam Worker ditutup paksa termasuk pemuatan yang
+  macet, generasi kolam naik sehingga pegangan lama tidak bisa menutup kolam sesi baru; kunci grup dilepas; pemilik
+  kunci unik per sesi).
+- Latar ditolak `KAMERA_SIBUK` selama ada kunci live simpang (kamera mana pun); `setKameraLiveAktif` tidak menimpa
+  selagi ada pemegang bergrup (mengembalikan false).
+- Anggaran FPS hanya untuk live simpang (live satu kamera tetap `DETEKSI_FPS_MAKS`). Per kamera =
+  min(DETEKSI_FPS_MAKS, total/n), n = kamera yang sedang bersesi; dibaca ulang tiap frame. Di bawah 3 =
+  `peringatanAnggaran`. Kamera yang sudah berjalan tidak diputus saat batas turun (kolam pindah ke CPU).
+- Sumber ffmpeg tiap kamera dibuka pada laju `DETEKSI_FPS_MAKS` (bukan anggaran), dan laju deteksi diatur pacing
+  pengelola (frame berlebih dibuang antrean 'terbaru'). Dipilih karena paling sederhana dan aman saat anggaran naik
+  (tanpa membuka ulang ffmpeg); biayanya dekode sedikit lebih banyak per kamera (belum diukur).
+- Kolam: DML 2 Worker, CPU 1 Worker (CPU tidak bertambah cepat dengan proses tambahan). Satu slot antre per kamera
+  (frame baru mengganti yang lama, `GalatFrameDibuang` dilewati pengelola), FIFO antarkamera = bergiliran. Worker DML
+  mati/habis waktu = seluruh kolam dibuat ulang di CPU dan frame dicoba sekali lagi.
+- Simpang live tanpa video langsung (`mse`): sumber rgb saja (lebih ringan); tile JPEG kecil di S5/S6.
+- `status.provider` diisi dari detektor dan hanya dikirim ke penonton super-admin; status koleksi juga hanya untuk
+  super-admin.
+- Validasi alamat (SSRF) kini juga sebelum ffmpeg di `latar` (sambungan sendiri) dan `rekam` (kode `HOST_DILARANG`).
+  Rekam: batal selama validasi = ffmpeg tidak dijalankan (`dibatalkan`); audit `latih.rekam` ditulis setelah
+  validasi lolos.
+- Model diganti saat simpang aktif: semua kamera simpang dimulai ulang (`koleksiLive().mulaiUlang`).
+- `liveAktif` di pra-label, banding hitung, model, simulasi, dan Layar pantau memakai `live-aktif.ts` (satu kamera
+  ATAU simpang).
+
+Belum dibuat: bergilir kamera di atas batas, `klip-uji-1..4` untuk uji beban, `mulai.gambar=false` untuk WebSocket
+(S5/S6), latar menumpang sesi simpang (latar untuk kamera simpang ditolak `KAMERA_SIBUK` selama simpang aktif),
+audit khusus mulai/henti simpang (audit `live.mulai/henti` per kamera tetap tercatat).

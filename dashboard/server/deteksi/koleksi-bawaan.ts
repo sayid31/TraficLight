@@ -1,0 +1,112 @@
+/**
+ * Perakitan nyata `KoleksiLive` (singleton proses, S4 plan simpang): simpang dari SQLite (`repoSimpang`), satu
+ * `PengelolaLive` per kamera dengan dep bawaan live (sumber HLS, penanda, privasi, latar, sampel, audit per kamera),
+ * TANPA video langsung (`mse`), kunci kamera bergrup `simpang:<simpangId>`, detektor dari kolam bersama
+ * (`KolamDetektor`), dan anggaran FPS dinamis.
+ *
+ * Env (opsional): DETEKSI_KAMERA_MAKS (bawaan dml 4, cpu 1), DETEKSI_FPS_TOTAL (bawaan dml 20, cpu 4), ditambah env
+ * live yang sudah ada (DETEKSI_FPS_MAKS, DETEKSI_THREAD, DETEKSI_PROVIDER, ...). Log tanpa alamat kamera.
+ */
+import { layananCctv } from '../cctv/layanan';
+import { logger } from '../logger';
+import { modelAktif } from '../model/simpan';
+import { repoSimpang } from '../simpang/bawaan';
+import { BATAS_FRAME_BERSAMA_MS, KolamDetektor } from './detektor-bersama';
+import { type DepKoleksi, KoleksiLive, type KonfigKoleksi } from './koleksi-live';
+import { lepasKunciGrup } from './kunci-kamera';
+import { liveSatuAktif } from './live-aktif';
+import { providerDariEnv } from './mesin-ort';
+import { PengelolaLive } from './pengelola';
+import { buatDepBawaan, detektorUntuk, konfigDeteksi } from './pengelola-bawaan';
+
+const env = (k: string) => process.env[k]?.trim() || '';
+
+/** Angka env dalam rentang, atau null (kosong/tidak sah = bawaan menurut penyedia). */
+function angkaAtauNull(k: string, min: number, maks: number): number | null {
+  if (env(k) === '') return null;
+  const n = Number(env(k));
+  return Number.isFinite(n) && n >= min && n <= maks ? n : null;
+}
+
+export function konfigKoleksi(): KonfigKoleksi {
+  const kam = angkaAtauNull('DETEKSI_KAMERA_MAKS', 1, 16);
+  return {
+    kameraMaks: kam === null ? null : Math.floor(kam),
+    fpsTotal: angkaAtauNull('DETEKSI_FPS_TOTAL', 0.5, 240),
+    fpsMaks: konfigDeteksi().fpsMaks,
+  };
+}
+
+type G = typeof globalThis & {
+  __koleksiLive?: KoleksiLive | null;
+  __kolamDetektor?: KolamDetektor | null;
+  __pengelolaLive?: { aktif: { kameraId: string } | null; namaAktif: string | null } | null;
+};
+const g = globalThis as G;
+
+/** Kolam detektor bersama (singleton proses). Model aktif dibaca saat worker dibuat. */
+export function kolamDetektor(): KolamDetektor {
+  g.__kolamDetektor ??= new KolamDetektor({
+    buatWorker: (p) => detektorUntuk(modelAktif(), konfigDeteksi().thread, 0.1, p),
+    batasFrameMs: angkaAtauNull('DETEKSI_BATAS_FRAME_MS', 1000, 120_000) ?? BATAS_FRAME_BERSAMA_MS,
+    provider: () => providerDariEnv(process.env.DETEKSI_PROVIDER).provider,
+    log: (pesan, meta) => logger.info(meta ?? {}, pesan),
+  });
+  return g.__kolamDetektor;
+}
+
+let urutSesi = 0;
+
+export function buatDepKoleksi(): DepKoleksi {
+  const kolam = kolamDetektor();
+  return {
+    ambilSimpang(id) {
+      const s = repoSimpang().ambil(id);
+      return s ? { id: s.id, nama: s.nama, kaki: s.kaki } : null;
+    },
+    buatPengelola(kameraId, simpangId, fpsMaksDinamis) {
+      const k = konfigDeteksi();
+      const dep = buatDepBawaan();
+      return new PengelolaLive(
+        {
+          ...dep,
+          periksaAwal: undefined, // penjaga "simpang aktif" hanya untuk mode satu kamera
+          buatSumberMse: undefined, // simpang: tanpa video langsung (tile JPEG kecil menyusul di S5/S6)
+          fabrikDetektor: () => kolam.pegang(kameraId),
+        },
+        {
+          fpsMaks: k.fpsMaks,
+          dedup: k.dedup,
+          antreanIo: k.antreanIo,
+          // Pemilik unik per sesi: sesi lama yang macet (dibersihkan paksa) tidak melepas kunci sesi baru.
+          kunci: { pemilik: `simpang:${kameraId}:${++urutSesi}`, grup: `simpang:${simpangId}` },
+          fpsMaksDinamis,
+        },
+      );
+    },
+    validasiAlamat: (kameraId) => layananCctv().pastikanAlamatAman(kameraId),
+    provider: () => kolam.provider ?? providerDariEnv(process.env.DETEKSI_PROVIDER).provider,
+    liveSatuAktif() {
+      const a = liveSatuAktif();
+      if (!a) return null;
+      return { kameraId: a.kameraId, nama: g.__pengelolaLive?.namaAktif ?? null };
+    },
+    konfig: konfigKoleksi,
+    async paksaBersihkan(simpangId) {
+      await kolam.tutupPaksa();
+      lepasKunciGrup(`simpang:${simpangId}`);
+    },
+    log: (pesan, meta) => logger.info(meta ?? {}, pesan),
+  };
+}
+
+/** Singleton proses: satu koleksi live simpang untuk seluruh server. */
+export function koleksiLive(): KoleksiLive {
+  g.__koleksiLive ??= new KoleksiLive(buatDepKoleksi());
+  return g.__koleksiLive;
+}
+
+/** Untuk tes: ganti (atau kosongkan dengan null) singleton. */
+export function gantiKoleksiLive(k: KoleksiLive | null): void {
+  g.__koleksiLive = k;
+}

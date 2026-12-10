@@ -6,6 +6,7 @@
 import { Elysia } from 'elysia';
 import { layananCctv } from '../cctv/layanan';
 import { pesanGalatAman } from '../cctv/penyamaran';
+import { kameraSesiAktif } from '../deteksi/live-aktif';
 import { resolveActor } from '../guard';
 import { logger } from '../logger';
 import { versiAktif } from '../penanda/layanan';
@@ -28,10 +29,6 @@ export interface RingkasanPantau {
   daftarGagal: boolean;
   kamera: KameraPantau[];
 }
-
-type G = typeof globalThis & {
-  __pengelolaLive?: { aktif: { kameraId: string } | null } | null;
-};
 
 function adaPenanda(id: string): boolean {
   try {
@@ -68,7 +65,7 @@ export function bacaRingkasanPantau(sekarang = Date.now()): RingkasanPantau {
       jenis: 'rekaman',
       status: null,
     });
-  const sesi = (globalThis as G).__pengelolaLive?.aktif?.kameraId ?? null;
+  const sesi = kameraSesiAktif(); // live satu kamera + kamera live simpang
   return {
     dibuat: new Date(sekarang).toISOString(),
     ambangTerkiniDetik: AMBANG_TERKINI_MS / 1000,

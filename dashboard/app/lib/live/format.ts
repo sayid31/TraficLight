@@ -105,6 +105,9 @@ export function labelKameraAktif(k: { id: string; nama: string | null }): string
 export function judulGalat(kode: string): string {
   const k = kode.toUpperCase();
   if (k === 'KAMERA_LAIN_AKTIF') return 'Kamera lain sedang ditayangkan';
+  // Live simpang (S4): mode satu kamera ditolak selagi simpang dipantau, dan simpang lain ditolak.
+  if (k === 'SIMPANG_AKTIF' || k === 'SIMPANG_LAIN_AKTIF') return 'Simpang sedang dipantau';
+  if (k === 'LIVE_KAMERA_AKTIF') return 'Live satu kamera sedang berjalan';
   if (k.includes('AKTIF') || k.includes('SIBUK') || k.includes('LAIN'))
     return 'Kamera lain sedang dipantau';
   if (k.includes('IZIN') || k.includes('FORBIDDEN') || k.includes('401') || k.includes('403'))

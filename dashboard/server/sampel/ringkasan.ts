@@ -129,7 +129,12 @@ export interface MasukanKamera {
 
 export function susunRingkasan(
   kamera: readonly MasukanKamera[],
-  o: { sesiAktif: string | null; adaPenanda: (id: string) => boolean; sekarang?: number },
+  o: {
+    /** Kamera yang sedang live: satu id (lama), daftar id (live simpang), atau null. */
+    sesiAktif: string | readonly string[] | null;
+    adaPenanda: (id: string) => boolean;
+    sekarang?: number;
+  },
 ): KameraPantau[] {
   const sekarang = o.sekarang ?? Date.now();
   return kamera.map((k) => {
@@ -137,7 +142,7 @@ export function susunRingkasan(
     const usiaMs = terakhir ? Math.max(0, sekarang - terakhir.waktu) : null;
     return {
       ...k,
-      sesiAktif: o.sesiAktif === k.id,
+      sesiAktif: Array.isArray(o.sesiAktif) ? o.sesiAktif.includes(k.id) : o.sesiAktif === k.id,
       adaPenanda: o.adaPenanda(k.id),
       terakhir,
       usiaDetik: usiaMs === null ? null : Math.floor(usiaMs / 1000),

@@ -29,6 +29,8 @@ import { BerkasVideo } from './berkas';
 import { DetektorWorker, sesuaikanKepala } from './detektor';
 import { jalurFfmpeg } from './ffmpeg';
 import { Hls } from './hls';
+import { liveSimpangAktif } from './live-aktif';
+import type { ProviderOrt } from './mesin-ort';
 import {
   type DepPengelola,
   GalatLive,
@@ -134,8 +136,13 @@ export function jalurModelNyata(m: ModelTerpilih): string {
   }
 }
 
-/** Detektor worker untuk satu model terpilih. */
-export function detektorUntuk(m: ModelTerpilih, intra: number, conf: number): DetektorWorker {
+/** Detektor worker untuk satu model terpilih. `provider` diisi = paksa penyedia itu (kolam bersama, S4). */
+export function detektorUntuk(
+  m: ModelTerpilih,
+  intra: number,
+  conf: number,
+  provider?: ProviderOrt,
+): DetektorWorker {
   return new DetektorWorker({
     model: m.jalur,
     H: m.tinggi,
@@ -143,6 +150,7 @@ export function detektorUntuk(m: ModelTerpilih, intra: number, conf: number): De
     intra,
     conf,
     ...(m.jalurTetap ? { jalurTetap: true } : {}),
+    ...(provider ? { provider } : {}),
   });
 }
 
@@ -152,6 +160,15 @@ export function buatDepBawaan(): DepPengelola {
   // (termasuk detektor pengganti dalam sesi yang sama) dan audit. Hanya satu sesi live per proses.
   let modelSesi: ModelTerpilih | null = null;
   return {
+    // Mode satu kamera ditolak selagi live simpang berjalan (kode jelas, sebelum kunci kamera diperiksa).
+    periksaAwal() {
+      const s = liveSimpangAktif();
+      if (s)
+        throw new GalatLive(
+          'SIMPANG_AKTIF',
+          `Live simpang "${s.nama}" sedang berjalan. Hentikan live simpang itu dulu, atau tonton lewat Layar pantau.`,
+        );
+    },
     periksa(kameraId, sumber) {
       // Validasi/banding model memegang CPU penuh: sesi live baru ditolak sampai tugas itu selesai.
       if (gerbangBerat()) throw new GalatLive('SERVER_SIBUK', pesanGerbang());

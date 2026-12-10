@@ -4,6 +4,7 @@
  * tanpa membuat singleton baru.
  */
 
+import { adaLiveAktif } from '../deteksi/live-aktif';
 import { jalurPython } from '../latih/python';
 import { logger } from '../logger';
 import { dirSimulasi } from './jalur';
@@ -23,7 +24,7 @@ export function buatLayananSimulasiNyata(): LayananSimulasi {
     dir: dirSimulasi(),
     python: () => jalurPython(),
     ...(sumoHome ? { sumoHome } : {}),
-    liveAktif: () => Boolean(g.__pengelolaLive?.aktif),
+    liveAktif: adaLiveAktif, // live satu kamera ATAU live simpang
     pralabelSibuk: () => Boolean(g.__pralabel?.berjalan),
     latihSibuk: () => Boolean(g.__layananLatih?.alatSibuk),
     log: (pesan, meta) => logger.info(meta ?? {}, pesan),

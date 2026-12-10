@@ -18,7 +18,9 @@ Bagian yang tidak berlaku dipindah ke "Arsip" di bagian bawah. Bila ragu, kode a
   untuk banyak penonton). Snapshot, gambar acuan, gambar latar (`server/cctv/latar.ts`,
   `POST/GET /api/app/cctv/:id/latar`, `storage/frame/<id>/latar.png`), dan penanda tetap khusus super-admin.
 - Aturan CCTV: hanya baca; tanpa video/segmen ke disk; alamat (URL) CCTV tidak boleh sampai ke browser, log, atau pesan
-  galat; satu kamera aktif pada satu waktu; JANGAN melihat isi snapshot/frame CCTV di percakapan (hanya angka/status).
+  galat; satu simpang aktif pada satu waktu, maksimal 4 kamera (batas `DETEKSI_KAMERA_MAKS`; CPU 1 kamera); live satu
+  kamera (halaman kamera, Latih/rekam) tetap berlaku di luar mode simpang; JANGAN melihat isi snapshot/frame CCTV di
+  percakapan (hanya angka/status).
 - Rute produk (semua di bawah layout `routes/app/layout.tsx`, butuh login):
   - `/app` (Kamera, `routes/app/home.tsx`): daftar kamera CCTV NYATA dari `GET /api/app/cctv` (semua peran yang login; tanpa URL). Tidak ada menu CCTV terpisah.
   - `/app/kamera/:id` (`kamera.tsx`): status kamera (id = id CCTV); khusus super-admin: snapshot, periksa ulang, "Jadikan gambar acuan" (`POST/GET /api/app/cctv/:id/acuan`), panel live deteksi (`app/components/live/*`), atur penanda (`POST .../periksa` dan `GET .../snapshot` tetap super-admin saja). Komponen bersama di `app/components/cctv/KameraCctvUi.tsx`, hook `app/lib/cctv/pakai-daftar.ts`.
