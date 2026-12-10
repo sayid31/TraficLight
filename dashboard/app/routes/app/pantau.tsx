@@ -8,6 +8,7 @@ import {
   Progress,
   SimpleGrid,
   Stack,
+  Tabs,
   Text,
   Title,
 } from '@mantine/core';
@@ -16,6 +17,7 @@ import { requireUser } from '@server/guard';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { FiAlertTriangle, FiPause, FiPlay } from 'react-icons/fi';
 import { Link } from 'react-router';
+import { PilihSimpangPantau } from '~/components/simpang/PilihSimpangPantau';
 import {
   ambilRingkasanPantau,
   idBerikutnya,
@@ -135,13 +137,43 @@ function BadgeStatus({ k }: { k: KameraPantau }) {
   );
 }
 
-/** Layar pantau: angka besar, bergantian antar-kamera yang punya data tiap 15 detik (bisa dijeda). */
+/**
+ * Layar pantau (S6): tab "Simpang" (bawaan; pilih daerah lalu simpang -> `/app/pantau/:simpangId`, live semua
+ * kaki) dan tab "Per kamera" (tampilan lama: angka terakhir per kamera bergilir, tanpa video). Tab yang tidak aktif
+ * tidak dirender, jadi poll ringkasan per kamera hanya berjalan saat tabnya dibuka.
+ */
 export default function LayarPantau() {
+  return (
+    <Stack gap="md" p={{ base: 'sm', md: 'md' }} w="100%">
+      <div>
+        <Title order={3}>Layar pantau</Title>
+        <Text size="sm" c="dimmed">
+          Pilih simpang untuk melihat semua kakinya berbarengan, atau lihat angka per kamera.
+        </Text>
+      </div>
+      <Tabs defaultValue="simpang" keepMounted={false}>
+        <Tabs.List>
+          <Tabs.Tab value="simpang">Simpang</Tabs.Tab>
+          <Tabs.Tab value="kamera">Per kamera</Tabs.Tab>
+        </Tabs.List>
+        <Tabs.Panel value="simpang" pt="md">
+          <PilihSimpangPantau />
+        </Tabs.Panel>
+        <Tabs.Panel value="kamera" pt="md">
+          <PantauPerKamera />
+        </Tabs.Panel>
+      </Tabs>
+    </Stack>
+  );
+}
+
+/** Angka besar per kamera, bergantian antar-kamera yang punya data tiap 15 detik (bisa dijeda). */
+function PantauPerKamera() {
   const { data, galat } = usePantau();
   if (data) return <IsiPantau data={data} galat={galat} />;
   return (
-    <Stack gap="md" p={{ base: 'sm', md: 'md' }} w="100%">
-      <Title order={3}>Layar pantau</Title>
+    <Stack gap="md" w="100%">
+      <Title order={4}>Angka per kamera</Title>
       {galat ? (
         <Alert variant="light" color="red" icon={<FiAlertTriangle />} title="Gagal memuat">
           {galat} Dicoba lagi otomatis.
@@ -185,10 +217,10 @@ function IsiPantau({ data, galat }: { data: RingkasanPantau; galat: string | nul
   const a = k?.terakhir ?? null;
 
   return (
-    <Stack gap="md" p={{ base: 'sm', md: 'md' }} w="100%">
+    <Stack gap="md" w="100%">
       <Group justify="space-between" align="flex-start" wrap="wrap">
         <div>
-          <Title order={3}>Layar pantau</Title>
+          <Title order={4}>Angka per kamera</Title>
           <Text size="sm" c="dimmed">
             Angka terakhir per kamera, bergantian tiap {INTERVAL_DETIK} detik. Tanpa video.
           </Text>

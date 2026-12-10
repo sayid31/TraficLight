@@ -78,8 +78,13 @@ const OPEN = 1;
 export class KlienLive {
   private soket: SoketMini | null = null;
   private status: StatusKlien = STATUS_AWAL;
-  private ingin: { kameraId: string; sumber: SumberLive; mse: boolean; ganti: boolean } | null =
-    null;
+  private ingin: {
+    kameraId: string;
+    sumber: SumberLive;
+    mse: boolean;
+    ganti: boolean;
+    simpangId?: string;
+  } | null = null;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private percobaan = 0;
   private mati = false;
@@ -102,11 +107,15 @@ export class KlienLive {
   /**
    * `mse` = browser sanggup memutar fMP4 H.264 (MediaSource); server lalu boleh mengirim video langsung.
    * `ganti` = super-admin mengganti kamera yang sedang ditayangkan untuk SEMUA penonton (server menolak peran lain).
+   * `simpangId` = penonton TILE kamera live simpang yang sedang berjalan (Layar pantau): JPEG kecil ±2 FPS, tidak
+   * pernah memulai sesi; `mse`/`ganti` diabaikan.
    */
-  mulai(kameraId: string, sumber: SumberLive, mse = false, ganti = false) {
+  mulai(kameraId: string, sumber: SumberLive, mse = false, ganti = false, simpangId?: string) {
     if (this.mati) return;
     this.tutupSoket();
-    this.ingin = { kameraId, sumber, mse, ganti };
+    this.ingin = simpangId
+      ? { kameraId, sumber: 'cctv', mse: false, ganti: false, simpangId }
+      : { kameraId, sumber, mse, ganti };
     this.percobaan = 0;
     this.set({
       ...STATUS_AWAL,
@@ -177,6 +186,7 @@ export class KlienLive {
         sumber: ingin.sumber,
         ...(ingin.mse ? { mse: true } : {}),
         ...(ingin.ganti ? { ganti: true } : {}),
+        ...(ingin.simpangId ? { simpangId: ingin.simpangId } : {}),
       });
       // `ganti` hanya untuk permintaan pertama; sambung ulang berikutnya cukup bergabung.
       ingin.ganti = false;

@@ -24,6 +24,7 @@ import { newRequestId } from './api-error';
 import { registerBundledChangelog } from './changelog';
 import { isDemoBuild } from './demo-build';
 import { type DataWsLive, JALUR_WS_LIVE, upgradeBun, websocketBun } from './deteksi/gerbang-live';
+import { koleksiLive } from './deteksi/koleksi-bawaan';
 import { pengelolaLive } from './deteksi/pengelola-bawaan';
 import { env, listenUrl } from './env';
 import { errorResponse } from './error-page';
@@ -60,7 +61,7 @@ const server = Bun.serve<DataWsLive>({
   // Unggah model ONNX (bagian H) sampai 120 MB + overhead multipart; bawaan Bun 128 MB dibuat eksplisit.
   maxRequestBodySize: 130 * 1024 * 1024,
   // Tampilan live (bingkai JPEG + kotak deteksi): hanya super-admin, dicek di upgradeBun.
-  websocket: websocketBun(pengelolaLive),
+  websocket: websocketBun(pengelolaLive, koleksiLive),
   async fetch(request, bunServer) {
     const url = new URL(request.url);
     // Socket IP → internal header, so rate limiting and analytics see the real client.

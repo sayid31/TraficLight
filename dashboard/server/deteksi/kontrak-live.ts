@@ -12,8 +12,21 @@ export type ModeVideo = 'mse' | 'jpeg';
  * kamera lain ditolak (`KAMERA_LAIN_AKTIF`) kecuali super-admin dengan `ganti: true` (semua penonton ikut pindah).
  * `henti` hanya melepas penonton itu (penonton terakhir = sesi berhenti).
  */
+/**
+ * `simpangId` (Layar pantau simpang, S6) = penonton TILE untuk kamera `kameraId` di live simpang yang SEDANG
+ * berjalan: tidak pernah memulai sesi, hanya bergabung; menerima pesan `frame` JPEG kecil (lebar <= 480 px, ±2 FPS,
+ * koordinat kotak sudah diskalakan ke ukuran tile) dan `status`. `sumber` harus 'cctv'; `mse`/`ganti` diabaikan.
+ * Ditolak `SIMPANG_TIDAK_AKTIF` / `KAMERA_BUKAN_SIMPANG` / `KAMERA_BERHENTI`.
+ */
 export type PesanKlien =
-  | { t: 'mulai'; kameraId: string; sumber: SumberLive; mse?: boolean; ganti?: boolean }
+  | {
+      t: 'mulai';
+      kameraId: string;
+      sumber: SumberLive;
+      mse?: boolean;
+      ganti?: boolean;
+      simpangId?: string;
+    }
   | { t: 'henti' };
 export type KotakLive = {
   x1: number;

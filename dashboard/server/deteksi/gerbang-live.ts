@@ -11,6 +11,7 @@
 import type { ServerWebSocket, WebSocketHandler } from 'bun';
 import { env } from '../env';
 import { type Actor, resolveActor } from '../guard';
+import type { TontonSimpang } from './koleksi-live';
 import type { PesanKlien, PesanServer } from './kontrak-live';
 import { GalatLive, type KlienLive, type KonteksLive, type PengelolaLive } from './pengelola';
 
@@ -85,7 +86,13 @@ export function parsePesanKlien(teks: string): PesanKlien | null {
     o.t === 'mulai' &&
     typeof o.kameraId === 'string' &&
     (o.sumber === 'cctv' || o.sumber === 'rekaman')
-  )
+  ) {
+    if (o.simpangId !== undefined) {
+      // Penonton tile simpang: hanya CCTV, id simpang pendek (divalidasi lagi di koleksi).
+      if (typeof o.simpangId !== 'string' || !o.simpangId || o.simpangId.length > 64) return null;
+      if (o.sumber !== 'cctv') return null;
+      return { t: 'mulai', kameraId: o.kameraId, sumber: 'cctv', simpangId: o.simpangId };
+    }
     return {
       t: 'mulai',
       kameraId: o.kameraId,
@@ -93,16 +100,44 @@ export function parsePesanKlien(teks: string): PesanKlien | null {
       ...(o.mse === true ? { mse: true } : {}),
       ...(o.ganti === true ? { ganti: true } : {}),
     };
+  }
   return null;
+}
+
+/** Koleksi live simpang yang bisa menerima penonton tile (lihat `KoleksiLive.tonton`). */
+export interface PenontonSimpang {
+  tonton(
+    simpangId: string,
+    kameraId: string,
+    klien: KlienLive,
+    konteks: KonteksLive,
+  ): TontonSimpang;
 }
 
 /** Satu sambungan WebSocket (netral runtime): meneruskan pesan klien ke pengelola. */
 export class SambunganLive {
+  /** Penonton tile simpang yang sedang dipasang sambungan ini (null = mode satu kamera / belum ada). */
+  private tile: TontonSimpang | null = null;
+  /**
+   * Nomor urut permintaan + niat terakhir. `mulai` satu kamera bersifat async: bila sesudahnya datang pesan lain
+   * (tile, henti, tutup), hasilnya basi dan dibuang, supaya satu soket tidak berakhir di dua sesi.
+   */
+  private urutan = 0;
+  private niat: 'satu' | 'tile' | 'henti' | 'tutup' | null = null;
+
   constructor(
     private readonly klien: KlienLive,
     private readonly konteks: KonteksLive,
     private readonly pengelola: PengelolaLive,
+    private readonly koleksi: (() => PenontonSimpang) | null = null,
   ) {}
+
+  private lepasTile(): void {
+    const t = this.tile;
+    this.tile = null;
+    // `lepas` (bukan `henti`): penonton tile tidak pernah menghentikan sesi kamera simpang.
+    t?.pengelola.lepas(t.klien);
+  }
 
   private galat(kode: string, pesan: string, kameraAktif?: GalatLive['kameraAktif']): void {
     try {
@@ -120,10 +155,32 @@ export class SambunganLive {
   async pesan(teks: string): Promise<void> {
     const p = parsePesanKlien(teks);
     if (!p) return this.galat('PESAN_TIDAK_VALID', 'Pesan tidak dikenali.');
-    if (p.t === 'henti') return this.pengelola.henti(this.klien);
+    const no = ++this.urutan;
+    this.niat = p.t === 'henti' ? 'henti' : p.simpangId !== undefined ? 'tile' : 'satu';
+    if (p.t === 'henti') {
+      if (this.tile) return this.lepasTile();
+      return this.pengelola.henti(this.klien);
+    }
+    if (p.simpangId !== undefined) {
+      this.lepasTile();
+      this.pengelola.lepas(this.klien);
+      if (!this.koleksi) return this.galat('SIMPANG_TIDAK_AKTIF', 'Live simpang tidak tersedia.');
+      try {
+        this.tile = this.koleksi().tonton(p.simpangId, p.kameraId, this.klien, this.konteks);
+      } catch (e) {
+        if (e instanceof GalatLive) return this.galat(e.kode, e.message);
+        this.galat('LIVE_GALAT', 'Tampilan kamera simpang tidak bisa dimulai. Coba lagi.');
+      }
+      return;
+    }
+    this.lepasTile();
     try {
       await this.pengelola.mulai(this.klien, p, this.konteks);
+      // Basi: sudah ada pesan lebih baru. Bila niat terakhir bukan satu kamera (tile/henti/tutup), lepas lagi dari
+      // sesi ini. Bila niat terakhir juga satu kamera, `mulai` terbaru yang menentukan (satu entri per klien).
+      if (no !== this.urutan && this.niat !== 'satu') this.pengelola.lepas(this.klien);
     } catch (e) {
+      if (no !== this.urutan) return; // galat permintaan lama tidak dilaporkan
       // Nonton bareng: penonton kamera yang sama bergabung di pengelola; kamera lain ditolak KAMERA_LAIN_AKTIF
       // (pesan menyebut nama/id kamera aktif). SESI_SIBUK hanya untuk balapan mulai/henti.
       if (e instanceof GalatLive && e.kode === 'SESI_SIBUK') return this.galat(e.kode, PESAN_SIBUK);
@@ -133,6 +190,9 @@ export class SambunganLive {
   }
 
   tutup(): void {
+    this.urutan++;
+    this.niat = 'tutup';
+    this.lepasTile();
     this.pengelola.lepas(this.klien);
   }
 }
@@ -180,12 +240,20 @@ function klienBun(ws: ServerWebSocket<DataWsLive>): KlienLive {
 }
 
 /** Handler `websocket` untuk `Bun.serve`. `ambilPengelola` ditunda supaya tes bisa menyuntik pengelola palsu. */
-export function websocketBun(ambilPengelola: () => PengelolaLive): WebSocketHandler<DataWsLive> {
+export function websocketBun(
+  ambilPengelola: () => PengelolaLive,
+  ambilKoleksi: (() => PenontonSimpang) | null = null,
+): WebSocketHandler<DataWsLive> {
   return {
     maxPayloadLength: BATAS_PESAN_BYTE * 2,
     idleTimeout: 60,
     open(ws) {
-      ws.data.sambungan = new SambunganLive(klienBun(ws), ws.data.konteks, ambilPengelola());
+      ws.data.sambungan = new SambunganLive(
+        klienBun(ws),
+        ws.data.konteks,
+        ambilPengelola(),
+        ambilKoleksi,
+      );
     },
     async message(ws, pesan) {
       await ws.data.sambungan?.pesan(typeof pesan === 'string' ? pesan : pesan.toString('utf8'));

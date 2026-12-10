@@ -115,6 +115,39 @@ class KlienJangkar implements KlienLive {
   }
 }
 
+/**
+ * Pembungkus penonton tile (Layar pantau, S6): meneruskan pesan ke sambungan WebSocket asli, tetapi dianggap
+ * putus begitu sewa simpang habis atau simpang berganti. Jadi penonton tile TIDAK memperpanjang hidup live simpang:
+ * sewa tetap hanya diperpanjang `GET /live-simpang`. Tanpa `kirimBiner` (tidak pernah mode mse).
+ */
+class KlienTile implements KlienLive {
+  readonly kirimTeks?: (teks: string) => void;
+  constructor(
+    private readonly asli: KlienLive,
+    private readonly hidup: () => boolean,
+  ) {
+    if (asli.kirimTeks) this.kirimTeks = (t) => asli.kirimTeks?.(t);
+  }
+  kirim(p: PesanServer): void {
+    this.asli.kirim(p);
+  }
+  tutup(): void {
+    this.asli.tutup();
+  }
+  tersambung(): boolean {
+    return this.hidup() && this.asli.tersambung();
+  }
+  sibuk(): boolean {
+    return this.asli.sibuk?.() ?? false;
+  }
+}
+
+/** Hasil `tonton`: pengelola kamera + klien pembungkus (dipakai sambungan untuk melepas). */
+export interface TontonSimpang {
+  pengelola: PengelolaLive;
+  klien: KlienLive;
+}
+
 interface KameraKoleksi {
   kameraId: string;
   arah: string | null;
@@ -245,6 +278,37 @@ export class KoleksiLive {
     for (const k of a.kamera.values())
       if (!k.pengelola.punyaPenonton(k.jangkar)) k.pengelola.tambahPenonton(k.jangkar, a.konteks);
     return true;
+  }
+
+  /**
+   * Penonton tile (Layar pantau, S6) bergabung ke sesi SATU kamera simpang yang SEDANG berjalan. Tidak pernah
+   * memulai sesi atau simpang (itu `POST /live-simpang`), tidak memperpanjang sewa. Melempar GalatLive:
+   * `SIMPANG_TIDAK_AKTIF` (simpang ini tidak sedang dipantau), `KAMERA_BUKAN_SIMPANG` (kamera tidak dipantau di
+   * simpang ini), `KAMERA_BERHENTI` (sesi kamera sudah berhenti).
+   */
+  tonton(
+    simpangId: string,
+    kameraId: string,
+    klien: KlienLive,
+    konteks: KonteksLive,
+  ): TontonSimpang {
+    const a = this.rapikan();
+    // Sewa sudah habis (ekor sebelum sesi berhenti sendiri): jangan terima penonton tile baru.
+    if (!a || a.simpangId !== simpangId || this.sekarang() >= a.sewaSampai)
+      throw new GalatLive(
+        'SIMPANG_TIDAK_AKTIF',
+        'Live simpang ini belum dimulai. Tekan "Mulai live simpang" dulu.',
+      );
+    const k = a.kamera.get(kameraId);
+    if (!k)
+      throw new GalatLive(
+        'KAMERA_BUKAN_SIMPANG',
+        'Kamera ini tidak sedang dipantau di simpang ini.',
+      );
+    const tile = new KlienTile(klien, () => this._aktif === a && this.sekarang() < a.sewaSampai);
+    if (!k.pengelola.tambahPenonton(tile, konteks, { tile: true }))
+      throw new GalatLive('KAMERA_BERHENTI', 'Sesi kamera ini sudah berhenti.');
+    return { pengelola: k.pengelola, klien: tile };
   }
 
   /** Mulai (atau bergabung ke) live simpang. Melempar GalatLive (pesan aman, tanpa alamat). */

@@ -1,7 +1,8 @@
 /**
  * Live simpang (/api/app/live-simpang..., S4 plan simpang). Semua peran yang login (sama seperti live satu kamera):
  *  - `GET /live-simpang`: status koleksi (simpang aktif, kamera, anggaran FPS); memperpanjang sewa simpang aktif
- *    (yang memantau menjaga live tetap hidup). `provider` hanya untuk super-admin.
+ *    (yang memantau menjaga live tetap hidup). `provider` hanya untuk super-admin. `bolehHenti` = peminta boleh
+ *    menghentikan (super-admin atau pemulai; identitas pemulai tidak dikirim). POST mengembalikan bentuk yang sama.
  *  - `POST /live-simpang/:simpangId` body `{ ganti?: boolean, kameraIds?: string[] }`: mulai atau bergabung.
  *    `ganti: true` (mengganti simpang lain yang aktif) hanya untuk super-admin.
  *  - `DELETE /live-simpang/:simpangId`: hentikan seluruh simpang. Hanya super-admin atau pengguna yang memulainya.
@@ -35,6 +36,19 @@ function keGalat(e: unknown, status: Jawab) {
   return status(500, { error: 'Live simpang tidak bisa diproses. Coba lagi.', code: 'LIVE_GALAT' });
 }
 
+/**
+ * Status + `bolehHenti` (S6): true bila ada simpang aktif dan peminta super-admin atau yang memulainya. Identitas
+ * pemulai tidak pernah dikirim.
+ */
+function denganIzin(
+  k: KoleksiLive,
+  a: { role: string; user: { id: string } },
+): ReturnType<KoleksiLive['status']> & { bolehHenti: boolean } {
+  const sa = a.role === ROLES.SUPER_ADMIN;
+  const st = k.status(sa);
+  return { ...st, bolehHenti: st.aktif && (sa || k.pemulai === a.user.id) };
+}
+
 type G = typeof globalThis & { __koleksiLiveApi?: () => KoleksiLive };
 /** Untuk tes: koleksi palsu. */
 export function gantiKoleksiApi(f: (() => KoleksiLive) | null): void {
@@ -55,7 +69,7 @@ export const liveSimpangApi = new Elysia({ prefix: '/live-simpang' })
   .get('/', ({ actor }) => {
     const k = koleksiApi();
     k.perpanjang();
-    return k.status(actor?.role === ROLES.SUPER_ADMIN);
+    return denganIzin(k, actor as NonNullable<typeof actor>);
   })
   .post('/:simpangId', async ({ actor, params, body, request, status }) => {
     const a = actor as NonNullable<typeof actor>;
@@ -68,10 +82,12 @@ export const liveSimpangApi = new Elysia({ prefix: '/live-simpang' })
         code: 'FORBIDDEN',
       });
     try {
-      return await koleksiApi().mulai(params.simpangId, konteksDari(a, request.headers), {
+      const k = koleksiApi();
+      await k.mulai(params.simpangId, konteksDari(a, request.headers), {
         ganti: b.ganti,
         kameraIds: b.kameraIds,
       });
+      return denganIzin(k, a);
     } catch (e) {
       return keGalat(e, status as Jawab);
     }

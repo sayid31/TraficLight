@@ -26,6 +26,8 @@ export default [
     // Tautan lama (menu CCTV digabung ke halaman Kamera): alihkan ke /app.
     route('app/cctv', 'routes/app/cctv.tsx'),
     route('app/pantau', 'routes/app/pantau.tsx'),
+    // Layar pantau per simpang (S6): live semua kaki + ringkasan; semua peran yang login.
+    route('app/pantau/:simpangId', 'routes/app/pantau-simpang.tsx'),
     // Tautan lama (nama fitur dulu "briefing"): alihkan ke /app/pantau.
     route('app/briefing', 'routes/app/briefing-lama.tsx'),
     // Dimatikan (B-ringan SQLite): route('profile', 'routes/app/profile.tsx'),

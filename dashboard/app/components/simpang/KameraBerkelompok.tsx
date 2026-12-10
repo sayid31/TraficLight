@@ -40,14 +40,26 @@ export function KelompokKameraUi({ kelompok }: { kelompok: KelompokKamera }) {
   return (
     <Stack gap="xs">
       {!kelompok.tanpaJudul && (
-        <div>
-          <Title order={5}>{simpang ? simpang.nama : 'Belum masuk simpang'}</Title>
+        <Group justify="space-between" align="flex-start" gap="xs" wrap="wrap">
+          <div>
+            <Title order={5}>{simpang ? simpang.nama : 'Belum masuk simpang'}</Title>
+            {simpang && (
+              <Text size="xs" c="dimmed">
+                {simpang.daerah}
+              </Text>
+            )}
+          </div>
           {simpang && (
-            <Text size="xs" c="dimmed">
-              {simpang.daerah}
-            </Text>
+            <Button
+              component={Link}
+              to={`/app/pantau/${encodeURIComponent(simpang.id)}`}
+              size="xs"
+              variant="light"
+            >
+              Pantau simpang
+            </Button>
           )}
-        </div>
+        </Group>
       )}
       {butir.length > 0 && (
         <>

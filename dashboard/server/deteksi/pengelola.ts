@@ -78,6 +78,29 @@ export interface PendengarFrame {
 
 export const ID_REKAMAN = 'klip-uji';
 export const AMBANG_PERINGATAN_FPS = 3;
+/**
+ * Mode tile (Layar pantau simpang, S6): JPEG kecil dari frame yang SUDAH didekode untuk deteksi (tanpa sambungan
+ * kedua, tanpa menambah deteksi). Lebar maks 480 px, paling cepat satu gambar tiap 500 ms (±2 FPS) per sesi,
+ * pengode terpisah (privasi ditutup di resolusi asli, lalu diperkecil). Hanya di memori, tidak ke disk.
+ */
+export const LEBAR_TILE = 480;
+export const JARAK_TILE_MS = 500;
+const KUALITAS_TILE = 7;
+
+/** Ukuran tile (genap, lebar <= LEBAR_TILE, rasio dipertahankan) untuk frame lebar x tinggi. */
+export function ukuranTile(lebar: number, tinggi: number): { lebar: number; tinggi: number } {
+  if (lebar <= LEBAR_TILE) return { lebar, tinggi };
+  const l = LEBAR_TILE;
+  const t = Math.max(2, Math.round((tinggi * l) / lebar / 2) * 2);
+  return { lebar: l, tinggi: t };
+}
+
+/** Filter ffmpeg tile: privasi (resolusi asli) lalu skala; null bila tidak perlu apa-apa. */
+export function filterTile(privasi: string | null, lebar: number, tinggi: number): string | null {
+  const u = ukuranTile(lebar, tinggi);
+  const skala = u.lebar === lebar && u.tinggi === tinggi ? null : `scale=${u.lebar}:${u.tinggi}`;
+  return [privasi, skala].filter(Boolean).join(',') || null;
+}
 /** Batas byte GOP yang disimpan untuk penonton terlambat; lebih dari ini penonton baru menunggu keyframe. */
 export const BATAS_GOP_BYTE = 8 * 1024 * 1024;
 const PERAN_SUPER_ADMIN = 'super-admin';
@@ -244,6 +267,20 @@ interface Penonton {
   /** Pesan `video` mode `jpeg` sudah dikirim (klien minta `mse` tetapi sesi memakai JPEG). */
   jpegDiumumkan: boolean;
   fragmenDibuang: number;
+  /** Penonton tile (Layar pantau simpang): JPEG kecil ±2 FPS, bukan pesan `frame` resolusi penuh. */
+  tile: boolean;
+}
+
+/** Pengode JPEG per sumber: resolusi penuh (penonton JPEG) dan tile (penonton tile), keduanya dibuat malas. */
+interface PengodeSesi {
+  pengode: PengodeJpeg | null;
+  buat: (() => PengodeJpeg) | null;
+  tile: PengodeJpeg | null;
+  buatTile: (() => PengodeJpeg) | null;
+  /** Lebar tile / lebar frame. */
+  skalaTile: number;
+  ukuranTile: { lebar: number; tinggi: number } | null;
+  tileTerakhirMs: number;
 }
 
 interface Sesi {
@@ -365,10 +402,10 @@ export class PengelolaLive {
    * Tambahkan penonton ke sesi yang SEDANG berjalan (tidak pernah memulai sesi baru). false bila tidak ada sesi atau
    * sesi sedang berhenti. Dipakai koleksi simpang untuk memasang lagi penonton jangkar setelah sewa diperpanjang.
    */
-  tambahPenonton(klien: KlienLive, konteks: KonteksLive): boolean {
+  tambahPenonton(klien: KlienLive, konteks: KonteksLive, opsi: { tile?: boolean } = {}): boolean {
     const s = this.sesi;
     if (!s || s.dihentikan) return false;
-    if (!s.penonton.has(klien)) this.gabung(s, klien, konteks, false);
+    if (!s.penonton.has(klien)) this.gabung(s, klien, konteks, false, opsi.tile === true);
     return true;
   }
 
@@ -661,15 +698,22 @@ export class PengelolaLive {
     );
   }
 
-  private gabung(s: Sesi, klien: KlienLive, konteks: KonteksLive, mintaMse: boolean): void {
+  private gabung(
+    s: Sesi,
+    klien: KlienLive,
+    konteks: KonteksLive,
+    mintaMse: boolean,
+    tile = false,
+  ): void {
     const p: Penonton = {
       klien,
       konteks,
-      mintaMse,
-      mse: mintaMse && s.mse,
+      mintaMse: mintaMse && !tile,
+      mse: mintaMse && !tile && s.mse,
       videoSiap: false,
       jpegDiumumkan: false,
       fragmenDibuang: 0,
+      tile,
     };
     s.penonton.set(klien, p);
     s.penontonMaks = Math.max(s.penontonMaks, s.penonton.size);
@@ -865,6 +909,8 @@ export class PengelolaLive {
       }
       if (!hidup) {
         s.penonton.delete(k);
+        // Penonton tile yang dilepas (mis. sewa simpang habis): beri tahu supaya klien tidak tetap "berjalan".
+        if (p.tile) this.kirimKe(k, this.statusDiam());
         this.dep.log?.('live: penonton terputus', {
           kameraId: s.kameraId,
           penonton: s.penonton.size,
@@ -897,9 +943,14 @@ export class PengelolaLive {
     try {
       while (!s.dihentikan) {
         // Pengode JPEG dibuat hanya bila ada penonton mode JPEG (mode `mse` tanpa penonton JPEG: tanpa encode).
-        const jpeg: { pengode: PengodeJpeg | null; buat: (() => PengodeJpeg) | null } = {
+        const jpeg: PengodeSesi = {
           pengode: null,
           buat: null,
+          tile: null,
+          buatTile: null,
+          skalaTile: 1,
+          ukuranTile: null,
+          tileTerakhirMs: 0,
         };
         let sumber: SumberVideo | null = null;
         let tuntas = false;
@@ -958,6 +1009,16 @@ export class PengelolaLive {
           s.ukuran = { lebar, tinggi };
           if (!buatMse) for (const p of s.penonton.values()) this.umumkanJpeg(s, p);
           jpeg.buat = () => this.dep.fabrikPengode({ lebar, tinggi, filter });
+          const ut = ukuranTile(lebar, tinggi);
+          jpeg.ukuranTile = ut;
+          jpeg.skalaTile = ut.lebar / lebar;
+          jpeg.buatTile = () =>
+            this.dep.fabrikPengode({
+              lebar,
+              tinggi,
+              filter: filterTile(filter, lebar, tinggi),
+              kualitas: KUALITAS_TILE,
+            });
           const latar = konfig
             ? await this.dep.muatLatar(s.kameraId, s.sumber, lebar, tinggi)
             : null;
@@ -1005,6 +1066,7 @@ export class PengelolaLive {
           }
         } finally {
           jpeg.pengode?.tutup();
+          jpeg.tile?.tutup();
           s.sumberAktif = null;
           await sumber?.tutup().catch(() => {});
         }
@@ -1026,11 +1088,39 @@ export class PengelolaLive {
     }
   }
 
+  /**
+   * Encode tile; galat TIDAK menggagalkan sesi kamera (deteksi tetap jalan): dicatat aman, pengode tile ditutup,
+   * dan `buatTile` dikosongkan supaya tidak dicoba tiap frame. Pengode dibuat lagi saat sumber tersambung ulang.
+   */
+  private async kodeTile(
+    s: Sesi,
+    jpeg: PengodeSesi,
+    pengode: PengodeJpeg,
+    rgb: Uint8Array,
+  ): Promise<Uint8Array | null> {
+    try {
+      return await pengode.kode(rgb);
+    } catch (e) {
+      this.dep.log?.('live: pengode tile gagal, tile dimatikan', {
+        kameraId: s.kameraId,
+        galat: this.aman(s, e),
+      });
+      try {
+        pengode.tutup();
+      } catch {
+        /* abaikan */
+      }
+      if (jpeg.tile === pengode) jpeg.tile = null;
+      jpeg.buatTile = null;
+      return null;
+    }
+  }
+
   private async prosesFrame(
     s: Sesi,
     sumber: SumberVideo,
     detektor: Detektor,
-    jpeg: { pengode: PengodeJpeg | null; buat: (() => PengodeJpeg) | null },
+    jpeg: PengodeSesi,
     mesin: MesinLalin | null,
     pelacak: ByteTrack,
     adaPenanda: boolean,
@@ -1060,15 +1150,33 @@ export class PengelolaLive {
         }
       }
       let butuhJpeg = false;
-      for (const p of s.penonton.values()) if (!p.mse && !this.sibuk(p)) butuhJpeg = true;
+      let butuhTile = false;
+      let adaTile = false;
+      const waktuTile = this.sekarang() - jpeg.tileTerakhirMs >= JARAK_TILE_MS;
+      for (const p of s.penonton.values()) {
+        if (p.tile) adaTile = true;
+        if (this.sibuk(p)) continue;
+        if (p.tile) butuhTile ||= waktuTile;
+        else if (!p.mse) butuhJpeg = true;
+      }
+      // Penonton tile terakhir pergi: tutup ffmpeg tile (dibuat lagi saat ada penonton tile baru).
+      if (!adaTile && jpeg.tile) {
+        jpeg.tile.tutup();
+        jpeg.tile = null;
+      }
       if (butuhJpeg && !jpeg.pengode && jpeg.buat) jpeg.pengode = jpeg.buat();
+      if (butuhTile && !jpeg.tile && jpeg.buatTile) jpeg.tile = jpeg.buatTile();
       const pengode = butuhJpeg ? jpeg.pengode : null;
+      const pengodeTile = butuhTile ? jpeg.tile : null;
+      if (pengodeTile) jpeg.tileTerakhirMs = this.sekarang();
       let det: Awaited<ReturnType<Detektor['deteksi']>>;
       let gambar: Uint8Array | null;
+      let gambarTile: Uint8Array | null;
       try {
-        [det, gambar] = await Promise.all([
+        [det, gambar, gambarTile] = await Promise.all([
           detektor.deteksi(f.data, f.lebar, f.tinggi),
           pengode ? pengode.kode(f.data) : Promise.resolve(null),
+          pengodeTile ? this.kodeTile(s, jpeg, pengodeTile, f.data) : Promise.resolve(null),
         ]);
       } catch (e) {
         // Detektor bersama membuang frame lama yang tergantikan frame lebih baru: lewati frame ini saja.
@@ -1173,7 +1281,36 @@ export class PengelolaLive {
               this.sekarang() - (s.sumber === 'rekaman' ? mulaiTerakhir : f.diterimaMs),
             ),
           },
-          (p) => !p.mse && siap(p),
+          (p) => !p.mse && !p.tile && siap(p),
+        );
+      }
+      if (gambarTile && jpeg.ukuranTile) {
+        // Tile: koordinat kotak diskalakan ke ukuran gambar tile (kontrak: piksel JPEG yang dikirim).
+        const k = jpeg.skalaTile;
+        this.siarkan(
+          s,
+          {
+            t: 'frame',
+            seq: s.seq,
+            pts: Math.round(f.pts * 1000) / 1000,
+            lebar: jpeg.ukuranTile.lebar,
+            tinggi: jpeg.ukuranTile.tinggi,
+            jpegBase64: Buffer.from(gambarTile).toString('base64'),
+            kotak:
+              k === 1
+                ? kotak
+                : kotak.map((b) => ({
+                    ...b,
+                    x1: round1(b.x1 * k),
+                    y1: round1(b.y1 * k),
+                    x2: round1(b.x2 * k),
+                    y2: round1(b.y2 * k),
+                  })),
+            hitungan,
+            fps: this.ukurFps(s).fps,
+            latensiMs: Math.max(0, this.sekarang() - f.diterimaMs),
+          },
+          (p) => p.tile && siap(p),
         );
       }
       if (s.mse) {
@@ -1189,7 +1326,7 @@ export class PengelolaLive {
             fps: this.ukurFps(s).fps,
             latensiMs: Math.max(0, this.sekarang() - f.diterimaMs),
           },
-          (p) => p.mse && siap(p),
+          (p) => p.mse && !p.tile && siap(p),
         );
         const st = (sumber as Partial<SumberMse>).statistik?.();
         if (st && s.seq > 0 && s.seq % 100 === 0)
