@@ -1,0 +1,96 @@
+/**
+ * Live simpang (/api/app/live-simpang..., S4 plan simpang). Semua peran yang login (sama seperti live satu kamera):
+ *  - `GET /live-simpang`: status koleksi (simpang aktif, kamera, anggaran FPS); memperpanjang sewa simpang aktif
+ *    (yang memantau menjaga live tetap hidup). `provider` hanya untuk super-admin.
+ *  - `POST /live-simpang/:simpangId` body `{ ganti?: boolean, kameraIds?: string[] }`: mulai atau bergabung.
+ *    `ganti: true` (mengganti simpang lain yang aktif) hanya untuk super-admin.
+ *  - `DELETE /live-simpang/:simpangId`: hentikan seluruh simpang. Hanya super-admin atau pengguna yang memulainya.
+ * Galat `{ error, code }` tanpa alamat CCTV. Body `unknown`, validasi manual. `no-store`.
+ */
+import { Elysia } from 'elysia';
+import { konteksDari } from '../deteksi/gerbang-live';
+import { koleksiLive } from '../deteksi/koleksi-bawaan';
+import type { KoleksiLive } from '../deteksi/koleksi-live';
+import { GalatLive } from '../deteksi/pengelola';
+import { resolveActor } from '../guard';
+import { logger } from '../logger';
+import { ROLES } from '../permissions';
+
+type Jawab = (kode: number, isi: { error: string; code: string }) => unknown;
+
+/** Status HTTP untuk kode GalatLive. */
+export function statusGalatLive(kode: string): number {
+  if (kode === 'SIMPANG_TIDAK_ADA') return 404;
+  if (kode === 'HOST_DILARANG' || kode === 'FORBIDDEN') return 403;
+  if (kode.endsWith('_TIDAK_VALID') || kode === 'KAMERA_BUKAN_SIMPANG') return 400;
+  if (kode === 'MODEL_TIDAK_ADA') return 503;
+  if (kode === 'SIMPANG_TANPA_KAMERA') return 422;
+  return 409; // *_AKTIF, SESI_SIBUK, SERVER_SIBUK, KAMERA_SIBUK, BATAS_KAMERA
+}
+
+function keGalat(e: unknown, status: Jawab) {
+  if (e instanceof GalatLive)
+    return status(statusGalatLive(e.kode), { error: e.message, code: e.kode });
+  logger.error({ galat: e instanceof Error ? e.name : 'galat' }, 'live simpang: galat tak terduga');
+  return status(500, { error: 'Live simpang tidak bisa diproses. Coba lagi.', code: 'LIVE_GALAT' });
+}
+
+type G = typeof globalThis & { __koleksiLiveApi?: () => KoleksiLive };
+/** Untuk tes: koleksi palsu. */
+export function gantiKoleksiApi(f: (() => KoleksiLive) | null): void {
+  (globalThis as G).__koleksiLiveApi = f ?? undefined;
+}
+const koleksi = (): KoleksiLive => (globalThis as G).__koleksiLiveApi?.() ?? koleksiLive();
+
+export const liveSimpangApi = new Elysia({ prefix: '/live-simpang' })
+  .derive(async ({ request }) => ({ actor: await resolveActor(request) }))
+  .onBeforeHandle(({ actor, status }) => {
+    if (!actor)
+      return status(401, { error: 'Silakan masuk terlebih dahulu.', code: 'UNAUTHORIZED' });
+  })
+  .onBeforeHandle(({ set }) => {
+    set.headers['cache-control'] = 'no-store';
+  })
+  .get('/', ({ actor }) => {
+    const k = koleksi();
+    k.perpanjang();
+    return k.status(actor?.role === ROLES.SUPER_ADMIN);
+  })
+  .post('/:simpangId', async ({ actor, params, body, request, status }) => {
+    const a = actor as NonNullable<typeof actor>;
+    const b = (body ?? {}) as Record<string, unknown>;
+    if (typeof b !== 'object' || Array.isArray(b))
+      return status(400, { error: 'Data tidak valid.', code: 'DATA_TIDAK_VALID' });
+    if (b.ganti === true && a.role !== ROLES.SUPER_ADMIN)
+      return status(403, {
+        error: 'Hanya pengelola (super-admin) yang boleh mengganti simpang yang sedang dipantau.',
+        code: 'FORBIDDEN',
+      });
+    try {
+      return await koleksi().mulai(params.simpangId, konteksDari(a, request.headers), {
+        ganti: b.ganti,
+        kameraIds: b.kameraIds,
+      });
+    } catch (e) {
+      return keGalat(e, status as Jawab);
+    }
+  })
+  .delete('/:simpangId', async ({ actor, params, status }) => {
+    const a = actor as NonNullable<typeof actor>;
+    const k = koleksi();
+    const aktif = k.aktif;
+    if (!aktif || aktif.simpangId !== params.simpangId)
+      return status(404, { error: 'Simpang ini tidak sedang dipantau.', code: 'TIDAK_AKTIF' });
+    if (a.role !== ROLES.SUPER_ADMIN && k.pemulai !== a.user.id)
+      return status(403, {
+        error:
+          'Hanya pengelola (super-admin) atau yang memulai yang boleh menghentikan live simpang.',
+        code: 'FORBIDDEN',
+      });
+    try {
+      await k.henti(params.simpangId);
+      return { ok: true };
+    } catch (e) {
+      return keGalat(e, status as Jawab);
+    }
+  });

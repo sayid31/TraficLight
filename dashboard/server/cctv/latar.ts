@@ -540,7 +540,10 @@ export interface DepLatar {
   dengarFrame(kameraId: string, p: PendengarFrameLatar): (() => void) | null;
   /** Kunci satu-kamera global (`kunci-kamera.ts`). */
   kunciAktif(): string | null;
-  setKunci(id: string | null): void;
+  /** false = kunci tidak diambil (mis. live simpang memegang kamera); pembuatan latar ditolak. */
+  setKunci(id: string | null): boolean | undefined;
+  /** Opsional: ada kamera yang dipegang live simpang (kunci bergrup). true = pembuatan latar ditolak. */
+  simpangAktif?(): boolean;
   /** Kamera yang sedang diambil snapshot-nya, atau null. */
   snapshotAktif(): string | null;
   /** Sambungan sendiri sementara (rgb24, laju rendah). `rahasia` = turunan alamat untuk penyamaran. */
@@ -550,6 +553,11 @@ export interface DepLatar {
   ): { sumber: SumberVideo; rahasia: readonly string[] };
   /** Area privasi; melempar bila berkas rusak (pembuatan ditolak). */
   privasi(kameraId: string): AreaPrivasi | null;
+  /**
+   * Opsional: validasi ulang alamat kamera (SSRF, kamera asal UI) SEBELUM sambungan sendiri dibuka (ffmpeg).
+   * Melempar bila tidak diizinkan; pembuatan latar gagal `HOST_DILARANG` tanpa alamat.
+   */
+  validasiAlamat?(kameraId: string): Promise<void>;
   audit?(e: {
     kameraId: string;
     hasil: 'selesai' | 'gagal' | 'dibatalkan';
@@ -671,6 +679,13 @@ export class PembuatLatar {
         'Konfigurasi area privasi kamera ini tidak valid, sehingga gambar latar tidak dibuat.',
       );
     }
+    // Live simpang memegang kamera (kunci bergrup): latar ditolak untuk kamera mana pun (tanpa sambungan tambahan).
+    if (this.dep.simpangAktif?.())
+      throw new GalatCctv(
+        409,
+        'KAMERA_SIBUK',
+        'Live simpang sedang berjalan. Hentikan live simpang dulu, lalu buat gambar latar.',
+      );
     const sesi = this.dep.sesiLive();
     let mode: ModeLatar;
     if (sesi && sesi.sumber === 'cctv') {
@@ -697,7 +712,13 @@ export class PembuatLatar {
           'Satu kamera sedang diambil gambarnya. Tunggu beberapa detik, lalu coba lagi.',
         );
       mode = 'sambungan-sendiri';
-      this.dep.setKunci(kameraId); // dipegang selama sambungan sendiri
+      // dipegang selama sambungan sendiri
+      if (this.dep.setKunci(kameraId) === false)
+        throw new GalatCctv(
+          409,
+          'KAMERA_SIBUK',
+          'Kamera sedang dipakai live simpang. Tunggu sampai selesai, lalu coba lagi.',
+        );
     }
     const mulaiMs = this.sekarang();
     const t: Tugas = {
@@ -780,6 +801,14 @@ export class PembuatLatar {
       } else {
         // laju ambil: cukup untuk jadwal sampel, tidak kurang dari 1 fps (supaya frame selalu segar)
         const fps = Math.max(1, Math.min(5, Math.ceil(this.o.frame / (this.o.durasiMs / 1000))));
+        if (this.dep.validasiAlamat) {
+          try {
+            await this.dep.validasiAlamat(id);
+          } catch {
+            throw new GalatCctv(403, 'HOST_DILARANG', 'Alamat kamera ini tidak diizinkan.');
+          }
+          if (t.batal) return;
+        }
         const b = this.dep.bukaSumber(id, fps);
         sumber = b.sumber;
         rahasia = b.rahasia;

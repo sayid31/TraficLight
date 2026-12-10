@@ -177,7 +177,7 @@ export function klasifikasiGalat(stderr: string): AlasanGagal {
   return { alasan: 'TIDAK_ADA_DATA', teks: 'tidak ada data dari kamera' };
 }
 
-export type KodeRekam = 'REKAM_GAGAL' | 'FFMPEG_TIDAK_ADA' | null;
+export type KodeRekam = 'REKAM_GAGAL' | 'FFMPEG_TIDAK_ADA' | 'HOST_DILARANG' | null;
 
 export interface StatusTugas {
   jenis: 'rekam';
@@ -206,6 +206,11 @@ export interface DepRekam {
   dir: string;
   /** RAHASIA: alamat sumber untuk id kamera; null = tidak tersedia. */
   urlUntuk(kameraId: string): string | null;
+  /**
+   * Opsional: validasi ulang alamat kamera (SSRF, kamera asal UI) sebelum ffmpeg dijalankan. Melempar bila tidak
+   * diizinkan; rekaman gagal `HOST_DILARANG` (tanpa alamat).
+   */
+  validasiAlamat?(kameraId: string): Promise<void>;
   /** Lokasi kamera untuk nama klip; null = kamera tidak ada di daftar. */
   lokasi(kameraId: string): string | null;
   /** Area privasi kamera; melempar `GalatCctv` bila berkas rusak (rekam ditolak, tutup bukan lolos). */
@@ -384,17 +389,19 @@ export class PerekamKlip {
       durasiDetik,
       gt: hitunganManual,
     });
-    this.dep.audit?.({
-      aksi: 'rekam',
-      konteks,
-      meta: {
-        kameraId,
-        nama: a.status.nama,
-        durasiDetik,
-        hitunganManual,
-        privasi: privasi !== null,
-      },
-    });
+    // Audit ditulis setelah alamat lolos validasi ulang (tanpa validasi: langsung, sinkron seperti sebelumnya).
+    const auditRekam = () =>
+      this.dep.audit?.({
+        aksi: 'rekam',
+        konteks,
+        meta: {
+          kameraId,
+          nama: a.status.nama,
+          durasiDetik,
+          hitunganManual,
+          privasi: privasi !== null,
+        },
+      });
     const status = { ...a.status };
     a.selesai = this.jalankan(
       a,
@@ -402,6 +409,7 @@ export class PerekamKlip {
       filterPrivasi(privasi),
       Math.max(0, kuota.sisaByte),
       privasi !== null,
+      auditRekam,
     ).finally(() => {
       lepasKunci(PEMILIK_REKAM);
       const akhir = this.status();
@@ -451,6 +459,7 @@ export class PerekamKlip {
     filter: string | null,
     sisaByte: number,
     adaPrivasi: boolean,
+    auditRekam: () => void = () => {},
   ): Promise<void> {
     const { dir } = this.dep;
     const nama = a.status.nama;
@@ -459,6 +468,23 @@ export class PerekamKlip {
       for (const f of [a.ts, mp4Sementara]) rmSync(f, { force: true });
     };
     try {
+      if (this.dep.validasiAlamat) {
+        try {
+          await this.dep.validasiAlamat(a.status.kameraId);
+        } catch {
+          this.gagal(a, 'HOST_DILARANG', 'Alamat kamera ini tidak diizinkan.');
+          hapusSementara();
+          return;
+        }
+        // Dibatalkan selagi validasi berjalan: jangan jalankan ffmpeg.
+        if (a.batal) {
+          hapusSementara();
+          a.status.keadaan = 'dibatalkan';
+          this.dep.log?.('latih: rekam dibatalkan', { nama });
+          return;
+        }
+      }
+      auditRekam();
       const biner = this.dep.ffmpeg();
       const ukuranTsSaatIni = (): number => {
         try {

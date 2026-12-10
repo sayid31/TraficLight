@@ -24,7 +24,9 @@ bun run dev          # http://localhost:3005 ; basis data dibuat otomatis di sto
 ```
 
 Sumber daftar kamera: salin `urlcctv.contoh.csv` (root repo) menjadi `urlcctv.csv` dan isi sendiri; berkas itu tidak ada di repo karena memuat alamat stream.
-Super-admin juga bisa menambah CCTV lewat API (`/api/app/cctv/tambahan`, tabel `cctv_tambahan`). Alamatnya disimpan polos di basis data (`storage/app.db`, tidak masuk git), setingkat `urlcctv.csv`, tidak pernah ikut respons, log, atau audit, dan divalidasi anti-SSRF (hanya http/https publik).
+Super-admin juga bisa menambah CCTV lewat API (`/api/app/cctv/tambahan`, tabel `cctv_tambahan`). Alamatnya disimpan polos di basis data (`storage/app.db`, tidak masuk git), setingkat `urlcctv.csv`, tidak pernah ikut respons, log, atau audit, dan divalidasi anti-SSRF (hanya http/https publik). Alamat itu divalidasi ulang sebelum ffmpeg dibuka untuk live, live simpang, gambar latar, dan rekam klip latih.
+
+**Live simpang** (S4, 10 Des 2026; belum diuji dengan CCTV nyata): `GET /api/app/live-simpang` (status, memperpanjang sewa 2 menit), `POST /api/app/live-simpang/:simpangId` (mulai/bergabung; body opsional `{ ganti, kameraIds }`, `ganti` hanya super-admin), `DELETE /api/app/live-simpang/:simpangId` (super-admin atau pemulai). Hanya satu simpang aktif; kaki berarah saja (PTZ tanpa arah tidak), maks `DETEKSI_KAMERA_MAKS` (bawaan DML 4, CPU 1). Inferensi dibagi lewat kolam Worker ONNX bersama (DML 2, CPU 1; Worker DML mati = kolam dibuat ulang di CPU), FPS total `DETEKSI_FPS_TOTAL` (bawaan DML 20, CPU 4) dibagi rata per kamera. Selama live simpang berjalan, live satu kamera ditolak (`SIMPANG_AKTIF`) dan sebaliknya (`LIVE_KAMERA_AKTIF`). Tanpa polling status selama ±2,5 menit, live simpang berhenti sendiri.
 
 **Basis data = SQLite** (`storage/app.db`, diubah lewat env `DATABASE_FILE`; `storage/` diabaikan git). Migrasi
 (`server/db/migrations`) dijalankan otomatis saat server mulai. Tidak ada PostgreSQL/RustFS dan tidak ada unduhan

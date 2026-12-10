@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AUDIT_ACTIONS, audit } from '../audit';
 import { Hls } from '../deteksi/hls';
-import { kameraLiveAktif, setKameraLiveAktif } from '../deteksi/kunci-kamera';
+import { adaKunciGrup, kameraLiveAktif, setKameraLiveAktif } from '../deteksi/kunci-kamera';
 import { pengelolaLive } from '../deteksi/pengelola-bawaan';
 import { logger } from '../logger';
 import { type DepLatar, PembuatLatar } from './latar';
@@ -36,6 +36,7 @@ export function buatDepLatar(): DepLatar {
     dengarFrame: (id, p) => pengelolaLive().dengarFrame(id, p),
     kunciAktif: kameraLiveAktif,
     setKunci: setKameraLiveAktif,
+    simpangAktif: adaKunciGrup,
     snapshotAktif: () => layananCctv().snapshot.kameraAktif,
     bukaSumber(id, fpsMaks) {
       const url = layananCctv().daftar.urlUntuk(id);
@@ -53,6 +54,8 @@ export function buatDepLatar(): DepLatar {
       };
     },
     privasi: (id) => bacaPrivasi(jalurPrivasi(), id),
+    // SSRF: alamat kamera asal UI divalidasi ulang sebelum ffmpeg (sisa temuan review S2).
+    validasiAlamat: (id) => layananCctv().pastikanAlamatAman(id),
     audit(e) {
       void audit({
         actor: e.konteks.actor,

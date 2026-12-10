@@ -13,6 +13,7 @@ import { GalatCctv } from '../cctv/galat';
 import { dimensiJpeg } from '../cctv/snapshot';
 import type { Detektor } from '../deteksi/detektor';
 import { jalurFfmpeg } from '../deteksi/ffmpeg';
+import { adaLiveAktif } from '../deteksi/live-aktif';
 import { detektorUntuk } from '../deteksi/pengelola-bawaan';
 import { gerbangBerat, pesanGerbang } from '../deteksi/tugas-berat';
 import { logger } from '../logger';
@@ -324,10 +325,7 @@ export function pralabelBawaan(): Pralabel {
     idModel: () => modelAktif().id,
     gerbangDipegang: () => gerbangBerat() !== null,
     dekode: dekodeFfmpeg,
-    liveAktif: () => {
-      const l = (globalThis as { __pengelolaLive?: { aktif: unknown } | null }).__pengelolaLive;
-      return Boolean(l?.aktif);
-    },
+    liveAktif: adaLiveAktif, // live satu kamera ATAU live simpang
     log: (p, m) => logger.info(m ?? {}, p),
   });
   return g.__pralabel;

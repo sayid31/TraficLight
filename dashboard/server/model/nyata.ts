@@ -8,6 +8,8 @@ import { AUDIT_ACTIONS, type AuditAction, audit } from '../audit';
 import { muatLatarCctv } from '../cctv/latar';
 import { BerkasVideo } from '../deteksi/berkas';
 import { probeStderr } from '../deteksi/ffmpeg';
+import { koleksiLive } from '../deteksi/koleksi-bawaan';
+import { adaLiveAktif, liveSimpangAktif } from '../deteksi/live-aktif';
 import { ID_REKAMAN } from '../deteksi/pengelola';
 import {
   detektorUntuk,
@@ -115,8 +117,10 @@ export function buatLayananModelNyata(): LayananModel {
     pemeriksa: (jalur, sinyal) => periksaOnnxSubproses(jalur, { sinyal }),
     fabrikDetektor: (m) => detektorUntuk(m, k.thread, 0.1),
     bukaKlip: bukaKlipNyata,
-    liveAktif: () => Boolean(g.__pengelolaLive?.aktif),
-    mulaiUlangLive: (antara) => pengelolaLive().mulaiUlang(antara),
+    liveAktif: adaLiveAktif, // live satu kamera ATAU live simpang
+    // Live simpang aktif: semua kameranya dimulai ulang dengan model baru; selain itu live satu kamera.
+    mulaiUlangLive: (antara) =>
+      liveSimpangAktif() ? koleksiLive().mulaiUlang(antara) : pengelolaLive().mulaiUlang(antara),
     pralabelSibuk: () => Boolean(g.__pralabel?.berjalan),
     tutupPralabel: async () => {
       const p = g.__pralabel;

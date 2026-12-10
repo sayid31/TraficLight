@@ -55,7 +55,7 @@ import type {
 import {
   ambilKunci,
   bisaAmbilKunci,
-  kameraLiveAktif,
+  kameraDipegang,
   lepasKunci,
   PEMILIK_LIVE,
 } from './kunci-kamera';
@@ -148,6 +148,11 @@ export interface SumberMseDibuat {
 }
 
 export interface DepPengelola {
+  /**
+   * Opsional: pemeriksaan paling awal (sebelum kunci kamera), mis. mode satu kamera ditolak selagi live simpang
+   * berjalan. Melempar GalatLive. Sinkron.
+   */
+  periksaAwal?(kameraId: string, sumber: SumberLive): void;
   /** Melempar GalatLive bila kamera/sumber tidak sah atau sedang dipakai. Sinkron. */
   periksa(kameraId: string, sumber: SumberLive): void;
   /** Opsional: validasi ulang alamat kamera sebelum diberikan ke ffmpeg; melempar GalatLive (fatal untuk sesi). */
@@ -202,6 +207,13 @@ export interface OpsiPengelola {
   dedup?: boolean;
   /** Ambang antrean input-output dan kotak terkunci (`server/lalin/antrean-io.ts`; bawaan modul itu). */
   antreanIo?: { io?: Partial<OpsiAntreanIo>; kunci?: Partial<OpsiKunci> };
+  /** Pemilik dan grup kunci kamera (bawaan `live` tanpa grup = mode satu kamera; simpang: per kamera + grup). */
+  kunci?: { pemilik: string; grup?: string | null };
+  /**
+   * Batas FPS dinamis (anggaran `DETEKSI_FPS_TOTAL` dibagi kamera aktif, S4), dibaca ulang tiap frame. Hasil
+   * dibatasi `fpsMaks` dan minimal 0,5. Tidak ada = `fpsMaks` tetap (mode satu kamera, perilaku lama).
+   */
+  fpsMaksDinamis?: () => number;
 }
 
 /** Hitungan masuk/keluar kumulatif per kelas (satu mesin, atau dasar dari mesin-mesin sebelumnya dalam sesi). */
@@ -210,7 +222,9 @@ export interface Kumulatif {
   keluar: Record<string, number>;
 }
 
-type AlasanHenti =
+export type AlasanHenti =
+  | 'henti-simpang'
+  | 'ganti-simpang'
   | 'klien-henti'
   | 'tanpa-klien'
   | 'ganti-kamera'
@@ -278,6 +292,8 @@ interface Sesi {
   /** Fps terukur sesi live (cctv) yang dipakai mesin untuk jendela "menunggu"; null = belum diukur. */
   fpsPakai: number | null;
   bingkaiFps: number;
+  /** Penyedia inferensi aktual (dari detektor setelah dimuat); hanya dikirim ke super-admin. */
+  provider?: 'cpu' | 'dml';
   bangun: (() => void) | null;
   timer: ReturnType<typeof setInterval> | null;
   selesai: Promise<void>;
@@ -306,6 +322,9 @@ export class PengelolaLive {
   private readonly sekarang: () => number;
   private readonly dedup: boolean;
   private readonly opsiIo: NonNullable<OpsiPengelola['antreanIo']>;
+  private readonly pemilikKunci: string;
+  private readonly grupKunci: string | null;
+  private readonly fpsMaksDinamis: (() => number) | null;
 
   constructor(
     private readonly dep: DepPengelola,
@@ -320,6 +339,42 @@ export class PengelolaLive {
     this.sekarang = o.sekarang ?? Date.now;
     this.dedup = o.dedup ?? true;
     this.opsiIo = o.antreanIo ?? {};
+    this.pemilikKunci = o.kunci?.pemilik ?? PEMILIK_LIVE;
+    this.grupKunci = o.kunci?.grup ?? null;
+    this.fpsMaksDinamis = o.fpsMaksDinamis ?? null;
+  }
+
+  /** Batas FPS saat ini: `fpsMaks`, atau anggaran dinamis (dibatasi `fpsMaks`, minimal 0,5). */
+  fpsBatas(): number {
+    if (!this.fpsMaksDinamis) return this.fpsMaks;
+    let v: number;
+    try {
+      v = this.fpsMaksDinamis();
+    } catch {
+      return this.fpsMaks;
+    }
+    return Number.isFinite(v) && v > 0 ? Math.max(0.5, Math.min(this.fpsMaks, v)) : this.fpsMaks;
+  }
+
+  /** `klien` sedang menjadi penonton sesi aktif. */
+  punyaPenonton(klien: KlienLive): boolean {
+    return this.sesi?.penonton.has(klien) ?? false;
+  }
+
+  /**
+   * Tambahkan penonton ke sesi yang SEDANG berjalan (tidak pernah memulai sesi baru). false bila tidak ada sesi atau
+   * sesi sedang berhenti. Dipakai koleksi simpang untuk memasang lagi penonton jangkar setelah sewa diperpanjang.
+   */
+  tambahPenonton(klien: KlienLive, konteks: KonteksLive): boolean {
+    const s = this.sesi;
+    if (!s || s.dihentikan) return false;
+    if (!s.penonton.has(klien)) this.gabung(s, klien, konteks, false);
+    return true;
+  }
+
+  /** Penyedia inferensi aktual sesi (setelah model dimuat), atau undefined. */
+  get provider(): 'cpu' | 'dml' | undefined {
+    return this.sesi?.provider;
   }
 
   /** Ada sesi (berjalan atau sedang berhenti). */
@@ -408,15 +463,19 @@ export class PengelolaLive {
       throw this.galatKameraLain(s, superAdmin);
     }
     try {
+      this.dep.periksaAwal?.(kameraId, sumber);
       // Kamera yang sama dengan pemegang lain (mis. rekaman klip latih) boleh; kamera lain ditolak.
-      if (sumber === 'cctv' && !bisaAmbilKunci(kameraId, PEMILIK_LIVE))
+      if (sumber === 'cctv' && !bisaAmbilKunci(kameraId, this.pemilikKunci, this.grupKunci))
         throw new GalatLive('SESI_SIBUK', 'Satu kamera sedang dipakai. Tunggu sesi itu selesai.');
       this.dep.periksa(kameraId, sumber);
     } catch (e) {
       for (const p of pindahan) this.kirimKe(p.klien, this.statusDiam());
       throw e;
     }
-    if (sumber === 'cctv') ambilKunci(kameraId, PEMILIK_LIVE);
+    if (sumber === 'cctv' && !ambilKunci(kameraId, this.pemilikKunci, this.grupKunci)) {
+      for (const p of pindahan) this.kirimKe(p.klien, this.statusDiam());
+      throw new GalatLive('SESI_SIBUK', 'Satu kamera sedang dipakai. Tunggu sesi itu selesai.');
+    }
 
     let nama: string | null = null;
     try {
@@ -499,10 +558,10 @@ export class PengelolaLive {
   }
 
   /** Hentikan sesi bila ada dan tunggu pembersihan selesai (tes, penutupan server). */
-  async tutupSemua(): Promise<void> {
+  async tutupSemua(alasan: AlasanHenti = 'tutup-server'): Promise<void> {
     const s = this.sesi;
     if (!s) return;
-    this.berhenti(s, 'tutup-server');
+    this.berhenti(s, alasan);
     await s.selesai;
   }
 
@@ -743,7 +802,7 @@ export class PengelolaLive {
     s.bingkaiFps++;
     if (s.bingkaiFps % 15 !== 0) return;
     if (s.pertamaMs === null || this.sekarang() - s.pertamaMs < 3000) return;
-    const fps = Math.min(this.ukurFps(s).fps, this.fpsMaks);
+    const fps = Math.min(this.ukurFps(s).fps, this.fpsBatas());
     if (!(fps > 0)) return;
     if (s.fpsPakai !== null && Math.abs(fps - s.fpsPakai) / s.fpsPakai < 0.2) return;
     s.fpsPakai = fps;
@@ -767,8 +826,16 @@ export class PengelolaLive {
     };
   }
 
+  /** Status ke semua penonton; `provider` (bila diketahui) HANYA ke penonton super-admin. */
   private kirimStatus(s: Sesi): void {
-    this.siarkan(s, this.pesanStatus(s));
+    const st = this.pesanStatus(s);
+    if (!s.provider) {
+      this.siarkan(s, st);
+      return;
+    }
+    const superAdmin = (p: Penonton) => p.konteks.actor?.role === PERAN_SUPER_ADMIN;
+    this.siarkan(s, { ...st, provider: s.provider } as PesanServer, superAdmin);
+    this.siarkan(s, st, (p) => !superAdmin(p));
   }
 
   private setKeadaan(s: Sesi, k: KeadaanLive, pesan?: string): void {
@@ -847,6 +914,7 @@ export class PengelolaLive {
               throw new GalatLive('MODEL_GAGAL', 'Model deteksi tidak bisa dimuat di server.');
             }
             detektor = d;
+            s.provider = d.provider;
           }
           const konfig = this.dep.muatPenanda(s.kameraId);
           // Penanda versi aktif ke semua penonton (sesi mulai dan setiap sumber tersambung ulang).
@@ -866,6 +934,8 @@ export class PengelolaLive {
           const buatMse = s.mse ? this.dep.buatSumberMse : undefined;
           let dibuat: SumberDibuat | SumberMseDibuat;
           if (buatMse) {
+            // Sumber dibuka pada batas `fpsMaks` (bukan anggaran dinamis): anggaran bisa naik selama sesi, dan
+            // laju sebenarnya diatur pacing tiap frame (frame berlebih dibuang antrean 'terbaru').
             dibuat = buatMse.call(this.dep, s.kameraId, s.sumber, this.fpsMaks, filter);
             sumber = dibuat.sumber;
             s.sumberAktif = sumber;
@@ -968,10 +1038,11 @@ export class PengelolaLive {
     lapis: LapisAntrean | null = null,
     statusKotak: PelacakStatusKotak | null = null,
   ): Promise<void> {
-    const jarak = 1000 / this.fpsMaks;
     let mulaiTerakhir = 0;
     const it = sumber.bingkai()[Symbol.asyncIterator]();
     while (!s.dihentikan) {
+      // Anggaran FPS bisa berubah selama sesi (jumlah kamera simpang, kolam pindah ke CPU): dibaca tiap frame.
+      const jarak = 1000 / this.fpsBatas();
       // pacing: tunggu dulu baru ambil, supaya yang diambil adalah frame TERBARU (yang lama sudah dibuang antrean)
       const tunggu = mulaiTerakhir + jarak - this.sekarang();
       if (tunggu > 1) await this.tidur(s, tunggu);
@@ -992,11 +1063,23 @@ export class PengelolaLive {
       for (const p of s.penonton.values()) if (!p.mse && !this.sibuk(p)) butuhJpeg = true;
       if (butuhJpeg && !jpeg.pengode && jpeg.buat) jpeg.pengode = jpeg.buat();
       const pengode = butuhJpeg ? jpeg.pengode : null;
-      const [det, gambar] = await Promise.all([
-        detektor.deteksi(f.data, f.lebar, f.tinggi),
-        pengode ? pengode.kode(f.data) : Promise.resolve(null),
-      ]);
+      let det: Awaited<ReturnType<Detektor['deteksi']>>;
+      let gambar: Uint8Array | null;
+      try {
+        [det, gambar] = await Promise.all([
+          detektor.deteksi(f.data, f.lebar, f.tinggi),
+          pengode ? pengode.kode(f.data) : Promise.resolve(null),
+        ]);
+      } catch (e) {
+        // Detektor bersama membuang frame lama yang tergantikan frame lebih baru: lewati frame ini saja.
+        if ((e as { dibuang?: unknown } | null)?.dibuang === true) continue;
+        throw e;
+      }
       if (s.dihentikan) return;
+      if (detektor.provider && s.provider !== detektor.provider) {
+        s.provider = detektor.provider; // kolam bersama pindah dml -> cpu
+        this.kirimStatus(s);
+      }
       const dets: Deteksi[] = [];
       for (let i = 0; i + 5 < det.dets.length; i += 6) {
         const kelas = KELAS_NAMA[det.dets[i + 5] as number];
@@ -1203,7 +1286,8 @@ export class PengelolaLive {
     s.timer = null;
     s.video = null;
     s.gop = [];
-    if (s.sumber === 'cctv' && kameraLiveAktif() === s.kameraId) lepasKunci(PEMILIK_LIVE);
+    if (s.sumber === 'cctv' && kameraDipegang(this.pemilikKunci) === s.kameraId)
+      lepasKunci(this.pemilikKunci);
     for (const e of [...this.pendengar]) {
       if (e.kameraId !== s.kameraId) continue;
       this.pendengar.delete(e);

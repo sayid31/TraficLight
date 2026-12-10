@@ -211,6 +211,7 @@ const PESAN: Record<string, string> = {
   KUOTA_PENUH: 'Kuota penyimpanan klip penuh. Hapus klip lama lebih dulu.',
   TUGAS_BERJALAN: 'Masih ada tugas alat latih yang berjalan. Tunggu atau batalkan.',
   REKAM_GAGAL: 'Rekaman gagal. Coba lagi; bila berulang, cek log server.',
+  HOST_DILARANG: 'Alamat kamera ini tidak diizinkan server.',
   FFMPEG_TIDAK_ADA: 'ffmpeg tidak bisa dijalankan di server (cek FFMPEG_PATH).',
   KAMERA_TIDAK_ADA: 'Kamera tidak ada di daftar CCTV.',
   DURASI_TIDAK_VALID: 'Durasi rekam tidak valid.',

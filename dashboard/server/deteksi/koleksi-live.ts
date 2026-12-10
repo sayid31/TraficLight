@@ -1,0 +1,563 @@
+/**
+ * Koleksi live simpang (S4 plan `plan/2026-12-09-simpang-layar-pantau.md`): satu `PengelolaLive` per kamera, dimulai
+ * dan dihentikan per SIMPANG (semua kaki berarah sekaligus). Live satu kamera (halaman kamera, `pengelolaLive()`)
+ * tetap terpisah dan tidak berubah.
+ *
+ * Aturan:
+ *  - Hanya SATU simpang aktif. Simpang yang sama = bergabung. Simpang lain ditolak `SIMPANG_LAIN_AKTIF`, kecuali
+ *    super-admin dengan `ganti: true`: kamera dan alamat simpang BARU diperiksa dulu; bila ditolak, simpang lama
+ *    tetap berjalan; bila lolos, grup lama dihentikan lalu grup baru dimulai.
+ *  - Live satu kamera yang berjalan menolak simpang (`LIVE_KAMERA_AKTIF`); sebaliknya pengelola satu kamera menolak
+ *    selagi simpang aktif (`SIMPANG_AKTIF`, lewat `periksaAwal` di perakitan bawaan) dan kunci kamera bergrup.
+ *  - Hanya kaki BERARAH (U/T/S/B) yang dipantau (PTZ tanpa arah tidak masuk anggaran). Maks `kameraMaks` kamera
+ *    (env DETEKSI_KAMERA_MAKS; bawaan DML 4, CPU 1 menurut penyedia AKTUAL kolam). Tanpa daftar pilihan: kaki
+ *    pertama menurut `urutan` dipakai, sisanya dilaporkan `dilewati` (alasan `BATAS_KAMERA`; bergilir belum dibuat).
+ *    Dengan `kameraIds`: semua harus kaki berarah simpang itu (`KAMERA_BUKAN_SIMPANG`) dan tidak melebihi batas.
+ *  - Alamat tiap kamera divalidasi ulang (`validasiAlamat`, SSRF) SEBELUM sesi apa pun dimulai; satu gagal = semua
+ *    ditolak `HOST_DILARANG` (pesan hanya id kamera, tanpa alamat). Tiap sesi juga memvalidasi ulang saat
+ *    menyambung (dep `validasiAlamat` pengelola).
+ *  - Penolakan SAAT MULAI (kunci kamera, gerbang tugas berat, kamera tidak ada) bersifat semua-atau-tidak: kamera
+ *    yang sudah dimulai dihentikan lagi. Kegagalan per kamera SETELAH berjalan (sumber, privasi, model) TIDAK
+ *    menghentikan kamera lain; kamera itu tampil `gagal`/`berhenti` di status.
+ *  - Anggaran FPS: `fpsTotal` (env DETEKSI_FPS_TOTAL; bawaan DML 20, CPU 4) dibagi rata ke kamera yang sedang
+ *    berjalan, dibatasi `fpsMaks` (DETEKSI_FPS_MAKS); dibaca ulang tiap frame oleh pengelola. Di bawah 3 FPS per
+ *    kamera = `peringatanAnggaran`.
+ *  - Penonton jangkar: tiap sesi kamera dipegang satu klien internal (tanpa gambar) selama SEWA (bawaan 2 menit,
+ *    diperpanjang HANYA oleh `perpanjang` = `GET /live-simpang`). Sewa habis = jangkar dilepas; tanpa penonton lain
+ *    sesi kamera berhenti sendiri setelah `batasTanpaKlienMs` pengelola (bawaan 30 detik). `perpanjang` memasang
+ *    lagi jangkar pada sesi yang masih berjalan. Ini mencegah live simpang lupa dimatikan berjalan selamanya.
+ *  - Mulai/henti berurutan dengan batas waktu (`batasOperasiMs`, bawaan 120 detik; operasi macet ditolak
+ *    `LIVE_SIBUK` dan tidak menahan rantai). Henti yang macet melewati `batasHentiMs` (bawaan 75 detik) memicu
+ *    `paksaBersihkan` (kolam Worker ditutup paksa, kunci grup dilepas).
+ * Modul ini tidak mengimpor basis data/ONNX/ffmpeg: semuanya lewat `DepKoleksi` (palsu di tes).
+ */
+import type { PesanServer } from './kontrak-live';
+import type { ProviderOrt } from './mesin-ort';
+import { GalatLive, type KlienLive, type KonteksLive, type PengelolaLive } from './pengelola';
+
+const PERAN_SUPER_ADMIN = 'super-admin';
+export const SEWA_SIMPANG_MS = 120_000;
+export const LANTAI_FPS_KAMERA = 3;
+/** Batas satu operasi mulai/henti (validasi alamat + henti grup lama + mulai). */
+export const BATAS_OPERASI_MS = 120_000;
+/**
+ * Batas henti grup sebelum pembersihan paksa. Di atas batas muat Worker (60 detik, `detektor.ts`) supaya muat DML
+ * pertama (kompilasi shader) yang sedang ditunggu sesi tidak memicu pembersihan paksa palsu.
+ */
+export const BATAS_HENTI_MS = 75_000;
+
+/** Token batal per operasi: diset saat operasi melewati batas waktu `serial`. */
+interface TokenOperasi {
+  batal: boolean;
+}
+
+export interface KakiKoleksi {
+  kameraId: string;
+  arah: string | null;
+  urutan: number;
+}
+
+export interface SimpangKoleksi {
+  id: string;
+  nama: string;
+  kaki: KakiKoleksi[];
+}
+
+export interface KonfigKoleksi {
+  /** null = bawaan menurut penyedia (dml 4, cpu 1). */
+  kameraMaks: number | null;
+  /** null = bawaan menurut penyedia (dml 20, cpu 4). */
+  fpsTotal: number | null;
+  /** DETEKSI_FPS_MAKS (batas per kamera). */
+  fpsMaks: number;
+}
+
+export interface DepKoleksi {
+  ambilSimpang(id: string): SimpangKoleksi | null;
+  /** Pengelola baru untuk satu kamera simpang (kunci bergrup, detektor bersama, `fpsMaksDinamis`). */
+  buatPengelola(kameraId: string, simpangId: string, fpsMaksDinamis: () => number): PengelolaLive;
+  /** Validasi ulang alamat kamera (SSRF). Melempar bila tidak diizinkan. */
+  validasiAlamat(kameraId: string): Promise<void>;
+  /** Penyedia aktual kolam bila sudah dimuat; selain itu penyedia yang diminta (env). */
+  provider(): ProviderOrt;
+  /** Sesi live satu kamera yang berjalan (nama aman, tanpa alamat), atau null. */
+  liveSatuAktif(): { kameraId: string; nama: string | null } | null;
+  konfig(): KonfigKoleksi;
+  sekarang?(): number;
+  sewaMs?: number;
+  batasOperasiMs?: number;
+  batasHentiMs?: number;
+  /** Pembersihan paksa bila henti macet: tutup paksa kolam Worker, lepas kunci grup simpang. */
+  paksaBersihkan?(simpangId: string): void | Promise<void>;
+  log?(pesan: string, meta?: Record<string, unknown>): void;
+}
+
+export interface OpsiMulaiSimpang {
+  ganti?: unknown;
+  kameraIds?: unknown;
+}
+
+/** Klien internal yang menjaga sesi kamera hidup selama sewa. Tanpa gambar (selalu "sibuk"), simpan status terakhir. */
+class KlienJangkar implements KlienLive {
+  status: Extract<PesanServer, { t: 'status' }> | null = null;
+  galat: { kode: string; pesan: string } | null = null;
+  constructor(private readonly hidup: () => boolean) {}
+  kirim(p: PesanServer): void {
+    if (p.t === 'status') this.status = p;
+    else if (p.t === 'galat') this.galat = { kode: p.kode, pesan: p.pesan };
+  }
+  tutup(): void {}
+  tersambung(): boolean {
+    return this.hidup();
+  }
+  sibuk(): boolean {
+    return true; // tidak pernah menerima frame/JPEG: penonton jangkar hanya butuh status
+  }
+}
+
+interface KameraKoleksi {
+  kameraId: string;
+  arah: string | null;
+  pengelola: PengelolaLive;
+  jangkar: KlienJangkar;
+}
+
+interface Aktif {
+  simpangId: string;
+  nama: string;
+  mulaiMs: number;
+  konteks: KonteksLive;
+  kamera: Map<string, KameraKoleksi>;
+  dilewati: Array<{ kameraId: string; arah: string | null; alasan: string }>;
+  sewaSampai: number;
+}
+
+export interface StatusKameraKoleksi {
+  kameraId: string;
+  arah: string | null;
+  keadaan: string;
+  /** Sesi kamera ini sudah berhenti (kamera lain bisa tetap berjalan). */
+  berhenti: boolean;
+  /** Sesi kamera ini berhenti karena galat (detail di `galat`). */
+  gagal: boolean;
+  fps: number;
+  peringatanFps: boolean;
+  percobaanSambung: number;
+  /** Penonton nyata (tanpa jangkar internal). */
+  penonton: number;
+  pesan?: string;
+  galat?: { kode: string; pesan: string };
+}
+
+export interface StatusKoleksi {
+  aktif: boolean;
+  simpangId: string | null;
+  nama: string | null;
+  mulai: string | null;
+  sewaSampai: string | null;
+  kameraMaks: number;
+  fpsTotal: number;
+  fpsPerKamera: number;
+  peringatanAnggaran: boolean;
+  kamera: StatusKameraKoleksi[];
+  dilewati: Array<{ kameraId: string; arah: string | null; alasan: string }>;
+  /** HANYA untuk super-admin. */
+  provider?: ProviderOrt;
+}
+
+const angkaSah = (v: number | null, min: number, maks: number): v is number =>
+  v !== null && Number.isFinite(v) && v >= min && v <= maks;
+
+/** Tolak dengan `galat()` bila `p` tidak selesai dalam `ms` (p tetap berjalan; hasilnya diabaikan). */
+function denganBatas<T>(p: Promise<T>, ms: number, galat: () => Error): Promise<T> {
+  let t: ReturnType<typeof setTimeout> | null = null;
+  const batas = new Promise<never>((_, reject) => {
+    t = setTimeout(() => reject(galat()), ms);
+    (t as { unref?: () => void }).unref?.();
+  });
+  return Promise.race([p, batas]).finally(() => {
+    if (t) clearTimeout(t);
+  });
+}
+
+export class KoleksiLive {
+  private _aktif: Aktif | null = null;
+  /** Mulai/henti diserialkan supaya dua permintaan bersamaan tidak membuat dua grup. */
+  private rantai: Promise<unknown> = Promise.resolve();
+  private readonly sekarang: () => number;
+  private readonly sewaMs: number;
+  private readonly batasOperasiMs: number;
+  private readonly batasHentiMs: number;
+
+  constructor(private readonly dep: DepKoleksi) {
+    this.sekarang = dep.sekarang ?? Date.now;
+    this.sewaMs = dep.sewaMs ?? SEWA_SIMPANG_MS;
+    this.batasOperasiMs = dep.batasOperasiMs ?? BATAS_OPERASI_MS;
+    this.batasHentiMs = dep.batasHentiMs ?? BATAS_HENTI_MS;
+  }
+
+  /** Simpang aktif (dibaca juga lewat `globalThis.__koleksiLive.aktif` oleh `live-aktif.ts`), atau null. */
+  get aktif(): { simpangId: string; nama: string; kameraIds: string[] } | null {
+    const a = this.rapikan();
+    return a ? { simpangId: a.simpangId, nama: a.nama, kameraIds: [...a.kamera.keys()] } : null;
+  }
+
+  /** id pengguna yang memulai simpang aktif (izin henti), atau null. */
+  get pemulai(): string | null {
+    return this.rapikan()?.konteks.actor?.id ?? null;
+  }
+
+  /** Batas kamera saat ini (env, atau bawaan menurut penyedia aktual). */
+  kameraMaks(): number {
+    const k = this.dep.konfig().kameraMaks;
+    if (angkaSah(k, 1, 16)) return Math.floor(k);
+    return this.dep.provider() === 'dml' ? 4 : 1;
+  }
+
+  /** Anggaran FPS total saat ini (env, atau bawaan menurut penyedia aktual). */
+  fpsTotal(): number {
+    const t = this.dep.konfig().fpsTotal;
+    if (angkaSah(t, 0.5, 240)) return t;
+    return this.dep.provider() === 'dml' ? 20 : 4;
+  }
+
+  /** FPS maksimum per kamera = min(fpsMaks, total / n); n = kamera yang sedang bersesi (minimal 1). */
+  fpsPerKamera(n?: number): number {
+    const a = this._aktif;
+    let jumlah = n ?? 0;
+    if (n === undefined && a) {
+      for (const k of a.kamera.values()) if (k.pengelola.aktif) jumlah++;
+      if (jumlah === 0) jumlah = a.kamera.size;
+    }
+    const per = this.fpsTotal() / Math.max(1, jumlah);
+    return Math.round(Math.min(this.dep.konfig().fpsMaks, per) * 100) / 100;
+  }
+
+  /**
+   * Perpanjang sewa simpang aktif (dipanggil `GET /live-simpang` oleh peran yang boleh melihat). Penonton jangkar
+   * yang sudah dilepas karena sewa sempat habis dipasang lagi pada sesi kamera yang MASIH berjalan (sesi yang sudah
+   * berhenti tidak dihidupkan; status kamera itu `berhenti`). false bila tidak ada/beda simpang.
+   */
+  perpanjang(simpangId?: string): boolean {
+    const a = this.rapikan();
+    if (!a || (simpangId !== undefined && a.simpangId !== simpangId)) return false;
+    a.sewaSampai = this.sekarang() + this.sewaMs;
+    for (const k of a.kamera.values())
+      if (!k.pengelola.punyaPenonton(k.jangkar)) k.pengelola.tambahPenonton(k.jangkar, a.konteks);
+    return true;
+  }
+
+  /** Mulai (atau bergabung ke) live simpang. Melempar GalatLive (pesan aman, tanpa alamat). */
+  mulai(
+    simpangId: unknown,
+    konteks: KonteksLive,
+    opsi: OpsiMulaiSimpang = {},
+  ): Promise<StatusKoleksi> {
+    return this.serial((token) => this.mulaiSerial(simpangId, konteks, opsi, token));
+  }
+
+  /**
+   * Hentikan live simpang (semua kamera, termasuk penonton lain). `simpangId` diisi = hanya bila simpang itu yang
+   * aktif. true bila ada yang dihentikan.
+   */
+  henti(
+    simpangId?: string,
+    alasan: 'henti-simpang' | 'ganti-simpang' | 'tutup-server' = 'henti-simpang',
+  ): Promise<boolean> {
+    return this.serial(() => this.hentiSerial(simpangId, alasan));
+  }
+
+  /**
+   * Mulai ulang simpang aktif (mis. model deteksi diganti): semua kamera dihentikan dan DITUNGGU, `antara` dijalankan,
+   * lalu kamera yang sama dimulai lagi dengan konteks pemulai. Galat `antara` dilempar SETELAH dipulihkan.
+   */
+  async mulaiUlang(antara?: () => void | Promise<void>): Promise<boolean> {
+    const a = this.rapikan();
+    if (!a) {
+      await antara?.();
+      return false;
+    }
+    const { simpangId, konteks } = a;
+    const kameraIds = [...a.kamera.keys()];
+    await this.henti(simpangId, 'tutup-server');
+    let galat: unknown = null;
+    try {
+      await antara?.();
+    } catch (e) {
+      galat = e;
+    }
+    let dimulai = false;
+    try {
+      await this.mulai(simpangId, konteks, { kameraIds });
+      dimulai = true;
+    } catch (e) {
+      this.dep.log?.('live simpang: gagal dimulai ulang', {
+        simpangId,
+        kode: e instanceof GalatLive ? e.kode : 'galat',
+      });
+    }
+    if (galat) throw galat;
+    return dimulai;
+  }
+
+  /** Status ringkas. `provider` hanya bila `superAdmin`. */
+  status(superAdmin = false): StatusKoleksi {
+    const a = this.rapikan();
+    const dasar = {
+      kameraMaks: this.kameraMaks(),
+      fpsTotal: this.fpsTotal(),
+      fpsPerKamera: this.fpsPerKamera(a ? undefined : 1),
+      ...(superAdmin ? { provider: this.dep.provider() } : {}),
+    };
+    const peringatanAnggaran = dasar.fpsPerKamera < LANTAI_FPS_KAMERA;
+    if (!a)
+      return {
+        aktif: false,
+        simpangId: null,
+        nama: null,
+        mulai: null,
+        sewaSampai: null,
+        ...dasar,
+        peringatanAnggaran,
+        kamera: [],
+        dilewati: [],
+      };
+    const kamera: StatusKameraKoleksi[] = [...a.kamera.values()].map((k) => {
+      const st = k.jangkar.status;
+      const jalan = k.pengelola.aktif !== null;
+      const galat = k.jangkar.galat;
+      const keadaan = jalan ? k.pengelola.keadaan : galat ? 'galat' : 'diam';
+      return {
+        kameraId: k.kameraId,
+        arah: k.arah,
+        keadaan,
+        berhenti: !jalan,
+        gagal: keadaan === 'galat',
+        fps: jalan ? (st?.fps ?? 0) : 0,
+        peringatanFps: jalan ? (st?.peringatanFps ?? false) : false,
+        percobaanSambung: jalan ? (st?.percobaanSambung ?? 0) : 0,
+        penonton: Math.max(
+          0,
+          k.pengelola.jumlahPenonton - (k.pengelola.punyaPenonton(k.jangkar) ? 1 : 0),
+        ),
+        ...(jalan && st?.pesan ? { pesan: st.pesan } : {}),
+        ...(galat ? { galat } : {}),
+      };
+    });
+    return {
+      aktif: true,
+      simpangId: a.simpangId,
+      nama: a.nama,
+      mulai: new Date(a.mulaiMs).toISOString(),
+      sewaSampai: new Date(a.sewaSampai).toISOString(),
+      ...dasar,
+      peringatanAnggaran,
+      kamera,
+      dilewati: a.dilewati,
+    };
+  }
+
+  // ---------------------------------------------------------------- internal
+
+  /**
+   * Jalankan berurutan dengan batas waktu: operasi yang macet ditolak `LIVE_SIBUK` dan TIDAK menahan rantai
+   * (operasi berikutnya tetap jalan), jadi mulai/henti tidak pernah tersangkut selamanya.
+   */
+  private serial<T>(f: (token: TokenOperasi) => Promise<T>): Promise<T> {
+    const token: TokenOperasi = { batal: false };
+    const jalan = this.rantai.then(() => f(token));
+    const dibatasi = denganBatas(jalan, this.batasOperasiMs, () => {
+      // Operasi tetap berjalan di latar: token batal membuatnya berhenti di titik periksa berikutnya dan
+      // menghentikan apa pun yang sudah ia buat (tidak ada grup ganda / ffmpeg yatim).
+      token.batal = true;
+      this.dep.log?.('live simpang: operasi melewati batas waktu', {});
+      return new GalatLive('LIVE_SIBUK', 'Live simpang sedang sibuk. Coba lagi sebentar lagi.');
+    });
+    this.rantai = dibatasi.catch(() => {});
+    return dibatasi;
+  }
+
+  /** Grup yang semua sesinya sudah berhenti sendiri (sewa habis, galat fatal) dianggap selesai. */
+  private rapikan(): Aktif | null {
+    const a = this._aktif;
+    if (!a) return null;
+    for (const k of a.kamera.values()) if (k.pengelola.aktif) return a;
+    this._aktif = null;
+    this.dep.log?.('live simpang: semua kamera berhenti', { simpangId: a.simpangId });
+    return null;
+  }
+
+  /** Hentikan semua sesi grup; macet melewati `batasHentiMs` = pembersihan paksa (kolam, kunci grup). */
+  private async hentiGrup(
+    a: Aktif,
+    alasan: 'henti-simpang' | 'ganti-simpang' | 'tutup-server' | 'galat',
+  ): Promise<void> {
+    const semua = Promise.all(
+      [...a.kamera.values()].map((k) => k.pengelola.tutupSemua(alasan).catch(() => {})),
+    );
+    try {
+      await denganBatas(semua, this.batasHentiMs, () => new Error('henti macet'));
+    } catch {
+      this.dep.log?.('live simpang: henti melewati batas waktu, dibersihkan paksa', {
+        simpangId: a.simpangId,
+      });
+      try {
+        await this.dep.paksaBersihkan?.(a.simpangId);
+      } catch {
+        /* abaikan */
+      }
+    }
+  }
+
+  private async hentiSerial(
+    simpangId: string | undefined,
+    alasan: 'henti-simpang' | 'ganti-simpang' | 'tutup-server',
+  ): Promise<boolean> {
+    const a = this._aktif;
+    if (!a || (simpangId !== undefined && a.simpangId !== simpangId)) return false;
+    this._aktif = null;
+    await this.hentiGrup(a, alasan);
+    this.dep.log?.('live simpang: dihentikan', { simpangId: a.simpangId, alasan });
+    return true;
+  }
+
+  private galatLiveSatu(
+    satu: { kameraId: string; nama: string | null },
+    superAdmin: boolean,
+  ): GalatLive {
+    // Nama/id kamera live satu kamera hanya untuk super-admin.
+    const siapa = superAdmin
+      ? ` (${satu.nama ? `"${satu.nama}" (${satu.kameraId})` : `"${satu.kameraId}"`})`
+      : '';
+    return new GalatLive(
+      'LIVE_KAMERA_AKTIF',
+      `Live satu kamera sedang berjalan${siapa}. Hentikan sesi itu dulu sebelum memantau simpang.`,
+    );
+  }
+
+  private async mulaiSerial(
+    simpangIdMentah: unknown,
+    konteks: KonteksLive,
+    opsi: OpsiMulaiSimpang,
+    token: TokenOperasi = { batal: false },
+  ): Promise<StatusKoleksi> {
+    const dibatalkan = () =>
+      new GalatLive('LIVE_SIBUK', 'Live simpang sedang sibuk. Coba lagi sebentar lagi.');
+    if (typeof simpangIdMentah !== 'string' || !/^[a-z0-9][a-z0-9_-]{0,63}$/.test(simpangIdMentah))
+      throw new GalatLive('SIMPANG_TIDAK_VALID', 'ID simpang tidak valid.');
+    const simpangId = simpangIdMentah;
+    const superAdmin = konteks.actor?.role === PERAN_SUPER_ADMIN;
+    if (opsi.ganti !== undefined && typeof opsi.ganti !== 'boolean')
+      throw new GalatLive('DATA_TIDAK_VALID', 'Isian "ganti" harus true atau false.');
+    const satu = this.dep.liveSatuAktif();
+    if (satu) throw this.galatLiveSatu(satu, superAdmin);
+    const simpang = this.dep.ambilSimpang(simpangId);
+    if (!simpang) throw new GalatLive('SIMPANG_TIDAK_ADA', 'Simpang tidak ditemukan.');
+    const lama = this.rapikan();
+    // Simpang yang sama: bergabung (sewa hanya diperpanjang lewat GET status).
+    if (lama && lama.simpangId === simpangId) return this.status(superAdmin);
+    if (lama && !(superAdmin && opsi.ganti === true))
+      throw new GalatLive(
+        'SIMPANG_LAIN_AKTIF',
+        `Simpang lain sedang dipantau: "${lama.nama}" (${lama.simpangId}). ` +
+          (superAdmin
+            ? 'Sebagai super-admin Anda bisa menggantinya untuk semua penonton.'
+            : 'Hanya satu simpang yang bisa dipantau pada satu waktu; tunggu sampai selesai.'),
+      );
+
+    // Pilih kamera dan validasi alamat simpang BARU dulu; bila ditolak, simpang lama tetap berjalan.
+    const berarah = simpang.kaki.filter((k) => k.arah !== null).sort((x, y) => x.urutan - y.urutan);
+    if (berarah.length === 0)
+      throw new GalatLive(
+        'SIMPANG_TANPA_KAMERA',
+        'Simpang ini belum punya kamera berarah (U/T/S/B).',
+      );
+    const maks = this.kameraMaks();
+    let dipilih: KakiKoleksi[];
+    let dilewati: Aktif['dilewati'] = [];
+    if (opsi.kameraIds !== undefined) {
+      if (
+        !Array.isArray(opsi.kameraIds) ||
+        opsi.kameraIds.length === 0 ||
+        opsi.kameraIds.some((x) => typeof x !== 'string')
+      )
+        throw new GalatLive('DATA_TIDAK_VALID', 'Isian "kameraIds" harus daftar id kamera.');
+      const ids = [...new Set(opsi.kameraIds as string[])];
+      dipilih = [];
+      for (const id of ids) {
+        const k = berarah.find((x) => x.kameraId === id);
+        if (!k)
+          throw new GalatLive(
+            'KAMERA_BUKAN_SIMPANG',
+            'Ada kamera yang bukan kaki berarah simpang ini.',
+          );
+        dipilih.push(k);
+      }
+      if (dipilih.length > maks)
+        throw new GalatLive(
+          'BATAS_KAMERA',
+          `Paling banyak ${maks} kamera bisa dipantau sekaligus di server ini.`,
+        );
+    } else {
+      dipilih = berarah.slice(0, maks);
+      dilewati = berarah
+        .slice(maks)
+        .map((k) => ({ kameraId: k.kameraId, arah: k.arah, alasan: 'BATAS_KAMERA' }));
+    }
+
+    // SSRF: validasi ulang SEMUA alamat (paralel), sebelum satu ffmpeg pun dibuka.
+    const hasil = await Promise.allSettled(dipilih.map((k) => this.dep.validasiAlamat(k.kameraId)));
+    const ditolak = dipilih.find((_, i) => hasil[i]?.status === 'rejected');
+    if (ditolak)
+      throw new GalatLive('HOST_DILARANG', `Alamat kamera "${ditolak.kameraId}" tidak diizinkan.`);
+    // Operasi ini sudah melewati batas waktu (operasi lain mungkin sudah berjalan): jangan ubah apa pun.
+    if (token.batal) throw dibatalkan();
+    // Pemeriksaan ulang setelah await (live satu kamera bisa dimulai di sela validasi).
+    const satu2 = this.dep.liveSatuAktif();
+    if (satu2) throw this.galatLiveSatu(satu2, superAdmin);
+
+    if (lama) {
+      this.dep.log?.('live simpang: diganti super-admin', { dari: lama.simpangId, ke: simpangId });
+      if (this._aktif === lama) this._aktif = null;
+      await this.hentiGrup(lama, 'ganti-simpang');
+      if (token.batal) throw dibatalkan();
+    }
+
+    const baru: Aktif = {
+      simpangId,
+      nama: simpang.nama.slice(0, 200),
+      mulaiMs: this.sekarang(),
+      konteks,
+      kamera: new Map(),
+      dilewati,
+      sewaSampai: this.sekarang() + this.sewaMs,
+    };
+    this._aktif = baru;
+    const nRencana = dipilih.length;
+    const fpsFn = () => (this._aktif === baru ? this.fpsPerKamera() : this.fpsPerKamera(nRencana));
+    try {
+      for (const k of dipilih) {
+        if (token.batal || this._aktif !== baru) throw dibatalkan();
+        const pengelola = this.dep.buatPengelola(k.kameraId, simpangId, fpsFn);
+        const jangkar = new KlienJangkar(() => this.sekarang() < baru.sewaSampai);
+        baru.kamera.set(k.kameraId, { kameraId: k.kameraId, arah: k.arah, pengelola, jangkar });
+        await pengelola.mulai(jangkar, { kameraId: k.kameraId, sumber: 'cctv' }, konteks);
+      }
+      if (token.batal || this._aktif !== baru) throw dibatalkan();
+    } catch (e) {
+      // Penolakan SAAT MULAI (kunci, gerbang tugas berat, kamera tidak ada): semua kamera simpang ini dihentikan.
+      // Kegagalan per kamera SETELAH berjalan (sumber/privasi/model) tidak menghentikan kamera lain.
+      if (this._aktif === baru) this._aktif = null;
+      await this.hentiGrup(baru, 'galat');
+      if (e instanceof GalatLive) throw e;
+      throw new GalatLive('LIVE_GALAT', 'Live simpang tidak bisa dimulai. Coba lagi.');
+    }
+    this.dep.log?.('live simpang: dimulai', {
+      simpangId,
+      kamera: nRencana,
+      dilewati: dilewati.length,
+      fpsPerKamera: this.fpsPerKamera(),
+    });
+    return this.status(superAdmin);
+  }
+}
