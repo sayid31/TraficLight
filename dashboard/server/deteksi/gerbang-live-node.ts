@@ -11,6 +11,7 @@ import {
   BATAS_PESAN_BYTE,
   JALUR_WS_LIVE,
   konteksDari,
+  type PenontonSimpang,
   periksaAkses,
   SambunganLive,
   tolakAkses,
@@ -58,7 +59,11 @@ function klienNode(ws: WebSocket): KlienLive {
 }
 
 /** Pasang pencegat upgrade pada server HTTP. Mengembalikan fungsi pelepas. */
-export function pasangUpgradeNode(server: Server, ambilPengelola: () => PengelolaLive): () => void {
+export function pasangUpgradeNode(
+  server: Server,
+  ambilPengelola: () => PengelolaLive,
+  ambilKoleksi: (() => PenontonSimpang) | null = null,
+): () => void {
   const wss = new WebSocketServer({ noServer: true, maxPayload: BATAS_PESAN_BYTE * 2 });
   const saatUpgrade = (req: IncomingMessage, socket: Duplex, head: Buffer) => {
     if ((req.url ?? '').split('?')[0] !== JALUR_WS_LIVE) return;
@@ -73,6 +78,7 @@ export function pasangUpgradeNode(server: Server, ambilPengelola: () => Pengelol
             klienNode(ws),
             konteksDari(akses.actor, request.headers),
             ambilPengelola(),
+            ambilKoleksi,
           );
           ws.on('message', (d) => {
             void sambungan.pesan(typeof d === 'string' ? d : String(d));

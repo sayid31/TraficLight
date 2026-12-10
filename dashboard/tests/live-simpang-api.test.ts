@@ -196,3 +196,20 @@ describe('API live simpang dengan koleksi asli', () => {
     }
   });
 });
+
+describe('API live simpang: bolehHenti (S6)', () => {
+  test('pemulai dan super-admin true, user lain false, tidak aktif false; identitas pemulai tidak dikirim', async () => {
+    const u1 = await siap.pengguna('user');
+    const u2 = await siap.pengguna('user');
+    const s = await siap.pengguna('super');
+    expect((await panggilJson('GET', '/live-simpang', u1.cookie)).json.bolehHenti).toBe(false);
+    const r = await panggilJson('POST', '/live-simpang/cacaban', u1.cookie, {});
+    expect(r.json.bolehHenti).toBe(true);
+    const a = await panggilJson('GET', '/live-simpang', u1.cookie);
+    const b = await panggilJson('GET', '/live-simpang', u2.cookie);
+    const c = await panggilJson('GET', '/live-simpang', s.cookie);
+    expect([a.json.bolehHenti, b.json.bolehHenti, c.json.bolehHenti]).toEqual([true, false, true]);
+    expect(b.teks).not.toContain(u1.id);
+    expect(Object.keys(b.json)).not.toContain('pemulai');
+  });
+});

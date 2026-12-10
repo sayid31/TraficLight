@@ -1,0 +1,427 @@
+import {
+  Alert,
+  Badge,
+  Button,
+  Grid,
+  Group,
+  Loader,
+  Paper,
+  SegmentedControl,
+  SimpleGrid,
+  Stack,
+  Switch,
+  Text,
+  Title,
+  Tooltip,
+} from '@mantine/core';
+import { useMediaQuery } from '@mantine/hooks';
+import { modals } from '@mantine/modals';
+import { notifications } from '@mantine/notifications';
+import { pageTitle } from '@server/brand';
+import { requireUser } from '@server/guard';
+import { ROLES } from '@server/permissions';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { FiAlertTriangle, FiArrowLeft, FiPlay, FiRepeat, FiSquare } from 'react-icons/fi';
+import { Link } from 'react-router';
+import { PanelRingkasan } from '~/components/simpang/PanelRingkasan';
+import { TileKamera } from '~/components/simpang/TileKamera';
+import { usePakaiSimpang } from '~/lib/live/pakai-simpang';
+import { apiSimpang, GalatApp, NAMA_ARAH, type RingkasanPantau } from '~/lib/simpang/api';
+import {
+  buatApiLiveSimpang,
+  idTileDialirkan,
+  JEDA_RINGKASAN_MS,
+  JEDA_SEWA_MS,
+  PenjadwalPoll,
+  type StatusLiveSimpang,
+  susunTileDesktop,
+  susunTileSeluler,
+  teksGalatDari,
+} from '~/lib/simpang/layar';
+import type { Route } from './+types/pantau-simpang';
+
+export function meta() {
+  return [{ title: pageTitle('Layar pantau simpang') }];
+}
+
+/** Semua peran yang login boleh melihat dan memulai (keputusan S4); Ganti dan penyedia hanya super-admin. */
+export async function loader({ request, params }: Route.LoaderArgs) {
+  const actor = await requireUser(request);
+  return { id: params.simpangId, superAdmin: actor.role === ROLES.SUPER_ADMIN };
+}
+
+const apiLive = buatApiLiveSimpang();
+
+/**
+ * Ringkasan `/pantau` tiap 3 detik dan penjaga sewa `GET /live-simpang` tiap 30 detik (hanya saat simpang INI
+ * aktif), keduanya hanya selama tab terlihat. Tab tersembunyi / keluar halaman = poll berhenti, sewa dibiarkan habis.
+ */
+function usePantauSimpang(id: string) {
+  const [data, setData] = useState<RingkasanPantau | null>(null);
+  const [galat, setGalat] = useState<{ teks: string; tidakAda: boolean } | null>(null);
+  const [live, setLive] = useState<StatusLiveSimpang | null>(null);
+  const aktifRef = useRef(false);
+  const ringkas = useRef<PenjadwalPoll | null>(null);
+  const sewa = useRef<PenjadwalPoll | null>(null);
+
+  useEffect(() => {
+    let batal = false;
+    const pr = new PenjadwalPoll({
+      jedaMs: JEDA_RINGKASAN_MS,
+      dokumen: document,
+      tugas: async () => {
+        try {
+          const d = await apiSimpang.pantau(id);
+          if (batal) return;
+          setData(d);
+          setGalat(null);
+          const sebelumnya = aktifRef.current;
+          aktifRef.current = d.live.aktif;
+          if (d.live.aktif && !sebelumnya) sewa.current?.segera();
+          if (!d.live.aktif) setLive(null);
+        } catch (e) {
+          if (batal) return;
+          const tidakAda = e instanceof GalatApp && e.code === 'SIMPANG_TIDAK_ADA';
+          setGalat({ teks: tidakAda ? 'Simpang tidak ditemukan.' : teksGalatDari(e), tidakAda });
+        }
+      },
+    });
+    const ps = new PenjadwalPoll({
+      jedaMs: JEDA_SEWA_MS,
+      dokumen: document,
+      boleh: () => aktifRef.current,
+      tugas: async () => {
+        try {
+          const st = await apiLive.status();
+          if (!batal) setLive(st.aktif && st.simpangId === id ? st : null);
+        } catch {
+          /* status sewa gagal: ringkasan tetap tampil; dicoba lagi putaran berikutnya */
+        }
+      },
+    });
+    ringkas.current = pr;
+    sewa.current = ps;
+    pr.mulai();
+    ps.mulai();
+    return () => {
+      batal = true;
+      pr.henti();
+      ps.henti();
+      ringkas.current = null;
+      sewa.current = null;
+    };
+  }, [id]);
+
+  const segarkan = useCallback(() => {
+    ringkas.current?.segera();
+    sewa.current?.segera();
+  }, []);
+  /** Setelah Mulai berhasil: status dari POST dipakai langsung, sewa dijaga mulai sekarang. */
+  const setelahMulai = useCallback((st: StatusLiveSimpang) => {
+    aktifRef.current = st.aktif;
+    setLive(st.aktif ? st : null);
+    ringkas.current?.segera();
+  }, []);
+  return { data, galat, live, segarkan, setelahMulai };
+}
+
+export default function LayarPantauSimpang({ loaderData }: Route.ComponentProps) {
+  const { id, superAdmin } = loaderData;
+  const { data, galat, live, segarkan, setelahMulai } = usePantauSimpang(id);
+  const [sibuk, setSibuk] = useState<'mulai' | 'henti' | null>(null);
+  const [kotak, setKotak] = useState(true);
+  const seluler = useMediaQuery('(max-width: 47.99em)');
+  const [pilihSeluler, setPilihSeluler] = useState<string | null>(null);
+
+  const aktif = data?.live.aktif ?? false;
+  const lainAktif = data?.live.simpangLainAktif ?? false;
+  const kaki = data?.kaki ?? [];
+  const slot = useMemo(() => susunTileDesktop(kaki), [kaki]);
+  const urutSeluler = useMemo(() => susunTileSeluler(kaki), [kaki]);
+  const terpilih = urutSeluler.find((k) => k.kameraId === pilihSeluler) ?? urutSeluler[0] ?? null;
+  // Hanya kamera yang digambar DAN sedang bersesi; ponsel hanya kamera terpilih (hemat data).
+  const idsTile = idTileDialirkan(kaki, {
+    seluler: Boolean(seluler),
+    terpilih: terpilih?.kameraId ?? null,
+  });
+  const { tile } = usePakaiSimpang(id, idsTile, aktif);
+  const ringkasPer = new Map(kaki.map((k) => [k.kameraId, k]));
+
+  const mulai = async (ganti: boolean) => {
+    setSibuk('mulai');
+    try {
+      const st = await apiLive.mulai(id, ganti);
+      setelahMulai(st);
+      notifications.show({
+        color: 'green',
+        message: ganti ? 'Simpang diganti; live simpang ini dimulai.' : 'Live simpang dimulai.',
+      });
+      if (st.dilewati.length > 0)
+        notifications.show({
+          color: 'yellow',
+          message: `${st.dilewati.length} kamera tidak ikut dipantau karena batas kamera server.`,
+        });
+    } catch (e) {
+      notifications.show({ color: 'red', title: 'Gagal memulai', message: teksGalatDari(e) });
+      segarkan();
+    } finally {
+      setSibuk(null);
+    }
+  };
+
+  const tanyaGanti = () =>
+    modals.openConfirmModal({
+      title: 'Ganti simpang yang dipantau?',
+      children: (
+        <Text size="sm">
+          Live simpang lain yang sedang berjalan akan dihentikan untuk SEMUA penonton, lalu simpang
+          ini dimulai.
+        </Text>
+      ),
+      labels: { confirm: 'Ganti ke simpang ini', cancel: 'Batal' },
+      confirmProps: { color: 'orange' },
+      onConfirm: () => void mulai(true),
+    });
+
+  const tanyaHenti = () =>
+    modals.openConfirmModal({
+      title: 'Hentikan live simpang?',
+      children: (
+        <Text size="sm">
+          Semua kamera simpang ini berhenti untuk SEMUA penonton. Angka berhenti direkam sampai live
+          dimulai lagi.
+        </Text>
+      ),
+      labels: { confirm: 'Hentikan live simpang', cancel: 'Batal' },
+      confirmProps: { color: 'red' },
+      onConfirm: async () => {
+        setSibuk('henti');
+        try {
+          await apiLive.henti(id);
+          notifications.show({ color: 'green', message: 'Live simpang dihentikan.' });
+        } catch (e) {
+          notifications.show({
+            color: 'red',
+            title: 'Gagal menghentikan',
+            message: teksGalatDari(e),
+          });
+        } finally {
+          setSibuk(null);
+          segarkan();
+        }
+      },
+    });
+
+  if (!data)
+    return (
+      <Stack gap="md" p={{ base: 'sm', md: 'md' }} w="100%">
+        <Group gap="xs" wrap="wrap">
+          <Button
+            component={Link}
+            to="/app/pantau"
+            variant="subtle"
+            size="sm"
+            leftSection={<FiArrowLeft />}
+          >
+            Semua simpang
+          </Button>
+        </Group>
+        {galat ? (
+          <Alert color="red" variant="light" icon={<FiAlertTriangle />} title="Gagal memuat">
+            {galat.teks} {galat.tidakAda ? '' : 'Dicoba lagi otomatis.'}
+          </Alert>
+        ) : (
+          <Group gap="xs">
+            <Loader size="sm" />
+            <Text size="sm" c="dimmed">
+              Memuat simpang…
+            </Text>
+          </Group>
+        )}
+      </Stack>
+    );
+
+  return (
+    <Stack gap="md" p={{ base: 'sm', md: 'md' }} w="100%">
+      <Group justify="space-between" align="flex-start" wrap="wrap">
+        <div style={{ minWidth: 0 }}>
+          <Button
+            component={Link}
+            to="/app/pantau"
+            variant="subtle"
+            size="xs"
+            px={0}
+            leftSection={<FiArrowLeft />}
+          >
+            Semua simpang
+          </Button>
+          <Title order={3} style={{ overflowWrap: 'anywhere' }}>
+            {data.nama}
+          </Title>
+          <Group gap={4} wrap="wrap" mt={4}>
+            <Badge color={aktif ? 'green' : 'gray'} variant="light">
+              {aktif
+                ? 'Live berjalan'
+                : lainAktif
+                  ? 'Simpang lain sedang dipantau'
+                  : 'Live tidak berjalan'}
+            </Badge>
+            {aktif && data.live.fpsPerKamera !== null && (
+              <Badge variant="outline" color={data.live.peringatanAnggaran ? 'orange' : 'gray'}>
+                Maks {data.live.fpsPerKamera} FPS/kamera
+              </Badge>
+            )}
+            {superAdmin && live?.provider && (
+              <Badge variant="outline" color="grape">
+                Penyedia: {live.provider.toUpperCase()}
+              </Badge>
+            )}
+          </Group>
+        </div>
+        <Group gap="xs" wrap="wrap" justify="flex-end">
+          <Switch
+            label="Kotak deteksi"
+            checked={kotak}
+            onChange={(e) => setKotak(e.currentTarget.checked)}
+          />
+          {aktif && !live?.bolehHenti ? (
+            <Tooltip
+              label="Hanya super-admin atau yang memulai yang bisa menghentikan. Live berhenti sendiri bila tak ada yang memantau."
+              multiline
+              w={260}
+            >
+              <Badge color="green" variant="outline" size="lg">
+                Dipantau
+              </Badge>
+            </Tooltip>
+          ) : aktif ? (
+            <Button
+              color="red"
+              variant="light"
+              size="sm"
+              leftSection={<FiSquare />}
+              loading={sibuk === 'henti'}
+              disabled={sibuk !== null}
+              onClick={tanyaHenti}
+            >
+              Hentikan live simpang
+            </Button>
+          ) : lainAktif && superAdmin ? (
+            <Button
+              color="orange"
+              size="sm"
+              leftSection={<FiRepeat />}
+              loading={sibuk === 'mulai'}
+              disabled={sibuk !== null}
+              onClick={tanyaGanti}
+            >
+              Ganti ke simpang ini
+            </Button>
+          ) : (
+            <Tooltip
+              label="Simpang lain sedang dipantau; hanya satu simpang sekaligus. Tunggu sampai selesai."
+              disabled={!lainAktif}
+              multiline
+              w={260}
+            >
+              <span>
+                <Button
+                  size="sm"
+                  leftSection={<FiPlay />}
+                  loading={sibuk === 'mulai'}
+                  disabled={sibuk !== null || lainAktif}
+                  onClick={() => void mulai(false)}
+                >
+                  Mulai live simpang
+                </Button>
+              </span>
+            </Tooltip>
+          )}
+        </Group>
+      </Group>
+
+      {galat && (
+        <Alert color="red" variant="light" icon={<FiAlertTriangle />} title="Gagal memperbarui">
+          {galat.teks} Angka di bawah mungkin bukan yang terbaru.
+        </Alert>
+      )}
+      {aktif && data.live.peringatanAnggaran && (
+        <Alert color="orange" variant="light" icon={<FiAlertTriangle />}>
+          FPS per kamera di bawah 3: hitungan bisa meleset karena kendaraan terlewat.
+        </Alert>
+      )}
+      <Text size="xs" c="dimmed">
+        Video dapat menampakkan wajah dan plat nomor (area privasi ditutup). Jangan dibagikan atau
+        direkam. Live berhenti sendiri ±2,5 menit setelah tidak ada yang membuka halaman ini.
+      </Text>
+
+      <Grid gap="md">
+        <Grid.Col span={{ base: 12, md: 7 }}>
+          {kaki.length === 0 ? (
+            <Paper withBorder radius="md" p="xl">
+              <Text size="sm" c="dimmed" ta="center">
+                Simpang ini belum punya kamera. Atur kaki simpang di halaman Kamera.
+              </Text>
+            </Paper>
+          ) : seluler ? (
+            <Stack gap="xs">
+              {urutSeluler.length > 1 && (
+                <SegmentedControl
+                  fullWidth
+                  value={terpilih?.kameraId ?? ''}
+                  onChange={setPilihSeluler}
+                  data={urutSeluler.map((k) => ({ value: k.kameraId, label: k.arah }))}
+                  aria-label="Pilih kaki simpang"
+                />
+              )}
+              {terpilih && (
+                <TileKamera
+                  kaki={terpilih}
+                  t={tile[terpilih.kameraId]}
+                  ringkas={ringkasPer.get(terpilih.kameraId)}
+                  kotak={kotak}
+                  liveAktif={aktif}
+                />
+              )}
+              {urutSeluler.length === 0 && (
+                <Text size="sm" c="dimmed">
+                  Belum ada kaki berarah (U/T/S/B).
+                </Text>
+              )}
+            </Stack>
+          ) : (
+            <SimpleGrid cols={2} spacing="xs">
+              {slot.map((s) => (
+                <TileKamera
+                  key={s.arah}
+                  kaki={s.kaki}
+                  arahKosong={NAMA_ARAH[s.arah]}
+                  t={s.kaki ? tile[s.kaki.kameraId] : undefined}
+                  ringkas={s.kaki ? ringkasPer.get(s.kaki.kameraId) : undefined}
+                  kotak={kotak}
+                  liveAktif={aktif}
+                />
+              ))}
+            </SimpleGrid>
+          )}
+        </Grid.Col>
+        <Grid.Col span={{ base: 12, md: 5 }}>
+          <Stack gap="sm">
+            <Paper withBorder radius="md" p="sm">
+              <Group justify="space-between" gap="xs" wrap="wrap">
+                <Text fw={600}>Lampu</Text>
+                <Badge color="gray" variant="outline">
+                  SIMULASI, bukan lampu sebenarnya
+                </Badge>
+              </Group>
+              <Text size="sm" c="dimmed" mt={4}>
+                Lampu simulasi belum aktif (menyusul).
+              </Text>
+            </Paper>
+            <PanelRingkasan data={data} />
+          </Stack>
+        </Grid.Col>
+      </Grid>
+    </Stack>
+  );
+}

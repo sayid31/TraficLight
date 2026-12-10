@@ -362,3 +362,72 @@ Perbaikan review S5 (10 Des 2026):
   sampai 1 detik (diterima).
 - `perKelas` rusak (string JSON, JSON rusak, null, array, nilai bukan angka positif) diabaikan (`petaKelas`).
 - Verifikasi: tsc 0 galat, biome bersih, `bun test tests` 1713 lulus, 23 dilewati, 0 gagal.
+
+### S6 (10 Des 2026, cabang `fitur/layar-pantau`; belum di-commit)
+Status: dikerjakan (kode + tes sintetis + SSR). Belum diuji: browser desktop/ponsel, 4 stream CCTV nyata, beban
+encode tile, bandwidth nyata per penonton.
+
+Berkas baru: `app/routes/app/pantau-simpang.tsx` (rute `/app/pantau/:simpangId`), `app/lib/simpang/layar.ts`
+(logika murni), `app/lib/live/pakai-simpang.ts` (hook tile), `app/components/simpang/TileKamera.tsx`,
+`PanelRingkasan.tsx`, `PilihSimpangPantau.tsx`; tes `tests/simpang-layar.test.ts`,
+`tests/deteksi/tile-simpang.test.ts`, `tests/pantau-simpang-ssr.test.ts`. Diubah: `server/deteksi/pengelola.ts`
+(mode tile), `koleksi-live.ts` (`tonton`), `gerbang-live.ts` + `gerbang-live-node.ts` (rute `simpangId`),
+`kontrak-live.ts`, `server/dev.ts`, `server/prod.ts`, `app/lib/live/klien-live.ts`, `app/routes/app/pantau.tsx`
+(tab Simpang/Per kamera), `app/components/simpang/KameraBerkelompok.tsx` (tombol "Pantau simpang"), `app/routes.ts`,
+README, CHANGELOG.
+
+Keputusan (rancangan worker, belum dikonfirmasi pemilik):
+- Tile = penonton WebSocket live biasa dengan `simpangId` di pesan `mulai`. Hanya bergabung ke sesi kamera simpang
+  yang sudah berjalan (`KoleksiLive.tonton`), tidak pernah memulai. Satu WebSocket per kamera (sesuai plan D).
+- Server: pengode JPEG tile TERPISAH dan malas (dibuat hanya bila ada penonton tile), filter = privasi di resolusi
+  asli lalu `scale` ke lebar 480 (tinggi genap), `-q` 7; paling cepat satu gambar per 500 ms per sesi (bukan per
+  penonton), di-encode paralel dengan deteksi pada frame yang sama. Deteksi tidak bertambah; pengode resolusi penuh
+  tidak dibuat bila tidak ada penonton biasa. Kotak diskalakan ke ukuran tile (kontrak: piksel JPEG yang dikirim).
+- Penonton tile TIDAK memperpanjang sewa: pembungkus `KlienTile` dianggap putus begitu sewa habis/simpang berganti,
+  sehingga hanya `GET /live-simpang` yang menjaga live. Henti/tutup tile = `lepas` (tidak pernah menghentikan sesi).
+  Klien menyambung ulang tile yang galat sementara/basi > 15 detik (penjaga 5 detik).
+- `/app/pantau` menjadi tab "Simpang" (bawaan) + "Per kamera" (tampilan lama dipertahankan, hanya dirender saat
+  tabnya dibuka). Kartu simpang tidak menampilkan "sedang live" (membaca `GET /live-simpang` akan memperpanjang sewa
+  simpang lain).
+- Tata letak desktop 2x2 searah jarum jam: U kiri atas, T kanan atas, S kanan bawah, B kiri bawah; arah tanpa kamera
+  (Cacaban: Utara) = kotak keterangan. Ponsel (< 48em): satu kolom, SegmentedControl arah, HANYA kamera terpilih yang
+  dialirkan (hemat data; kamera lain tidak membuka WebSocket, bukan `gambar=false`). `gambar=false` tidak dibuat.
+- Poll: ringkasan `/pantau` tiap 3 detik; penjaga sewa `GET /live-simpang` tiap 30 detik HANYA bila simpang ini
+  aktif (supaya tidak memperpanjang simpang lain). Keduanya lewat `PenjadwalPoll`: berhenti saat tab tersembunyi,
+  langsung satu putaran saat terlihat lagi, berhenti saat keluar halaman. Tile ditutup saat tab tersembunyi.
+- Tombol: Mulai (semua peran), Hentikan (berkonfirmasi; server menolak bila bukan super-admin/pemulai -> teks
+  FORBIDDEN), "Ganti ke simpang ini" (super-admin, berkonfirmasi) bila simpang lain aktif; peran lain melihat Mulai
+  nonaktif dengan tooltip. Penyedia (CPU/DML) hanya untuk super-admin dari status GET.
+- Kotak deteksi tampil bawaan (saklar). Kotak `tersembunyi` tidak digambar; warna mengikuti status kotak.
+- Lampu: slot "Lampu simulasi belum aktif (menyusul)" + label "SIMULASI, bukan lampu sebenarnya" (S7).
+- Tidak ada tabel >= 4 kolom: per kaki memakai kartu (desktop dan ponsel).
+
+Verifikasi: lihat bagian "Hasil verifikasi S6" di bawah.
+
+Hasil verifikasi S6 (10 Des 2026):
+- `bun run tsc --noEmit -p .`: 0 galat. Biome berkas S6 (20 berkas): bersih.
+- Tes baru: `tests/deteksi/tile-simpang.test.ts` 8 lulus, `tests/simpang-layar.test.ts` 29 lulus,
+  `tests/pantau-simpang-ssr.test.ts` 2 lulus; kontrak (`app-contracts`, `app-routes`, `client-server-imports`) lulus.
+- `bun test tests` penuh sekali sendirian: 1753 lulus, 23 dilewati, 0 gagal (1776 tes, 178 berkas, 95 detik). Catatan:
+  setelah ringkasan tercetak, pembungkus proses di WSL tidak segera selesai; proses bun.exe sudah tidak ada saat
+  diperiksa, pembungkus dihentikan manual. Belum diketahui apakah ini perilaku lama.
+- `bun run build` berhasil (folder `build/` dihapus lagi). Tidak ada server dijalankan; tidak ada CCTV dipakai.
+- Belum diuji: tampilan browser desktop/ponsel, tile dengan stream nyata, ukuran JPEG/bandwidth nyata, beban encode
+  tile 4 kamera, perilaku Ganti/Henti dengan dua penonton nyata.
+
+Perbaikan review S6 (10 Des 2026):
+- Encode tile gagal tidak menggagalkan sesi kamera: dicatat aman, pengode tile ditutup, `buatTile` dikosongkan
+  (dibuat lagi saat sumber tersambung ulang); deteksi dan penonton lain tetap jalan.
+- ffmpeg tile ditutup begitu penonton tile terakhir pergi, dibuat lagi saat ada penonton tile baru.
+- `tonton` menolak `SIMPANG_TIDAK_AKTIF` setelah sewa habis (ekor sebelum sesi berhenti); penonton tile yang dilepas
+  `ketuk` menerima status `diam`.
+- Desktop hanya membuka WebSocket untuk kamera yang benar-benar digambar dan bersesi (`idTileDialirkan`).
+- `GET/POST /live-simpang` memuat `bolehHenti` (super-admin atau pemulai; identitas pemulai tidak dikirim). Tombol
+  Hentikan hanya untuk mereka; peran lain melihat lencana "Dipantau" bertooltip.
+- `SambunganLive` memberi nomor urut tiap pesan: hasil `mulai` satu kamera yang basi dilepas bila niat terakhir tile,
+  henti, atau tutup (satu soket tidak bisa berada di dua sesi); galat permintaan basi tidak dikirim.
+- Tes tambahan: encode tile gagal, penutupan/pembuatan ulang ffmpeg tile, mse + penonton penuh + tile (tile tanpa
+  video/biner/deteksi/frame penuh), ekor sewa + sambung ulang setelah perpanjang, mulaiUlang dengan tile, urutan
+  pesan SambunganLive, `bolehHenti`, `idTileDialirkan`.
+- Verifikasi: tsc 0 galat, biome bersih, `bun test tests` penuh sekali sendirian 1764 lulus, 23 dilewati, 0 gagal
+  (1787 tes, 178 berkas, 95 detik); kali ini proses keluar normal (EXIT 0), jadi tidak dibandingkan dengan `main`.
