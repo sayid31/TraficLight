@@ -40,7 +40,8 @@ type G = typeof globalThis & { __koleksiLiveApi?: () => KoleksiLive };
 export function gantiKoleksiApi(f: (() => KoleksiLive) | null): void {
   (globalThis as G).__koleksiLiveApi = f ?? undefined;
 }
-const koleksi = (): KoleksiLive => (globalThis as G).__koleksiLiveApi?.() ?? koleksiLive();
+export const koleksiApi = (): KoleksiLive =>
+  (globalThis as G).__koleksiLiveApi?.() ?? koleksiLive();
 
 export const liveSimpangApi = new Elysia({ prefix: '/live-simpang' })
   .derive(async ({ request }) => ({ actor: await resolveActor(request) }))
@@ -52,7 +53,7 @@ export const liveSimpangApi = new Elysia({ prefix: '/live-simpang' })
     set.headers['cache-control'] = 'no-store';
   })
   .get('/', ({ actor }) => {
-    const k = koleksi();
+    const k = koleksiApi();
     k.perpanjang();
     return k.status(actor?.role === ROLES.SUPER_ADMIN);
   })
@@ -67,7 +68,7 @@ export const liveSimpangApi = new Elysia({ prefix: '/live-simpang' })
         code: 'FORBIDDEN',
       });
     try {
-      return await koleksi().mulai(params.simpangId, konteksDari(a, request.headers), {
+      return await koleksiApi().mulai(params.simpangId, konteksDari(a, request.headers), {
         ganti: b.ganti,
         kameraIds: b.kameraIds,
       });
@@ -77,7 +78,7 @@ export const liveSimpangApi = new Elysia({ prefix: '/live-simpang' })
   })
   .delete('/:simpangId', async ({ actor, params, status }) => {
     const a = actor as NonNullable<typeof actor>;
-    const k = koleksi();
+    const k = koleksiApi();
     const aktif = k.aktif;
     if (!aktif || aktif.simpangId !== params.simpangId)
       return status(404, { error: 'Simpang ini tidak sedang dipantau.', code: 'TIDAK_AKTIF' });

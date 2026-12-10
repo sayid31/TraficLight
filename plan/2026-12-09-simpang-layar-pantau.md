@@ -323,3 +323,42 @@ Keputusan desain (rancangan worker, belum dikonfirmasi pemilik):
 Belum dibuat: bergilir kamera di atas batas, `klip-uji-1..4` untuk uji beban, `mulai.gambar=false` untuk WebSocket
 (S5/S6), latar menumpang sesi simpang (latar untuk kamera simpang ditolak `KAMERA_SIBUK` selama simpang aktif),
 audit khusus mulai/henti simpang (audit `live.mulai/henti` per kamera tetap tercatat).
+
+### S5 (10 Des 2026, cabang `fitur/simpang-ringkasan`; belum di-commit)
+Status: dikerjakan (API + tes sintetis). Belum diuji: data CCTV nyata, browser, nilai ambang terhadap data nyata.
+
+Berkas: `server/simpang/ringkasan.ts` (logika murni), `server/simpang/muat-pantau.ts` (kueri + cache 1 detik),
+`server/api/simpang.ts` (`GET /:id/pantau`), `server/api/live-simpang.ts` (`koleksiApi` diekspor), klien
+`app/lib/simpang/api.ts` (`apiSimpang.pantau`, tipe `RingkasanPantau`); tes `tests/simpang/ringkasan.test.ts`,
+`tests/simpang-pantau-api.test.ts`.
+
+Keputusan (rancangan worker, belum dikonfirmasi pemilik):
+- Hanya membaca status koleksi (`status(false)`, tanpa provider); TIDAK memperpanjang sewa (itu `GET /live-simpang`).
+- Arus: jendela 15 menit (plan menyebut 5 menit; 15 lebih stabil), `masuk x 3600000 / rentang data`; null bila rentang
+  < 1 menit, data basi, atau tanpa data. PCU/jam = kendaraan/jam x bobot PCU rata-rata menurut komposisi di zona
+  (PERKIRAAN, bobot placeholder). Total jam ini = jumlah masuk `sampel_detik` sejak awal jam UTC + cakupan menitnya.
+- Komposisi: dari `perKelas` 5 menit = kendaraan SESAAT di zona (bukan melintas). Masuk per jenis tidak direkam
+  (A1 plan analisis belum ada): `masukPerJenis: null` + alasan. Tanpa migrasi (perekaman per jenis ditunda, itu A1).
+- Indeks 0-100 per kaki = persen pita antrean (kotak, cadangan latar), rata-rata 30 detik. Rasio keluar/masuk
+  dilaporkan terpisah, tidak masuk indeks (hitungan garis bias). Ambang eksperimental: padat 30, macet 50, parah 75.
+  "Macet" butuh >= 3 menit berturut-turut (dari `sampel_menit`, celah > 2 menit memutus), kurang dari itu "padat";
+  "macet parah" = indeks >= 75 atau macet >= 10 menit. Indeks simpang = maksimum kaki berdata.
+- Basi: live kaki tidak hidup, atau sampel terakhir > 30 detik, atau tanpa data. Saat basi arus null, lama macet 0,
+  indeks tetap menampilkan nilai terakhir dengan alasan.
+
+Kontrak respons: lihat `RingkasanPantau` di `app/lib/simpang/api.ts` (`waktuServer`, `live`, `ambang`, `catatan`,
+`arus`, `indeks`, `kaki[]` dengan `live`, `basi`, `arus`, `komposisi`, `antrean`, `indeks`). Galat: 401, 404
+`SIMPANG_TIDAK_ADA`.
+
+Perbaikan review S5 (10 Des 2026):
+- Lama macet: baris menit terakhir harus berumur <= 3 menit dari sekarang, jika tidak episode lama tidak ikut (setelah
+  live menyala ulang lama = 1 menit berjalan, tingkat "padat").
+- Arus: tiap sampel mewakili satu selang 1 detik (durasi = n selang, bukan terakhir - pertama). Selang antar sampel
+  > 5 detik dianggap celah rekaman: tidak dihitung ke durasi, `arus.adaCelah`/`arus.celahDetik` terisi dan `alasan`
+  memberi catatan (perkiraan kasar). Tipe klien diperbarui.
+- Indeks, tingkat, kaki macet parah, dan lama macet simpang hanya dari kaki tidak basi; bila semua basi dipakai nilai
+  basi dan `basi: true`.
+- Cache 1 detik: `waktuServer` dan `usiaDetik` dihitung ulang saat disajikan; `basi` dan angka lain bisa tertinggal
+  sampai 1 detik (diterima).
+- `perKelas` rusak (string JSON, JSON rusak, null, array, nilai bukan angka positif) diabaikan (`petaKelas`).
+- Verifikasi: tsc 0 galat, biome bersih, `bun test tests` 1713 lulus, 23 dilewati, 0 gagal.
