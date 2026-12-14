@@ -1,13 +1,13 @@
 /**
  * Layar pantau: GET /api/app/pantau per peran (tanpa URL), angka terakhir + usia data / tidak terkini, jendela
- * masuk/keluar 5 menit, cadangan per menit, dan urutan bergilir (hanya kamera berdata).
+ * masuk/keluar 5 menit, dan cadangan per menit. Endpoint ini tidak lagi dipakai UI (tab Per kamera dihapus
+ * 14 Des 2026); tes server dipertahankan selama endpoint ditinggal.
  */
 import { afterAll, beforeAll, describe, expect, spyOn, test } from 'bun:test';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { eq, inArray } from 'drizzle-orm';
-import { idBerikutnya, kameraBergilir, kameraTampil, teksUsia } from '../app/lib/pantau';
 import { api } from '../server/api';
 import { bacaRingkasanPantau } from '../server/api/pantau';
 import { buatLayananCctv, gantiLayananCctv } from '../server/cctv/layanan';
@@ -165,35 +165,6 @@ describe('susunRingkasan', () => {
     const klip = r.kamera.at(-1) as KameraPantau;
     expect(klip.jenis).toBe('rekaman');
     expect(klip.status).toBeNull();
-  });
-});
-
-describe('urutan bergilir', () => {
-  const k = (id: string, ada: boolean) =>
-    ({ id, terakhir: ada ? { waktu: 1 } : null }) as unknown as KameraPantau;
-  const daftar = [k('a', true), k('b', false), k('c', true), k('d', true)];
-
-  test('hanya kamera berdata, urutan dipertahankan, berputar', () => {
-    const g = kameraBergilir(daftar);
-    expect(g.map((x) => x.id)).toEqual(['a', 'c', 'd']);
-    expect(idBerikutnya(g, null)).toBe('c'); // tampil awal = pertama, berikutnya kedua
-    expect(idBerikutnya(g, 'a')).toBe('c');
-    expect(idBerikutnya(g, 'c')).toBe('d');
-    expect(idBerikutnya(g, 'd')).toBe('a');
-    expect(idBerikutnya(g, 'b')).toBe('c'); // id tanpa data: yang tampil kamera pertama
-    expect(idBerikutnya([k('a', true)], 'a')).toBe('a');
-    expect(idBerikutnya([], 'a')).toBeNull();
-    expect(kameraTampil(g, 'd')?.id).toBe('d');
-    expect(kameraTampil(g, 'b')?.id).toBe('a');
-    expect(kameraTampil([], null)).toBeNull();
-  });
-
-  test('teks usia', () => {
-    expect(teksUsia(null)).toBe('Belum ada data');
-    expect(teksUsia(12)).toBe('diperbarui 12 detik lalu');
-    expect(teksUsia(150)).toBe('diperbarui 2 menit lalu');
-    expect(teksUsia(7200)).toBe('diperbarui 2 jam lalu');
-    expect(teksUsia(3 * 86_400)).toBe('diperbarui 3 hari lalu');
   });
 });
 

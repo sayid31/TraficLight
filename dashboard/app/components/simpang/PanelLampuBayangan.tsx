@@ -1,6 +1,17 @@
-import { Alert, Badge, Group, Paper, Stack, Text, Tooltip } from '@mantine/core';
+import {
+  Accordion,
+  ActionIcon,
+  Alert,
+  Badge,
+  Group,
+  Paper,
+  Popover,
+  Stack,
+  Text,
+  Tooltip,
+} from '@mantine/core';
 import { useEffect, useRef, useState } from 'react';
-import { FiAlertTriangle } from 'react-icons/fi';
+import { FiAlertTriangle, FiInfo } from 'react-icons/fi';
 import { Lampu, Lencana, TATA, WARNA } from '~/components/simulasi/DiagramSimpang';
 import {
   type BayanganPantau,
@@ -50,7 +61,7 @@ function DiagramLampu({ b, lewat }: { b: BayanganPantau; lewat: number }) {
       width="100%"
       role="img"
       aria-label={`Diagram lampu simulasi, mode ${b.mode ? NAMA_MODE[b.mode] : '-'}. ${ringkas}.`}
-      style={{ display: 'block', maxWidth: 360, margin: '0 auto' }}
+      style={{ display: 'block', maxWidth: 280, margin: '0 auto' }}
     >
       <rect x={130} y={130} width={100} height={100} fill="var(--mantine-color-default-hover)" />
       <text
@@ -152,6 +163,34 @@ export function PanelLampuBayangan({ b }: { b: BayanganPantau | undefined }) {
       <Group justify="space-between" gap="xs" wrap="wrap">
         <Text fw={600}>Lampu</Text>
         <Group gap={4} wrap="wrap">
+          {b?.aktif && (
+            <Popover width={300} position="bottom-end" withArrow shadow="md">
+              <Popover.Target>
+                <ActionIcon
+                  variant="subtle"
+                  color="gray"
+                  size="sm"
+                  aria-label="Catatan lampu simulasi"
+                >
+                  <FiInfo />
+                </ActionIcon>
+              </Popover.Target>
+              <Popover.Dropdown>
+                <Stack gap={4}>
+                  <Text size="xs">
+                    Hitung mundur Max Pressure berupa rentang (hijau bisa diperpanjang sampai
+                    maksimum); timer pasti. Jam simulasi dari server, diperbarui tiap poll.
+                  </Text>
+                  {b.catatan.map((c) => (
+                    <Text key={c} size="xs">
+                      {c}
+                    </Text>
+                  ))}
+                  {b.param && <Text size="xs">Parameter: {teksParam(b.param)}</Text>}
+                </Stack>
+              </Popover.Dropdown>
+            </Popover>
+          )}
           {b?.aktif && b.mode && (
             <Badge variant="light" color={b.mode === 'timer' ? 'orange' : 'blue'}>
               {NAMA_MODE[b.mode]}
@@ -178,28 +217,27 @@ export function PanelLampuBayangan({ b }: { b: BayanganPantau | undefined }) {
             </Alert>
           )}
           <DiagramLampu b={b} lewat={lewat} />
-          {b.kaki.map((k) => (
-            <BarisKaki key={k.arah} k={k} lewat={lewat} />
-          ))}
-          {b.keputusan && (
-            <Text size="xs" c="dimmed">
-              Keputusan terakhir (detik {b.keputusan.detik}): {b.keputusan.teks}
-            </Text>
-          )}
-          <Text size="xs" c="dimmed">
-            Hitung mundur Max Pressure berupa rentang (hijau bisa diperpanjang sampai maksimum);
-            timer pasti. Jam simulasi dari server, diperbarui tiap poll.
-          </Text>
-          {b.catatan.map((c) => (
-            <Text key={c} size="xs" c="dimmed">
-              {c}
-            </Text>
-          ))}
-          {b.param && (
-            <Text size="xs" c="dimmed">
-              Parameter: {teksParam(b.param)}
-            </Text>
-          )}
+          <Accordion variant="contained" radius="sm" chevronPosition="right">
+            <Accordion.Item value="kaki">
+              <Accordion.Control>
+                <Text size="sm" fw={600}>
+                  Detail per kaki
+                </Text>
+              </Accordion.Control>
+              <Accordion.Panel>
+                <Stack gap="xs">
+                  {b.keputusan && (
+                    <Text size="xs" c="dimmed">
+                      Keputusan terakhir (detik {b.keputusan.detik}): {b.keputusan.teks}
+                    </Text>
+                  )}
+                  {b.kaki.map((k) => (
+                    <BarisKaki key={k.arah} k={k} lewat={lewat} />
+                  ))}
+                </Stack>
+              </Accordion.Panel>
+            </Accordion.Item>
+          </Accordion>
         </Stack>
       )}
     </Paper>

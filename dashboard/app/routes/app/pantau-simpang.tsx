@@ -24,7 +24,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FiAlertTriangle, FiArrowLeft, FiPlay, FiRepeat, FiSquare } from 'react-icons/fi';
 import { Link } from 'react-router';
 import { PanelLampuBayangan } from '~/components/simpang/PanelLampuBayangan';
-import { PanelRingkasan } from '~/components/simpang/PanelRingkasan';
+import { FooterCatatan, KpiSimpang, TabelKaki } from '~/components/simpang/PanelRingkasan';
 import { TileKamera } from '~/components/simpang/TileKamera';
 import { usePakaiSimpang } from '~/lib/live/pakai-simpang';
 import { apiSimpang, GalatApp, type RingkasanPantau } from '~/lib/simpang/api';
@@ -214,6 +214,66 @@ export default function LayarPantauSimpang({ loaderData }: Route.ComponentProps)
       },
     });
 
+  const bagianTile =
+    kaki.length === 0 ? (
+      <Paper withBorder radius="md" p="xl">
+        <Text size="sm" c="dimmed" ta="center">
+          Simpang ini belum punya kamera. Atur kaki simpang di halaman Kamera.
+        </Text>
+      </Paper>
+    ) : seluler ? (
+      <Stack gap="xs">
+        {urutSeluler.length > 1 && (
+          <SegmentedControl
+            fullWidth
+            value={terpilih?.kameraId ?? ''}
+            onChange={setPilihSeluler}
+            data={urutSeluler.map((k) => ({ value: k.kameraId, label: k.arah }))}
+            aria-label="Pilih kaki simpang"
+          />
+        )}
+        {terpilih && (
+          <TileKamera
+            kaki={terpilih}
+            t={tile[terpilih.kameraId]}
+            ringkas={ringkasPer.get(terpilih.kameraId)}
+            kotak={kotak}
+            liveAktif={aktif}
+          />
+        )}
+        {urutSeluler.length === 0 && (
+          <Text size="sm" c="dimmed">
+            Belum ada kaki berarah (U/T/S/B).
+          </Text>
+        )}
+      </Stack>
+    ) : (
+      <Box
+        style={{
+          display: 'grid',
+          gridTemplateColumns: `repeat(${Math.max(1, jumlahKolom(slot))}, minmax(0, 1fr))`,
+          gap: 'var(--mantine-spacing-xs)',
+        }}
+      >
+        {slot.map((s) => (
+          <div key={s.arah} style={{ gridRow: s.baris, gridColumn: s.kolom, minWidth: 0 }}>
+            <TileKamera
+              kaki={s.kaki}
+              t={tile[s.kaki.kameraId]}
+              ringkas={ringkasPer.get(s.kaki.kameraId)}
+              kotak={kotak}
+              liveAktif={aktif}
+            />
+          </div>
+        ))}
+        {slot.length === 0 && (
+          <Text size="sm" c="dimmed">
+            Belum ada kaki berarah (U/T/S/B).
+          </Text>
+        )}
+      </Box>
+    );
+
   if (!data)
     return (
       <Stack gap="md" p={{ base: 'sm', md: 'md' }} w="100%">
@@ -352,79 +412,34 @@ export default function LayarPantauSimpang({ loaderData }: Route.ComponentProps)
           FPS per kamera di bawah 3: hitungan bisa meleset karena kendaraan terlewat.
         </Alert>
       )}
+
+      {seluler ? (
+        <Stack gap="sm">
+          {bagianTile}
+          <KpiSimpang data={data} />
+          <TabelKaki data={data} />
+          <PanelLampuBayangan b={data.bayangan} />
+        </Stack>
+      ) : (
+        <>
+          <Grid gap="md">
+            <Grid.Col span={{ base: 12, lg: 8 }}>{bagianTile}</Grid.Col>
+            <Grid.Col span={{ base: 12, lg: 4 }}>
+              <Stack gap="sm">
+                <KpiSimpang data={data} />
+                <PanelLampuBayangan b={data.bayangan} />
+              </Stack>
+            </Grid.Col>
+          </Grid>
+          <TabelKaki data={data} />
+        </>
+      )}
+
+      <FooterCatatan data={data} />
       <Text size="xs" c="dimmed">
         Video dapat menampakkan wajah dan plat nomor (area privasi ditutup). Jangan dibagikan atau
         direkam. Live berhenti sendiri ±2,5 menit setelah tidak ada yang membuka halaman ini.
       </Text>
-
-      <Grid gap="md">
-        <Grid.Col span={{ base: 12, md: 7 }}>
-          {kaki.length === 0 ? (
-            <Paper withBorder radius="md" p="xl">
-              <Text size="sm" c="dimmed" ta="center">
-                Simpang ini belum punya kamera. Atur kaki simpang di halaman Kamera.
-              </Text>
-            </Paper>
-          ) : seluler ? (
-            <Stack gap="xs">
-              {urutSeluler.length > 1 && (
-                <SegmentedControl
-                  fullWidth
-                  value={terpilih?.kameraId ?? ''}
-                  onChange={setPilihSeluler}
-                  data={urutSeluler.map((k) => ({ value: k.kameraId, label: k.arah }))}
-                  aria-label="Pilih kaki simpang"
-                />
-              )}
-              {terpilih && (
-                <TileKamera
-                  kaki={terpilih}
-                  t={tile[terpilih.kameraId]}
-                  ringkas={ringkasPer.get(terpilih.kameraId)}
-                  kotak={kotak}
-                  liveAktif={aktif}
-                />
-              )}
-              {urutSeluler.length === 0 && (
-                <Text size="sm" c="dimmed">
-                  Belum ada kaki berarah (U/T/S/B).
-                </Text>
-              )}
-            </Stack>
-          ) : (
-            <Box
-              style={{
-                display: 'grid',
-                gridTemplateColumns: `repeat(${Math.max(1, jumlahKolom(slot))}, minmax(0, 1fr))`,
-                gap: 'var(--mantine-spacing-xs)',
-              }}
-            >
-              {slot.map((s) => (
-                <div key={s.arah} style={{ gridRow: s.baris, gridColumn: s.kolom, minWidth: 0 }}>
-                  <TileKamera
-                    kaki={s.kaki}
-                    t={tile[s.kaki.kameraId]}
-                    ringkas={ringkasPer.get(s.kaki.kameraId)}
-                    kotak={kotak}
-                    liveAktif={aktif}
-                  />
-                </div>
-              ))}
-              {slot.length === 0 && (
-                <Text size="sm" c="dimmed">
-                  Belum ada kaki berarah (U/T/S/B).
-                </Text>
-              )}
-            </Box>
-          )}
-        </Grid.Col>
-        <Grid.Col span={{ base: 12, md: 5 }}>
-          <Stack gap="sm">
-            <PanelLampuBayangan b={data.bayangan} />
-            <PanelRingkasan data={data} />
-          </Stack>
-        </Grid.Col>
-      </Grid>
     </Stack>
   );
 }
