@@ -34,6 +34,7 @@
 import type { PesanServer } from './kontrak-live';
 import type { ProviderOrt } from './mesin-ort';
 import { GalatLive, type KlienLive, type KonteksLive, type PengelolaLive } from './pengelola';
+import { ukurGlobal } from './ukur';
 
 const PERAN_SUPER_ADMIN = 'super-admin';
 export const SEWA_SIMPANG_MS = 120_000;
@@ -598,7 +599,12 @@ export class KoleksiLive {
     };
     this._aktif = baru;
     const nRencana = dipilih.length;
-    const fpsFn = () => (this._aktif === baru ? this.fpsPerKamera() : this.fpsPerKamera(nRencana));
+    const fpsFn = () => {
+      const v = this._aktif === baru ? this.fpsPerKamera() : this.fpsPerKamera(nRencana);
+      // Pengukuran (DETEKSI_UKUR=1): jumlah kamera bersesi; tidak berbiaya bila mati.
+      ukurGlobal('kameraBersesi', baru.kamera.size);
+      return v;
+    };
     try {
       for (const k of dipilih) {
         if (token.batal || this._aktif !== baru) throw dibatalkan();

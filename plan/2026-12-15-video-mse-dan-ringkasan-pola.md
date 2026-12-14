@@ -1,0 +1,216 @@
+# Video MSE di Layar pantau simpang dan ringkasan pola
+
+Status: rencana (menunggu persetujuan pemilik)
+Tanggal plan: 2026-12-15
+Terakhir diperbarui: 2026-12-15
+
+Rujukan: `plan/2026-12-09-simpang-layar-pantau.md` (Layar pantau simpang), `plan/2026-12-09-analisis-pola-lalin.md`
+(A3/A4 dipakai ulang), `plan/2026-12-14-rapikan-layar-pantau.md` (tata letak lama yang diubah di sini).
+
+## Tujuan
+- Mengganti tile JPEG (±2 FPS ke kanvas) di Layar pantau simpang dengan video MSE yang lebih mulus, dengan kotak
+  deteksi digambar sebagai overlay.
+- Mengukur dulu penyebab FPS deteksi tidak rata antarkamera (Puputan 1,1 vs Kenyeri 5,9) sebelum memperbaikinya.
+- Merapikan tata letak Layar pantau.
+- Mengganti isi ringkasan simpang dari kondisi 15 menit menjadi pola: jam macet/padat, profil arus per jam, dan
+  komposisi jenis kendaraan per jam.
+
+## Keputusan hasil diskusi (15 Des 2026)
+- Pemilik memilih **MSE**, bukan HLS sungguhan. Alasan: HLS menambah delay 6-10 detik dan menulis segmen, padahal ada
+  aturan tanpa video ke disk. MSE menunda ±1-2 detik, hanya di memori, dan jalurnya sudah ada untuk live satu kamera.
+- **Ukur dulu** sebelum memperbaiki FPS tidak rata (Puputan 1,1 vs Kenyeri 5,9). Perbaikannya masuk plan lanjutan
+  setelah laporan tahap 0.
+- Layout dirapikan (tahap 1).
+- Ringkasan **tetap ditampilkan**, tetapi isinya diganti menjadi pola (jam macet, komposisi per jam). Isi lama
+  (kondisi 15 menit: indeks eksperimental, antrean persen pita, kend/jam yang undercount) dianggap tidak sesuai
+  kebutuhan.
+- Data pola baru (per jenis) ada sejak A1 (15 Des 2026), jadi awalnya tampil "data belum cukup".
+
+### Temuan kode
+- Jalur MSE ada untuk live satu kamera: `server/deteksi/aliran-mse.ts` (ffmpeg A salin ke fMP4; B dekode rgb24 +
+  showinfo; C x264 hanya bila privasi aktif atau kodek bukan H.264), `fmp4.ts`, klien `app/lib/live/mse.ts`
+  (`PemutarMse`, `deteksiUntukTampil` tunda 0,7 dtk, loncat ke tepi live, buffer dibatasi). `pengelola.ts` menyimpan GOP
+  dan `umumkanJpeg` sebagai fallback.
+- Penghalang di simpang: penonton tile mengabaikan mse (`mintaMse && !tile`, `pengelola.ts` ±711); sesi simpang memakai
+  penonton jangkar tanpa video; `koleksi-bawaan.ts` belum memberi `buatSumberMse`.
+- Tile sekarang: satu WebSocket per kamera (`pakai-simpang.ts`), JPEG ~2 FPS ke kanvas (`TileKamera.tsx`).
+- Zona waktu belum ada (`simpang.daerah` berupa teks bebas).
+- Indeks, ambang, dan episode macet sudah ada di `server/simpang/ringkasan.ts` (`tingkatSesaat`, `lamaMacetMenit`,
+  `bacaAmbang`, env `PANTAU_*`) dan dipakai ulang.
+
+## Langkah implementasi
+
+Urutan dan titik berhenti: 0 Ukur (Berhenti 0: pemilik menjalankan dan melapor; tahap 2 dan seterusnya menunggu
+laporan) → 1 Layout (Berhenti 1: pemilik menilai di browser dan ponsel) → 2 MSE 1 kamera (Berhenti 2a) → 3 MSE 2
+kamera (Berhenti 2b: angka CPU/bandwidth) → 4 MSE 4 kamera (Berhenti 2c: angka dan keputusan privasi) → 5 Ringkasan
+pola (Berhenti 3). Tahap 1 dan 5 boleh berjalan paralel dengan tahap lain.
+
+### Tahap 0 - Ukur (usaha 0,5-1 hari)
+Env `DETEKSI_UKUR=1` (bawaan mati; tidak mengubah perilaku). Log per kamera tiap 10 detik, tanpa URL dan tanpa frame:
+- Sumber (`aliran-mse.ts`, `sumber.ts`): frame sumber diterima/detik, resolusi sumber, frame dibuang antrean "terbaru".
+- `pengelola.ts`: waktu tunggu antre kolam, waktu `session.run` (diukur di Worker `pekerja-ort.ts` lalu dikirim
+  balik), waktu pelacakan, waktu siarkan (rata-rata dan p95).
+- `detektor-bersama.ts`: provider aktual (termasuk turun ke CPU), jumlah dilayani/dibuang kolam, panjang antrean.
+- `koleksi-live.ts`: anggaran FPS per kamera dan jumlah kamera bersesi.
+- Satu baris global: lag event loop (`monitorEventLoopDelay` atau selisih `setInterval`) dan CPU proses.
+
+Hipotesis: (a) resolusi Puputan lebih besar, sehingga dekode ffmpeg B (satu thread, pipa rgb24) jadi penyempit;
+(b) frame sumber bergelombang (HLS PTZ); (c) FIFO kolam tidak adil (2 Worker DML untuk 4 kamera); (d) anggaran FPS
+dinamis menekan kamera tertentu; (e) model/ukuran masukan berbeda per kamera.
+
+Cara pemilik (Bun Windows, DML): set `DETEKSI_UKUR=1` di lingkungan server sendiri, restart `bun run dev`; jalankan
+simpang Denpasar 3 menit tanpa membuka video; ulangi dengan Puputan saja, Kenyeri saja, lalu 4 kamera bila ada; salin
+6 baris log terakhir per kamera, CPU dari Task Manager, dan kombinasi kamera yang dipakai.
+
+### Tahap 1 - Layout (usaha 1 hari)
+- Desktop: kiri span 8 berisi grid tile 2x2; kanan span 4 berisi kartu Lampu sejajar tile (tidak ada ruang kosong di
+  bawah tile).
+- Tombol "Detail per kaki" di kartu Lampu membuka Drawer sisi kanan (bukan accordion ke bawah).
+- Baris penuh di bawah untuk ringkasan pola; sebelum tahap 5 tampil "Pola segera hadir".
+- Ponsel satu kolom: satu tile terpilih, kartu Lampu, tombol Detail, pola.
+- Dihapus dari UI: tabel kaki, KPI 15 menit (Tingkat, Kend/jam, Indeks, Lama macet), Popover per baris di
+  `PanelRingkasan.tsx`; footer catatan diperpendek.
+- `server/simpang/muat-pantau.ts` dan `ringkasan.ts` **tidak dihapus** (masih dipakai badge tile dan lampu
+  bayangan). Worker wajib memeriksa pemakai sebelum menghapus apa pun.
+
+### Tahap 2-4 - MSE bertingkat (1 kamera 1-1,5 hari; 2 kamera 0,5 hari; 4 kamera 1 hari termasuk penyetelan)
+Server (`koleksi-bawaan.ts`, `koleksi-live.ts`, `pengelola.ts`, `aliran-mse.ts`):
+- Opsi video `mse` atau `rgb` per sesi simpang lewat env `DETEKSI_SIMPANG_VIDEO` (bawaan `rgb` sampai tahap 2 lulus).
+- `koleksi-bawaan` mengisi `buatSumberMse` dengan filter privasi per kamera.
+- Penonton tile yang meminta mse diizinkan hanya bila sesi bermode mse.
+- Encode privasi (ffmpeg C) malas: hanya jalan bila ada penonton MSE untuk kamera itu.
+- Batas penonton MSE per kamera; tolak tegas bila melebihi `DETEKSI_KAMERA_MAKS`.
+- Statistik `fpsSumber`, `kbpsKlien`, `encodeUlang` di status super-admin.
+
+Klien (`pakai-simpang.ts`, `TileKamera.tsx`, baru `TileVideoMse.tsx`):
+- `<video muted playsInline>` + `PemutarMse`.
+- Overlay kanvas terpisah, digambar lewat `requestAnimationFrame` dari `deteksiUntukTampil` (pesan deteksi seq+pts),
+  mengikuti `currentTime`; hanya tile yang terlihat digambar.
+- Tab tersembunyi: jeda dan buang antrean; saat kembali, loncat ke tepi live.
+- Skala `object-fit: contain` dihitung dari ukuran elemen dan `videoWidth/Height`.
+- Fallback ke tile JPEG bila server menjawab mode jpeg, browser tak mendukung, pemutar galat, atau buffer macet
+  > 8 detik (sambung ulang sebagai penonton tile, tanpa restart sesi), dengan lencana kecil "JPEG".
+- Ponsel: hanya satu kamera terpilih yang memegang MSE.
+
+Bertingkat lewat env `DETEKSI_SIMPANG_MSE_MAKS` (1, 2, 4). Ukur di tiap tingkat: CPU proses + ffmpeg
+(`DETEKSI_UKUR`), bandwidth keluar per kamera dan total (`kbpsKlien`), FPS deteksi sebelum/sesudah, serta dari
+browser: loncat/tahan, depan (detik buffer), `selisihMs` kotak.
+
+### Tahap 5 - Ringkasan pola (server 1,5 + UI 1,5 + tes 0,5 = ±3,5 hari)
+Server: `server/analisis/pola.ts` (fungsi murni; API hanya membungkus).
+- Sumber: `sampel_menit` per kaki simpang; rentang hari 7/14/30 (bawaan 7, batas atas 90).
+- Zona waktu: kolom baru `simpang.zona_waktu` (IANA: Asia/Jakarta, Asia/Makassar, Asia/Jayapura) lewat migrasi
+  drizzle. Isi awal dari daerah (Denpasar jadi Asia/Makassar, lainnya Asia/Jakarta); super-admin bisa mengubah. Jam
+  lokal dihitung dengan `Intl.DateTimeFormat` pada zona itu (bukan jam server atau `localtime` SQLite). Respons memuat
+  `zonaWaktu`; UI menampilkan "WITA" dan sejenisnya.
+- Sel = (hari lokal, jam lokal, kaki); valid bila >= 30 menit berdata. Menit berdata = ada baris `sampel_menit`; celah
+  bukan nol.
+- (a) Profil arus per jam 0-23: kendaraan/jam = jumlah masuk / menit berdata x 60 (PCU/jam dari `masuk_jenis` sebagai
+  pilihan berlabel placeholder). Agregat antarhari memakai median (rata-rata ikut dikembalikan); jam berprofil bila
+  >= 2 hari valid; respons memuat `jumlahHari` per jam. Gabungan simpang = jumlah profil kaki; jam penuh hanya bila
+  semua kaki berdata, selain itu "sebagian kaki".
+- (b) Jam macet/padat (label eksperimental): indeks menit memakai fungsi indeks yang sama dengan `ringkasan.ts`
+  (diekstrak jadi fungsi murni bersama), ambang `bacaAmbang` (`PANTAU_*`). Episode macet = menit berturut-turut >=
+  ambang macet selama minimal `menitMacet`; celah > 2 menit memutus. Per jam: frekuensi macet (% hari valid yang
+  punya episode), rata-rata menit macet/hari, durasi episode median dan terpanjang. Jam puncak digabung menjadi
+  jendela, diurut menurut frekuensi lalu arus. Catatan di UI: arus saat macet bisa turun karena deteksi tertinggal
+  (sekitar 1/3 kendaraan terdeteksi), sehingga profil arus dan jam macet bisa tampak bertentangan.
+- (c) Komposisi per jam: persen motor/mobil/bus/truk/lain dari `masuk_jenis` pada menit yang kolomnya tidak null; per
+  jam disertakan jumlah menit berdata jenis dan total hitungan; < 200 kendaraan tercatat berarti tanpa persen. Catatan:
+  data per jenis ada sejak 15 Des 2026, dan deteksi motor/truk bias.
+- (d) Kalimat otomatis berbasis aturan, mis. "Puncak arus 07 sampai 08 dan 16 sampai 17; macet paling sering 16
+  sampai 17 (eksperimental); motor mendominasi." Tiap klausa hanya muncul bila syaratnya terpenuhi: puncak arus >= 6
+  jam valid dan >= 2 hari; macet >= 3 hari data dan >= 1 episode; jenis dominan bila komposisi cukup.
+- (e) Data belum cukup: "Baru N dari 24 jam punya data (M hari)"; jam kosong dikosongkan, bukan nol; tanpa kalimat
+  bila syarat tak terpenuhi; alasan "Data hanya terkumpul saat live menyala". Median dipakai; P25-P75 hanya bila >= 5
+  hari.
+- Endpoint `GET /api/app/simpang/:id/pola?hari=7&kaki=<kameraId opsional>`: semua peran login; `no-store`; cache
+  memori 5 menit per (simpang, hari, kaki); validasi hari dalam {7, 14, 30}; simpang tidak ada menjawab 404 seragam;
+  tanpa URL kamera dan tanpa frame.
+
+UI:
+- `app/components/analisis/PolaSimpang.tsx` (kartu baris penuh di bawah Layar pantau), `BatangJam.tsx` (24 batang SVG
+  sendiri, jam kosong berpola garis), `StripMacet.tsx` (strip warna frekuensi macet), `KomposisiJam.tsx` (batang
+  bertumpuk).
+- Kontrol Segmented "Gabungan | tiap kaki" dan 7/14/30 hari; label "hitungan mesin, belum dikoreksi" dan "indeks
+  macet eksperimental"; ponsel satu kolom; Popover per batang; tanpa dependensi grafik.
+- Dipakai ulang oleh `/app/analisis` nanti: modul `pola.ts` = awal A3, komponen SVG = A4. Plan analisis diberi
+  catatan: versi penuh menambah peta panas jam x hari dan daftar episode tanpa menggandakan agregasi; versi mini
+  hanya marginal per jam.
+
+## File yang terdampak
+- Tahap 0: `server/deteksi/aliran-mse.ts`, `sumber.ts`, `pengelola.ts`, `detektor-bersama.ts`, `pekerja-ort.ts`,
+  `koleksi-live.ts`; baru `server/deteksi/ukur.ts`, `tests/deteksi/ukur.test.ts`.
+- Tahap 1: `pantau-simpang.tsx`, `PanelRingkasan.tsx`, `PanelLampuBayangan.tsx`, `TileKamera.tsx`; baru
+  `DrawerKaki.tsx`; pembantu `layar.ts`.
+- Tahap 2-4: `koleksi-bawaan.ts`, `koleksi-live.ts`, `pengelola.ts`, `aliran-mse.ts`, `pakai-simpang.ts`,
+  `TileKamera.tsx`; baru `TileVideoMse.tsx`; `tests/deteksi/koleksi-live.test.ts`, `tests/live-mse.test.ts`, tes
+  `pakai-simpang`.
+- Tahap 5: baru `server/analisis/pola.ts`, rute API pola, migrasi drizzle `simpang.zona_waktu`, ekstraksi fungsi
+  indeks dari `server/simpang/ringkasan.ts`, `PolaSimpang.tsx`, `BatangJam.tsx`, `StripMacet.tsx`,
+  `KomposisiJam.tsx`, tes baru; catatan di `plan/2026-12-09-analisis-pola-lalin.md`.
+
+## Cara verifikasi
+- Tes: `bun test` penuh hijau (baseline dicatat sebelum dan sesudah tiap tahap); `tsc --noEmit -p .` 0 galat; lint;
+  build.
+- Tes sintetis tahap 5: jam lokal WIB/WITA termasuk tengah malam; normalisasi menit berdata, sel valid, median;
+  episode macet dan celah; komposisi dengan `masuk_jenis` campuran null/terisi; kalimat untuk tiap keadaan
+  kecukupan; endpoint (200, 404, validasi hari); migrasi `zona_waktu`.
+- Tes tahap 1: pembantu `layar.ts`. Tahap 2-4: sesi mse/rgb, encode malas, fallback.
+- Uji server hanya di port lain (mis. 3077) dengan `DATABASE_FILE` sementara, tanpa membuka frame CCTV.
+- Uji browser dan ponsel dilakukan pemilik di tiap titik berhenti. Tahap 2-4 tidak bisa diuji agent (butuh CCTV dan
+  DML). Uji video nyata hanya oleh pemilik.
+- Hasil ditulis jujur di bagian Hasil, termasuk yang tidak diuji.
+
+## Risiko dan batasan
+1. CPU 4x x264 bila ada privasi (terbesar di tahap 4). Mitigasi: encode malas, skala turun sebelum encode. Privasi
+   tidak boleh ditutup di klien. Alternatif: kurangi jumlah kamera MSE, atau kamera berprivasi tetap tile JPEG;
+   diputuskan di Berhenti 2c.
+2. Bandwidth mode salin ±1-4 Mbps per kamera x penonton. Ukur `kbpsKlien`; ada opsi skala turun di server.
+3. Sinkron overlay (pts showinfo, tunda 0,7 dtk); deteksi bisa terlambat saat CPU penuh. Pantau `selisihMs`.
+4. Deteksi turun karena MSE berebut CPU; tahap 0 menjadi garis dasar.
+5. Browser: banyak dekoder dan batas buffer; ponsel hanya satu video.
+6. Data pola belum cukup atau bias karena hanya terkumpul saat live menyala (penjadwal A2 belum ada).
+7. Bias deteksi motor/truk; makin macet, hitungan makin kecil.
+8. Zona waktu salah (kolom baru). Mitigasi: label zona di UI dan bisa diubah super-admin.
+9. Indeks macet eksperimental; ambang belum disepakati.
+
+## Pertanyaan terbuka (dengan usulan)
+1. Isi Drawer "Detail per kaki": usul status kamera per kaki (live, FPS, basi, resolusi) dan pola per kaki; tanpa KPI
+   15 menit.
+2. Lencana tingkat di tile: usul dihapus (kondisi 15 menit); lencana galat/basi dan FPS tetap.
+3. Kolom `simpang.zona_waktu`, Denpasar jadi WITA, bisa diubah super-admin: usul ya.
+4. Pola dilihat semua peran login (versi mini); `/app/analisis` penuh tetap super-admin.
+5. Satuan arus: kendaraan/jam (PCU berlabel placeholder sebagai pilihan).
+6. Syarat cakupan: jam valid >= 30 menit, profil >= 2 hari, kalimat >= 6 jam valid; disesuaikan setelah melihat data.
+7. Rentang bawaan 7 hari, pilihan 14 dan 30.
+8. Bila privasi membuat 4x x264 terlalu berat: (a) kurangi kamera MSE, (b) kamera berprivasi tetap JPEG, (c)
+   turunkan resolusi. Usul (b) lalu (c), diputuskan setelah angka tahap 4.
+9. `DETEKSI_UKUR` bawaan mati: usul ya.
+10. Perbaikan FPS antarkamera masuk plan lanjutan setelah laporan tahap 0.
+
+Usaha total ±9-11 hari kerja worker, belum termasuk jeda titik berhenti dan 1-2 hari cadangan penyetelan CPU.
+
+## Hasil (diisi setelah selesai)
+
+### Tahap 0 - Ukur (15 Des 2026) - status: dikerjakan (kode selesai; pengukuran oleh pemilik belum dilakukan)
+- Berkas: baru `dashboard/server/deteksi/ukur.ts`, `dashboard/tests/deteksi/ukur.test.ts`, `ukur-kolam.test.ts`; instrumentasi
+  tipis di `pengelola.ts`, `detektor-bersama.ts`, `detektor.ts` (`HasilDetektor.praMs/pascaMs` opsional; Worker `pekerja-ort.ts`
+  sudah mengirim `pra/infer/pasca`, tidak diubah), `koleksi-live.ts`. Dokumen: `.env.example`, `dashboard/README.md`, `CHANGELOG.md`.
+- Keputusan: saklar `DETEKSI_UKUR=1` dibaca sekali; mati = `ukurKamera()` null, tanpa timer/log/alokasi per frame. Frame sumber/dtk
+  dan frame dibuang sumber dihitung di pengelola dari `FrameMentah.seq` dan `sumber.info.dibuang` (tanpa menyentuh `aliran-mse.ts`/
+  `sumber.ts`). `infer` = praolah + `session.run` (diukur di Worker); `pasca` = NMS. Lag loop: `monitorEventLoopDelay` (ada di Bun
+  1.4.4), cadangan selisih `setInterval` 100 ms. CPU = `process.cpuUsage` (Worker ikut, ffmpeg anak TIDAK). Log lewat `console.log`
+  (satu baris, mudah disalin), hanya id kamera dan angka; id/label disaring (tes memastikan tanpa `://`, `@`, `?`).
+- Perintah dan hasil (Bun 1.4.4 Windows): `bun run tsc --noEmit -p .` 0 galat; `biome check server/deteksi tests/deteksi` bersih;
+  `bun test tests/deteksi` 222 lulus, 2 dilewati, 0 gagal (sebelum tes kolam baru); `bun test tests` penuh sekali sendirian: 1854 lulus,
+  23 dilewati, 0 gagal (tes pengelola/koleksi lama tidak diubah, tetap hijau dengan saklar mati).
+- Uji nyata tanpa CCTV: `tests/deteksi/live-nyata.test.ts` (sesi `PengelolaLive` mode rekaman, model asli, ffmpeg asli) dengan
+  `DETEKSI_UKUR=1 LIVE_UJI_NYATA=1 LIVE_UJI_DETIK=35 DETEKSI_KLIP=<latih/rekaman/magelang_20261204-1505.mp4>`, DB sementara dari preload,
+  frame tidak dilihat. Baris tercetak tanpa URL, mis. `fpsSumber=7.9 res=640x360 deteksi/s=7.8 infer=111ms(p95 119) pasca=3.1ms
+  lacak=1-2ms siar=0.6ms jpeg=5.5ms dibuang=0/0 anggaran=8` dan `global lagLoop=1ms(maks 4-14) cpu=49%(inti 790%)`. Angka masuk akal
+  (deteksi/s mengikuti anggaran 8).
+- Belum diuji: kolam bersama (`antreKolam`, `provider`, `dibuang` kolam) hanya lewat tes worker palsu, bukan sesi simpang nyata
+  (mode satu kamera memakai detektor sendiri sehingga kolom itu `-`); DML; CCTV/HLS/MSE nyata; `tile` (hanya saat ada penonton tile);
+  `kameraBersesi` hanya muncul di sesi simpang. Pengukuran pemilik (Denpasar, Puputan, Kenyeri, 4 kamera) belum dijalankan.
+- Cara pemilik: lihat `dashboard/README.md` bagian "Pengukuran kinerja deteksi".

@@ -68,6 +68,7 @@ import {
   type KebijakanSambung,
   type SumberVideo,
 } from './sumber';
+import { lepasUkurKamera, type PenghitungKamera, ukurKamera } from './ukur';
 
 /** Pendengar frame mentah sesi live (pembuat gambar latar menumpang sesi tanpa sambungan kedua). */
 export interface PendengarFrame {
@@ -341,6 +342,16 @@ interface MintaMulai {
   sumber: unknown;
   mse?: unknown;
   ganti?: unknown;
+}
+
+/** Ukur durasi satu pekerjaan async (hanya dipanggil bila pengukuran menyala). */
+async function ukurWaktu<T>(u: PenghitungKamera, nama: string, fn: () => Promise<T>): Promise<T> {
+  const t0 = performance.now();
+  try {
+    return await fn();
+  } finally {
+    u.catatDurasi(nama, performance.now() - t0);
+  }
 }
 
 export class PengelolaLive {
@@ -1067,6 +1078,7 @@ export class PengelolaLive {
         } finally {
           jpeg.pengode?.tutup();
           jpeg.tile?.tutup();
+          lepasUkurKamera(s.kameraId);
           s.sumberAktif = null;
           await sumber?.tutup().catch(() => {});
         }
@@ -1129,6 +1141,10 @@ export class PengelolaLive {
     statusKotak: PelacakStatusKotak | null = null,
   ): Promise<void> {
     let mulaiTerakhir = 0;
+    // Pengukuran (DETEKSI_UKUR=1): null bila mati, sehingga semua cabang ukur di bawah tidak berbiaya.
+    const u = ukurKamera(s.kameraId);
+    let dibuangSumberLalu = sumber.info.dibuang;
+    let seqSumberLalu = -1;
     const it = sumber.bingkai()[Symbol.asyncIterator]();
     while (!s.dihentikan) {
       // Anggaran FPS bisa berubah selama sesi (jumlah kamera simpang, kolam pindah ke CPU): dibaca tiap frame.
@@ -1141,6 +1157,16 @@ export class PengelolaLive {
       if (r.done || s.dihentikan) return;
       mulaiTerakhir = this.sekarang();
       const f = r.value;
+      if (u) {
+        // Frame sumber diterima = selisih nomor urut adapter (termasuk yang dibuang antrean 'terbaru').
+        const dibuangSkrg = sumber.info.dibuang;
+        u.tambah('dibuangSumber', dibuangSkrg - dibuangSumberLalu);
+        dibuangSumberLalu = dibuangSkrg;
+        u.tambah('sumber', seqSumberLalu < 0 ? 1 : Math.max(1, f.seq - seqSumberLalu));
+        seqSumberLalu = f.seq;
+        u.setel('res', `${f.lebar}x${f.tinggi}`);
+        u.setel('anggaran', String(Math.round(this.fpsBatas() * 100) / 100));
+      }
       for (const e of this.pendengar) {
         if (e.kameraId !== s.kameraId || s.sumber !== 'cctv') continue;
         try {
@@ -1175,8 +1201,16 @@ export class PengelolaLive {
       try {
         [det, gambar, gambarTile] = await Promise.all([
           detektor.deteksi(f.data, f.lebar, f.tinggi),
-          pengode ? pengode.kode(f.data) : Promise.resolve(null),
-          pengodeTile ? this.kodeTile(s, jpeg, pengodeTile, f.data) : Promise.resolve(null),
+          pengode
+            ? u
+              ? ukurWaktu(u, 'jpeg', () => pengode.kode(f.data))
+              : pengode.kode(f.data)
+            : Promise.resolve(null),
+          pengodeTile
+            ? u
+              ? ukurWaktu(u, 'tile', () => this.kodeTile(s, jpeg, pengodeTile, f.data))
+              : this.kodeTile(s, jpeg, pengodeTile, f.data)
+            : Promise.resolve(null),
         ]);
       } catch (e) {
         // Detektor bersama membuang frame lama yang tergantikan frame lebih baru: lewati frame ini saja.
@@ -1187,6 +1221,14 @@ export class PengelolaLive {
       if (detektor.provider && s.provider !== detektor.provider) {
         s.provider = detektor.provider; // kolam bersama pindah dml -> cpu
         this.kirimStatus(s);
+      }
+      let mulaiLacak = 0;
+      if (u) {
+        u.tambah('deteksi');
+        // infer = praolah + session.run (diukur di Worker); pasca = NMS di Worker.
+        u.catatDurasi('infer', (det.praMs ?? 0) + det.inferMs);
+        if (det.pascaMs !== undefined) u.catatDurasi('pasca', det.pascaMs);
+        mulaiLacak = performance.now();
       }
       const dets: Deteksi[] = [];
       for (let i = 0; i + 5 < det.dets.length; i += 6) {
@@ -1240,6 +1282,7 @@ export class PengelolaLive {
       ];
       if (lapis) hitungan.kotakTersembunyi = pisah.tersembunyi.length;
       if (s.infoLatar) hitungan.latar = s.infoLatar;
+      if (u) u.catatDurasi('lacak', performance.now() - mulaiLacak);
       if (s.pertamaMs === null) s.pertamaMs = this.sekarang();
       s.cap.push(this.sekarang());
       if (s.sumber === 'cctv' && (mesin || lapis)) this.selaraskanFps(s, mesin, lapis);
@@ -1261,6 +1304,7 @@ export class PengelolaLive {
       }
       // Backpressure per penonton: yang antreannya menumpuk dilewati, yang lain tetap menerima.
       const siap = (p: Penonton) => !this.sibuk(p);
+      const mulaiSiar = u ? performance.now() : 0;
       if (gambar) {
         this.siarkan(
           s,
@@ -1341,6 +1385,7 @@ export class PengelolaLive {
             gopByte: s.gopByte,
           });
       }
+      if (u) u.catatDurasi('siar', performance.now() - mulaiSiar);
       s.seq++;
     }
   }

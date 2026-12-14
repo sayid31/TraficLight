@@ -38,6 +38,9 @@ export interface HasilDetektor {
   /** Datar [x1,y1,x2,y2,skor,kelas, ...] dalam piksel frame. */
   dets: number[];
   inferMs: number;
+  /** Hanya untuk pengukuran (DETEKSI_UKUR): praolah dan pascaolah (NMS) di Worker, ms. Opsional. */
+  praMs?: number;
+  pascaMs?: number;
 }
 
 export interface Detektor {
@@ -113,7 +116,7 @@ export class DetektorWorker implements Detektor {
       if (p && p.seq === m.seq) {
         clearTimeout(p.timer);
         this.menunggu = null;
-        p.resolve({ dets: m.dets, inferMs: m.infer });
+        p.resolve({ dets: m.dets, inferMs: m.infer, praMs: m.pra, pascaMs: m.pasca });
       }
     } else if (m.t === 'galat') {
       const e = new Error(m.pesan);

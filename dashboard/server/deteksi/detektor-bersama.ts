@@ -16,6 +16,7 @@
  */
 import type { Detektor, HasilDetektor } from './detektor';
 import type { ProviderOrt } from './mesin-ort';
+import { ukurKamera } from './ukur';
 
 /** Frame lama yang tergantikan frame lebih baru dari kamera yang sama (bukan galat detektor). */
 export class GalatFrameDibuang extends Error {
@@ -52,6 +53,8 @@ interface Tugas {
   resolve: (h: HasilDetektor) => void;
   reject: (e: Error) => void;
   dicobaUlang: boolean;
+  /** Saat masuk antrean (ms, performance.now); hanya diisi bila DETEKSI_UKUR menyala. */
+  masukMs?: number;
 }
 
 interface Pekerja {
@@ -158,6 +161,12 @@ export class KolamDetektor {
         },
         dicobaUlang: false,
       };
+      const u = ukurKamera(kameraId);
+      if (u) {
+        tugas.masukMs = performance.now();
+        u.catatDurasi('panjang', this.antre.size + (lama ? 0 : 1));
+        if (lama) u.tambah('dibuangKolam');
+      }
       if (lama) {
         // Ganti di tempat: posisi giliran kamera tetap (adil), frame lama dibuang.
         this.antre.set(kameraId, tugas);
@@ -303,7 +312,13 @@ export class KolamDetektor {
 
   private async jalankan(p: Pekerja, t: Tugas): Promise<void> {
     try {
+      const u = t.masukMs === undefined ? null : ukurKamera(t.kameraId);
+      if (u && t.masukMs !== undefined) {
+        u.catatDurasi('antre', performance.now() - t.masukMs);
+        u.setel('provider', this._provider ?? '-');
+      }
       const h = await p.d.deteksi(t.rgb, t.lebar, t.tinggi);
+      u?.tambah('dilayani');
       this.dilayani.set(t.kameraId, (this.dilayani.get(t.kameraId) ?? 0) + 1);
       t.resolve(h);
     } catch (e) {
