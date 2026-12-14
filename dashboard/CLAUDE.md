@@ -10,7 +10,7 @@ Bagian yang tidak berlaku dipindah ke "Arsip" di bagian bawah. Bila ragu, kode a
 - Dashboard pemantau lalu lintas dari kamera CCTV + deteksi YOLO (YOLO dan logika lampu ada di folder lain di
   repo: `asset/` dan `sumo/`; dashboard ini hanya meniru logika `asset/` di TypeScript, tidak memanggilnya).
 - Kamera = CCTV nyata. `app/lib/mock-kamera.ts` (data contoh) kini hanya dipakai `GET /api/app/kamera[/:id]` (contoh lama); Layar
-  pantau memakai data nyata dari `GET /api/app/pantau` (`server/api/pantau.ts`, `server/sampel/ringkasan.ts`). Penanda berversi ada di
+  pantau memakai `GET /api/app/simpang/:id/pantau`; endpoint lama `GET /api/app/pantau` (`server/api/pantau.ts`, `server/sampel/ringkasan.ts`) tidak lagi dipakai UI sejak 14 Des 2026 (ditinggal, tesnya tetap). Penanda berversi ada di
   tabel `penanda_versi`.
 - Modul server: `server/cctv/` (daftar, pemeriksaan, snapshot, acuan), `server/deteksi/` (ONNX, pengelola sesi, gerbang
   WebSocket), `server/lalin/` (geometri, mesin, antrean, pelacak, `penanda/`), `server/penanda/`. WebSocket
@@ -26,7 +26,8 @@ Bagian yang tidak berlaku dipindah ke "Arsip" di bagian bawah. Bila ragu, kode a
   - `/app/kamera/:id` (`kamera.tsx`): status kamera (id = id CCTV); khusus super-admin: snapshot, periksa ulang, "Jadikan gambar acuan" (`POST/GET /api/app/cctv/:id/acuan`), panel live deteksi (`app/components/live/*`), atur penanda (`POST .../periksa` dan `GET .../snapshot` tetap super-admin saja). Komponen bersama di `app/components/cctv/KameraCctvUi.tsx`, hook `app/lib/cctv/pakai-daftar.ts`.
   - `/app/cctv`: hanya alihan 301 ke `/app` (tautan lama; `cctv.tsx` tanpa `meta()`)
   - `/app/penanda/:id?` (`penanda.tsx`, editor penanda E1: khusus **super-admin** lewat `requireAnyRole(request, [ROLES.SUPER_ADMIN])`; admin dan user dialihkan ke `/app`; menu hanya tampil untuk super-admin). Kanvas react-konva (`react-konva` dipasang eksak `19.2.7` karena React 19.2.x; versi 19.3.x menolak React 19.2) hanya dirender di klien (`React.lazy` setelah hidrasi). Gambar acuan: `storage/frame/<kameraId>/acuan.jpg` lewat `GET /api/app/kamera/:id/frame` (super-admin saja). Untuk `klip-uji` diekstrak sekali dari `asset\clip_60s.mp4` dengan ffmpeg (kotak hitam menutup area privasi).
-  - `/app/pantau` (Layar pantau, `pantau.tsx`; tab Simpang (bawaan) dan Per kamera); `/app/pantau/:simpangId` (Layar pantau per simpang: tile kamera kaki simpang + ringkasan, live simpang, `pantau-simpang.tsx`); `/app/briefing` hanya alihan tautan lama (`briefing-lama.tsx`)
+  - `/app/pantau` (Layar pantau, `pantau.tsx`): hanya daftar kartu simpang (`PilihSimpangPantau`; tanpa tab, tanpa tampilan per kamera); `/app/pantau/:simpangId` (Layar pantau per simpang, `pantau-simpang.tsx`): tile kamera + KPI + lampu bayangan, tabel kaki (kartu mini di ponsel), footer catatan satu baris; `/app/briefing` hanya alihan tautan lama (`briefing-lama.tsx`)
+  - Aturan tampilan Layar pantau: satu baris per kaki (detail di Popover, bukan kartu panjang); catatan dan ambang di satu footer plus Popover; keadaan kosong/basi diringkas satu baris (`ringkasKosong`), sel kosong "—" tanpa tooltip per metrik; tabel >= 4 kolom wajib `Table.ScrollContainer` dan kartu mini di ponsel.
 - Rute lain yang aktif: `/` (alihan ke `/app` atau `/login`), `/login`, `/go`, `/banned`, `/tidak-diizinkan`.
 - Plan acuan (di root repo): `plan/2026-11-19-ui-dashboard.md` (utama; bagian "Hasil" memuat keputusan dan batasan).
   Plan terkait: `plan/2026-11-19-dashboard-deteksi.md` dan `plan/2026-11-19-dashboard-editor-penanda.md` (bagian "Hasil").

@@ -1,5 +1,5 @@
 /**
- * SSR Layar pantau (S6): `/app/pantau` (tab Simpang + Per kamera) dan `/app/pantau/:simpangId` bisa dirender di
+ * SSR Layar pantau (S6): `/app/pantau` (daftar simpang saja) dan `/app/pantau/:simpangId` bisa dirender di
  * server untuk peran `user` (semua peran login boleh melihat). Data diambil di klien, jadi SSR = keadaan memuat.
  * Tanpa CCTV dan tanpa WebSocket.
  */
@@ -63,7 +63,7 @@ async function render(
 }
 
 describe('SSR Layar pantau', () => {
-  test('/app/pantau: tab Simpang dan Per kamera, peran user', async () => {
+  test('/app/pantau: hanya daftar simpang (tanpa tab Per kamera), peran user', async () => {
     const r = await render(
       '/app/pantau',
       '/app/pantau',
@@ -73,8 +73,8 @@ describe('SSR Layar pantau', () => {
     );
     expect(r.status).toBe(200);
     expect(r.html).toContain('Layar pantau');
-    expect(r.html).toContain('Simpang');
-    expect(r.html).toContain('Per kamera');
+    expect(r.html).not.toContain('Per kamera');
+    expect(r.html).not.toContain('role="tablist"');
   });
 
   test('/app/pantau/:simpangId: keadaan memuat, peran user; tanpa sesi dialihkan', async () => {

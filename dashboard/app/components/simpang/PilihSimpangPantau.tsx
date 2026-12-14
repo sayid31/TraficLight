@@ -14,8 +14,12 @@ import { useEffect, useState } from 'react';
 import { FiAlertTriangle, FiMonitor } from 'react-icons/fi';
 import { Link } from 'react-router';
 import { apiSimpang, labelArah, type Simpang, teksGalat } from '~/lib/simpang/api';
+import { tampilkanFilterDaerah } from '~/lib/simpang/layar';
 
-/** Pemilih simpang Layar pantau: filter daerah + kartu simpang (nama, kaki, status kamera, tombol Pantau). */
+/**
+ * Pemilih simpang Layar pantau: kartu simpang saja (nama, daerah, arah, kamera hidup, tombol Pantau; seluruh kartu
+ * bisa diklik). Filter daerah hanya tampil bila ada dua daerah atau lebih.
+ */
 export function PilihSimpangPantau() {
   const [daerah, setDaerah] = useState<string | null>(null);
   const [data, setData] = useState<{ daerah: string[]; simpang: Simpang[] } | null>(null);
@@ -48,18 +52,21 @@ export function PilihSimpangPantau() {
 
   return (
     <Stack gap="sm">
-      <Group gap="xs" wrap="wrap" align="flex-end">
-        <Select
-          label="Daerah"
-          placeholder="Semua daerah"
-          data={data?.daerah ?? []}
-          value={daerah}
-          onChange={setDaerah}
-          clearable
-          w={{ base: '100%', xs: 260 }}
-        />
-        {muat && <Loader size="sm" />}
-      </Group>
+      {(tampilkanFilterDaerah(data?.daerah) || daerah !== null) && (
+        <Group gap="xs" wrap="wrap" align="flex-end">
+          <Select
+            label="Daerah"
+            placeholder="Semua daerah"
+            data={data?.daerah ?? []}
+            value={daerah}
+            onChange={setDaerah}
+            clearable
+            w={{ base: '100%', xs: 260 }}
+          />
+          {muat && <Loader size="sm" />}
+        </Group>
+      )}
+      {muat && !tampilkanFilterDaerah(data?.daerah) && daerah === null && <Loader size="sm" />}
       {galat && (
         <Alert color="red" variant="light" icon={<FiAlertTriangle />} title="Gagal memuat simpang">
           {galat}
@@ -81,7 +88,16 @@ export function PilihSimpangPantau() {
           const hidup = s.kaki.filter((k) => k.kamera.status === 'hidup').length;
           const mati = s.kaki.filter((k) => k.kamera.status === 'mati').length;
           return (
-            <Paper key={s.id} withBorder radius="md" p="sm">
+            <Paper
+              key={s.id}
+              component={Link}
+              to={`/app/pantau/${encodeURIComponent(s.id)}`}
+              withBorder
+              radius="md"
+              p="sm"
+              style={{ color: 'inherit', textDecoration: 'none' }}
+              aria-label={`Pantau ${s.nama}`}
+            >
               <Stack gap="xs">
                 <div style={{ minWidth: 0 }}>
                   <Text fw={600} style={{ overflowWrap: 'anywhere' }}>
@@ -108,11 +124,11 @@ export function PilihSimpangPantau() {
                   {s.kaki.length} kamera · {hidup} hidup{mati > 0 ? ` · ${mati} mati` : ''}
                 </Text>
                 <Button
-                  component={Link}
-                  to={`/app/pantau/${encodeURIComponent(s.id)}`}
+                  component="span"
                   size="sm"
                   variant="light"
                   leftSection={<FiMonitor />}
+                  tabIndex={-1}
                 >
                   Pantau
                 </Button>

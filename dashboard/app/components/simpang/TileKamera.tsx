@@ -1,5 +1,6 @@
 import { Badge, Box, Group, Paper, Stack, Text, Tooltip } from '@mantine/core';
 import { useEffect, useRef } from 'react';
+import { LencanaTingkat } from '~/components/simpang/PanelRingkasan';
 import { teksFps, teksStatus } from '~/lib/live/format';
 import type { KeadaanTile } from '~/lib/live/pakai-simpang';
 import type { RingkasanKakiPantau } from '~/lib/simpang/api';
@@ -53,9 +54,16 @@ function KanvasTile({ t, kotak, label }: { t: KeadaanTile; kotak: boolean; label
   );
 }
 
+const LATAR_OVERLAY = {
+  background: 'rgba(0, 0, 0, 0.6)',
+  borderRadius: 6,
+  padding: 3,
+} as const;
+
 /**
- * Satu tile kaki simpang: label arah + nama, FPS, status kaki (basi/gagal), gambar kecil. Tile tanpa gambar
- * menampilkan kotak pengganti berisi keterangan (bukan kosong). Hanya kaki yang ada yang digambar (S7).
+ * Satu tile kaki simpang: label arah + nama satu baris, gambar kecil; lencana tingkat/basi/gagal di kiri atas
+ * dan FPS di kanan atas (overlay berlatar semi-transparan). Tile tanpa gambar berupa kotak pendek berisi
+ * keterangan satu baris (bukan kosong). Hanya kaki yang ada yang digambar (S7).
  */
 export function TileKamera({
   kaki,
@@ -78,24 +86,53 @@ export function TileKamera({
   const keadaan = st ? teksStatus(st.keadaan, st.percobaanSambung) : null;
   const ada = Boolean(t?.frame);
   const gambarBasi = ada && tileBasi(t?.terakhirMs ?? null, Date.now());
-  let pengganti = 'Live simpang belum dimulai.';
+  let pengganti = 'Live belum dimulai';
   if (liveAktif) pengganti = galatKode ? teksGalatLive(galatKode) : 'Menunggu gambar…';
+  const pendek = !liveAktif;
   return (
     <Paper withBorder radius="md" p="xs">
       <Stack gap={6}>
-        <Group justify="space-between" gap={4} wrap="wrap">
-          <Text fw={600} size="sm" style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
-            {label}
-          </Text>
-          <Group gap={4} wrap="wrap">
+        <Text fw={600} size="sm" truncate title={label}>
+          {label}
+        </Text>
+        <Box pos="relative">
+          {ada ? (
+            <KanvasTile t={t as KeadaanTile} kotak={kotak} label={label} />
+          ) : (
+            <Box
+              style={{
+                aspectRatio: pendek ? '21 / 9' : '16 / 9',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                background: 'var(--mantine-color-default-hover)',
+                borderRadius: 4,
+              }}
+            >
+              <Text size="sm" c="dimmed" ta="center" px="sm" mt={pendek ? 0 : 'md'}>
+                {pengganti}
+              </Text>
+            </Box>
+          )}
+          <Group
+            gap={4}
+            wrap="wrap"
+            pos="absolute"
+            top={6}
+            left={6}
+            maw="70%"
+            style={LATAR_OVERLAY}
+          >
+            <LencanaTingkat
+              tingkat={ringkas?.indeks.tingkat ?? null}
+              alasan={ringkas?.indeks.alasan}
+              size="sm"
+            />
             {liveAktif && keadaan && st?.keadaan !== 'berjalan' && (
-              <Badge size="sm" variant="light" color={keadaan.warna}>
+              <Badge size="sm" variant="filled" color={keadaan.warna}>
                 {keadaan.label}
               </Badge>
             )}
-            <Badge size="sm" variant="outline" color={fps > 0 && fps < 3 ? 'orange' : 'gray'}>
-              {teksFps(fps)}
-            </Badge>
             {galatKode && (
               <Tooltip label={teksGalatLive(galatKode)} multiline w={240}>
                 <Badge size="sm" color="red" variant="filled">
@@ -112,37 +149,22 @@ export function TileKamera({
                 multiline
                 w={240}
               >
-                <Badge size="sm" color="orange" variant="light">
+                <Badge size="sm" color="orange" variant="filled">
                   Basi
                 </Badge>
               </Tooltip>
             )}
+            {gambarBasi && (
+              <Badge size="sm" color="orange" variant="filled">
+                Gambar tertahan
+              </Badge>
+            )}
           </Group>
-        </Group>
-        <Box pos="relative">
-          {ada ? (
-            <KanvasTile t={t as KeadaanTile} kotak={kotak} label={label} />
-          ) : (
-            <Box
-              style={{
-                aspectRatio: '16 / 9',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                background: 'var(--mantine-color-default-hover)',
-                borderRadius: 4,
-              }}
-            >
-              <Text size="sm" c="dimmed" ta="center" px="sm">
-                {pengganti}
-              </Text>
-            </Box>
-          )}
-          {gambarBasi && (
-            <Badge pos="absolute" top={6} left={6} color="orange" variant="filled" size="sm">
-              Gambar tertahan
+          <Box pos="absolute" top={6} right={6} style={LATAR_OVERLAY}>
+            <Badge size="sm" variant="filled" color={fps > 0 && fps < 3 ? 'orange' : 'dark'}>
+              {teksFps(fps)}
             </Badge>
-          )}
+          </Box>
         </Box>
       </Stack>
     </Paper>
