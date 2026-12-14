@@ -1,0 +1,2727 @@
+{
+  "dibuat": "2026-12-14T02:10:25.335Z",
+  "catatan": "Dibandingkan dengan hitungan manual (GT).",
+  "klip": "magelang_20261204-1505",
+  "penanda": "magelang-atcs-cctv-simpang-cacaban-timur v4",
+  "model": {
+    "id": "bawaan",
+    "berkas": "yolo26s-448x960-nms.onnx"
+  },
+  "putarUlang": {
+    "stride": 3,
+    "fpsVideo": 25,
+    "fpsEfektif": 8.3,
+    "frame": 1000,
+    "durasiKlipDetik": 120,
+    "durasiProsesDetik": 126.1,
+    "dedup": true,
+    "catatan": "stride tetap (bukan live ±5 fps); target 10 fps"
+  },
+  "varian": [
+    {
+      "nama": "sisi-nyala",
+      "masukSisi": true,
+      "tabel": {
+        "baris": [
+          {
+            "menit": 0,
+            "jenis": "mobil",
+            "masukGaris": 1,
+            "masukSisi": 0,
+            "masukTepi": 3,
+            "keluar": 3,
+            "antre": 0
+          },
+          {
+            "menit": 0,
+            "jenis": "motor",
+            "masukGaris": 2,
+            "masukSisi": 0,
+            "masukTepi": 6,
+            "keluar": 16,
+            "antre": 4
+          },
+          {
+            "menit": 0,
+            "jenis": "truk",
+            "masukGaris": 0,
+            "masukSisi": 0,
+            "masukTepi": 0,
+            "keluar": 2,
+            "antre": 1
+          },
+          {
+            "menit": 1,
+            "jenis": "mobil",
+            "masukGaris": 1,
+            "masukSisi": 0,
+            "masukTepi": 3,
+            "keluar": 2,
+            "antre": 2
+          },
+          {
+            "menit": 1,
+            "jenis": "motor",
+            "masukGaris": 8,
+            "masukSisi": 3,
+            "masukTepi": 6,
+            "keluar": 11,
+            "antre": 5
+          }
+        ],
+        "menitAntre": [
+          0,
+          1
+        ],
+        "menitPenuh": [
+          0,
+          1
+        ],
+        "menitParsial": []
+      },
+      "kejadian": [
+        {
+          "detik": 4.44,
+          "menit": 0,
+          "arah": "masuk",
+          "via": "tepi",
+          "jenis": "mobil",
+          "id": 15,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 4.8,
+          "menit": 0,
+          "arah": "masuk",
+          "via": "garis",
+          "jenis": "motor",
+          "id": 16,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 7.2,
+          "menit": 0,
+          "arah": "masuk",
+          "via": "tepi",
+          "jenis": "motor",
+          "id": 17,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 7.32,
+          "menit": 0,
+          "arah": "keluar",
+          "via": "garis",
+          "jenis": "mobil",
+          "id": 15,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 8.28,
+          "menit": 0,
+          "arah": "masuk",
+          "via": "garis",
+          "jenis": "motor",
+          "id": 19,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 9,
+          "menit": 0,
+          "arah": "masuk",
+          "via": "tepi",
+          "jenis": "motor",
+          "id": 20,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 9,
+          "menit": 0,
+          "arah": "masuk",
+          "via": "tepi",
+          "jenis": "motor",
+          "id": 21,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 9.72,
+          "menit": 0,
+          "arah": "keluar",
+          "via": "garis",
+          "jenis": "motor",
+          "id": 17,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 10.56,
+          "menit": 0,
+          "arah": "masuk",
+          "via": "tepi",
+          "jenis": "motor",
+          "id": 22,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 10.68,
+          "menit": 0,
+          "arah": "keluar",
+          "via": "garis",
+          "jenis": "motor",
+          "id": 19,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 12,
+          "menit": 0,
+          "arah": "keluar",
+          "via": "garis",
+          "jenis": "motor",
+          "id": 21,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 13.08,
+          "menit": 0,
+          "arah": "masuk",
+          "via": "tepi",
+          "jenis": "motor",
+          "id": 23,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 15.48,
+          "menit": 0,
+          "arah": "keluar",
+          "via": "garis",
+          "jenis": "motor",
+          "id": 23,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 20.88,
+          "menit": 0,
+          "arah": "keluar",
+          "via": "garis",
+          "jenis": "motor",
+          "id": 27,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 21,
+          "menit": 0,
+          "arah": "keluar",
+          "via": "garis",
+          "jenis": "motor",
+          "id": 5,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 21,
+          "menit": 0,
+          "arah": "keluar",
+          "via": "garis",
+          "jenis": "motor",
+          "id": 20,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 21.48,
+          "menit": 0,
+          "arah": "keluar",
+          "via": "garis",
+          "jenis": "motor",
+          "id": 12,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 22.2,
+          "menit": 0,
+          "arah": "keluar",
+          "via": "garis",
+          "jenis": "motor",
+          "id": 22,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 23.04,
+          "menit": 0,
+          "arah": "keluar",
+          "via": "garis",
+          "jenis": "motor",
+          "id": 26,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 24.12,
+          "menit": 0,
+          "arah": "keluar",
+          "via": "garis",
+          "jenis": "motor",
+          "id": 2,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 25.44,
+          "menit": 0,
+          "arah": "masuk",
+          "via": "tepi",
+          "jenis": "mobil",
+          "id": 34,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 26.64,
+          "menit": 0,
+          "arah": "masuk",
+          "via": "garis",
+          "jenis": "mobil",
+          "id": 35,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 27,
+          "menit": 0,
+          "arah": "keluar",
+          "via": "garis",
+          "jenis": "mobil",
+          "id": 1,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 28.2,
+          "menit": 0,
+          "arah": "keluar",
+          "via": "garis",
+          "jenis": "truk",
+          "id": 34,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 28.92,
+          "menit": 0,
+          "arah": "masuk",
+          "via": "tepi",
+          "jenis": "motor",
+          "id": 38,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 29.04,
+          "menit": 0,
+          "arah": "keluar",
+          "via": "garis",
+          "jenis": "motor",
+          "id": 8,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 29.4,
+          "menit": 0,
+          "arah": "keluar",
+          "via": "garis",
+          "jenis": "motor",
+          "id": 25,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 29.88,
+          "menit": 0,
+          "arah": "keluar",
+          "via": "garis",
+          "jenis": "motor",
+          "id": 39,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 31.44,
+          "menit": 0,
+          "arah": "keluar",
+          "via": "garis",
+          "jenis": "truk",
+          "id": 35,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 33.24,
+          "menit": 0,
+          "arah": "keluar",
+          "via": "garis",
+          "jenis": "motor",
+          "id": 38,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 34.08,
+          "menit": 0,
+          "arah": "masuk",
+          "via": "tepi",
+          "jenis": "mobil",
+          "id": 43,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 35.64,
+          "menit": 0,
+          "arah": "keluar",
+          "via": "garis",
+          "jenis": "mobil",
+          "id": 43,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 49.92,
+          "menit": 0,
+          "arah": "keluar",
+          "via": "garis",
+          "jenis": "motor",
+          "id": 45,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 67.92,
+          "menit": 1,
+          "arah": "masuk",
+          "via": "garis",
+          "jenis": "motor",
+          "id": 52,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 68.16,
+          "menit": 1,
+          "arah": "masuk",
+          "via": "garis",
+          "jenis": "mobil",
+          "id": 53,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 68.4,
+          "menit": 1,
+          "arah": "masuk",
+          "via": "sisi",
+          "jenis": "motor",
+          "id": 51,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 69.48,
+          "menit": 1,
+          "arah": "keluar",
+          "via": "garis",
+          "jenis": "motor",
+          "id": 52,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 70.08,
+          "menit": 1,
+          "arah": "masuk",
+          "via": "garis",
+          "jenis": "motor",
+          "id": 57,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 72,
+          "menit": 1,
+          "arah": "keluar",
+          "via": "garis",
+          "jenis": "motor",
+          "id": 57,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 72.48,
+          "menit": 1,
+          "arah": "masuk",
+          "via": "sisi",
+          "jenis": "motor",
+          "id": 54,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 76.32,
+          "menit": 1,
+          "arah": "masuk",
+          "via": "tepi",
+          "jenis": "motor",
+          "id": 60,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 77.28,
+          "menit": 1,
+          "arah": "masuk",
+          "via": "garis",
+          "jenis": "motor",
+          "id": 62,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 78.24,
+          "menit": 1,
+          "arah": "masuk",
+          "via": "garis",
+          "jenis": "motor",
+          "id": 63,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 78.24,
+          "menit": 1,
+          "arah": "masuk",
+          "via": "tepi",
+          "jenis": "mobil",
+          "id": 64,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 79.44,
+          "menit": 1,
+          "arah": "keluar",
+          "via": "garis",
+          "jenis": "motor",
+          "id": 62,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 80.16,
+          "menit": 1,
+          "arah": "keluar",
+          "via": "garis",
+          "jenis": "motor",
+          "id": 63,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 82.08,
+          "menit": 1,
+          "arah": "masuk",
+          "via": "tepi",
+          "jenis": "motor",
+          "id": 66,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 83.64,
+          "menit": 1,
+          "arah": "keluar",
+          "via": "garis",
+          "jenis": "motor",
+          "id": 66,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 83.88,
+          "menit": 1,
+          "arah": "masuk",
+          "via": "tepi",
+          "jenis": "motor",
+          "id": 67,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 84.96,
+          "menit": 1,
+          "arah": "keluar",
+          "via": "garis",
+          "jenis": "motor",
+          "id": 68,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 85.44,
+          "menit": 1,
+          "arah": "masuk",
+          "via": "garis",
+          "jenis": "motor",
+          "id": 69,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 86.16,
+          "menit": 1,
+          "arah": "masuk",
+          "via": "tepi",
+          "jenis": "mobil",
+          "id": 71,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 86.52,
+          "menit": 1,
+          "arah": "keluar",
+          "via": "garis",
+          "jenis": "motor",
+          "id": 67,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 87.48,
+          "menit": 1,
+          "arah": "keluar",
+          "via": "garis",
+          "jenis": "motor",
+          "id": 69,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 88.08,
+          "menit": 1,
+          "arah": "masuk",
+          "via": "garis",
+          "jenis": "motor",
+          "id": 72,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 88.92,
+          "menit": 1,
+          "arah": "keluar",
+          "via": "garis",
+          "jenis": "mobil",
+          "id": 71,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 88.92,
+          "menit": 1,
+          "arah": "masuk",
+          "via": "tepi",
+          "jenis": "motor",
+          "id": 75,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 90.48,
+          "menit": 1,
+          "arah": "keluar",
+          "via": "garis",
+          "jenis": "motor",
+          "id": 72,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 91.2,
+          "menit": 1,
+          "arah": "masuk",
+          "via": "tepi",
+          "jenis": "motor",
+          "id": 79,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 91.56,
+          "menit": 1,
+          "arah": "keluar",
+          "via": "garis",
+          "jenis": "motor",
+          "id": 75,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 105,
+          "menit": 1,
+          "arah": "masuk",
+          "via": "garis",
+          "jenis": "motor",
+          "id": 85,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 107.04,
+          "menit": 1,
+          "arah": "masuk",
+          "via": "tepi",
+          "jenis": "mobil",
+          "id": 87,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 110.4,
+          "menit": 1,
+          "arah": "keluar",
+          "via": "garis",
+          "jenis": "mobil",
+          "id": 87,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 111,
+          "menit": 1,
+          "arah": "masuk",
+          "via": "tepi",
+          "jenis": "motor",
+          "id": 90,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 112.32,
+          "menit": 1,
+          "arah": "masuk",
+          "via": "garis",
+          "jenis": "motor",
+          "id": 91,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 112.92,
+          "menit": 1,
+          "arah": "masuk",
+          "via": "sisi",
+          "jenis": "motor",
+          "id": 93,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 114.48,
+          "menit": 1,
+          "arah": "keluar",
+          "via": "garis",
+          "jenis": "motor",
+          "id": 91,
+          "zona": "Antrean 1"
+        }
+      ],
+      "total": {
+        "masukGaris": 12,
+        "masukSisi": 3,
+        "masukTepi": 18,
+        "keluar": 34
+      },
+      "antreAkhir": {
+        "motor": 7,
+        "mobil": 2
+      },
+      "banding": {
+        "klip": "magelang_20261204-1505",
+        "adaMasukSisi": true,
+        "baris": [
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 0,
+            "jenis": "motor",
+            "metrik": "masuk",
+            "gt": 12,
+            "ukur": 2,
+            "selisih": -10
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 0,
+            "jenis": "motor",
+            "metrik": "masukSisi",
+            "gt": 0,
+            "ukur": 6,
+            "selisih": 6
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 0,
+            "jenis": "motor",
+            "metrik": "masukTotal",
+            "gt": 12,
+            "ukur": 8,
+            "selisih": -4
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 0,
+            "jenis": "motor",
+            "metrik": "keluar",
+            "gt": 17,
+            "ukur": 16,
+            "selisih": -1
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 0,
+            "jenis": "motor",
+            "metrik": "antre",
+            "gt": 1,
+            "ukur": 4,
+            "selisih": 3
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 0,
+            "jenis": "mobil",
+            "metrik": "masuk",
+            "gt": 3,
+            "ukur": 1,
+            "selisih": -2
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 0,
+            "jenis": "mobil",
+            "metrik": "masukSisi",
+            "gt": 0,
+            "ukur": 3,
+            "selisih": 3
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 0,
+            "jenis": "mobil",
+            "metrik": "masukTotal",
+            "gt": 3,
+            "ukur": 4,
+            "selisih": 1
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 0,
+            "jenis": "mobil",
+            "metrik": "keluar",
+            "gt": 1,
+            "ukur": 3,
+            "selisih": 2
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 0,
+            "jenis": "mobil",
+            "metrik": "antre",
+            "gt": 2,
+            "ukur": 0,
+            "selisih": -2
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 0,
+            "jenis": "bus",
+            "metrik": "masuk",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 0,
+            "jenis": "bus",
+            "metrik": "masukSisi",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 0,
+            "jenis": "bus",
+            "metrik": "masukTotal",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 0,
+            "jenis": "bus",
+            "metrik": "keluar",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 0,
+            "jenis": "bus",
+            "metrik": "antre",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 0,
+            "jenis": "truk",
+            "metrik": "masuk",
+            "gt": 2,
+            "ukur": 0,
+            "selisih": -2
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 0,
+            "jenis": "truk",
+            "metrik": "masukSisi",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 0,
+            "jenis": "truk",
+            "metrik": "masukTotal",
+            "gt": 2,
+            "ukur": 0,
+            "selisih": -2
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 0,
+            "jenis": "truk",
+            "metrik": "keluar",
+            "gt": 2,
+            "ukur": 2,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 0,
+            "jenis": "truk",
+            "metrik": "antre",
+            "gt": 0,
+            "ukur": 1,
+            "selisih": 1
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 0,
+            "jenis": "sepeda",
+            "metrik": "masuk",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 0,
+            "jenis": "sepeda",
+            "metrik": "masukSisi",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 0,
+            "jenis": "sepeda",
+            "metrik": "masukTotal",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 0,
+            "jenis": "sepeda",
+            "metrik": "keluar",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 0,
+            "jenis": "sepeda",
+            "metrik": "antre",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 0,
+            "jenis": "becak",
+            "metrik": "masuk",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 0,
+            "jenis": "becak",
+            "metrik": "masukSisi",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 0,
+            "jenis": "becak",
+            "metrik": "masukTotal",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 0,
+            "jenis": "becak",
+            "metrik": "keluar",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 0,
+            "jenis": "becak",
+            "metrik": "antre",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 0,
+            "jenis": "bentor",
+            "metrik": "masuk",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 0,
+            "jenis": "bentor",
+            "metrik": "masukSisi",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 0,
+            "jenis": "bentor",
+            "metrik": "masukTotal",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 0,
+            "jenis": "bentor",
+            "metrik": "keluar",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 0,
+            "jenis": "bentor",
+            "metrik": "antre",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 1,
+            "jenis": "motor",
+            "metrik": "masuk",
+            "gt": 16,
+            "ukur": 8,
+            "selisih": -8
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 1,
+            "jenis": "motor",
+            "metrik": "masukSisi",
+            "gt": 1,
+            "ukur": 9,
+            "selisih": 8
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 1,
+            "jenis": "motor",
+            "metrik": "masukTotal",
+            "gt": 17,
+            "ukur": 17,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 1,
+            "jenis": "motor",
+            "metrik": "keluar",
+            "gt": 12,
+            "ukur": 11,
+            "selisih": -1
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 1,
+            "jenis": "motor",
+            "metrik": "antre",
+            "gt": 3,
+            "ukur": 5,
+            "selisih": 2
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 1,
+            "jenis": "mobil",
+            "metrik": "masuk",
+            "gt": 4,
+            "ukur": 1,
+            "selisih": -3
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 1,
+            "jenis": "mobil",
+            "metrik": "masukSisi",
+            "gt": 0,
+            "ukur": 3,
+            "selisih": 3
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 1,
+            "jenis": "mobil",
+            "metrik": "masukTotal",
+            "gt": 4,
+            "ukur": 4,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 1,
+            "jenis": "mobil",
+            "metrik": "keluar",
+            "gt": 2,
+            "ukur": 2,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 1,
+            "jenis": "mobil",
+            "metrik": "antre",
+            "gt": 4,
+            "ukur": 2,
+            "selisih": -2
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 1,
+            "jenis": "bus",
+            "metrik": "masuk",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 1,
+            "jenis": "bus",
+            "metrik": "masukSisi",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 1,
+            "jenis": "bus",
+            "metrik": "masukTotal",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 1,
+            "jenis": "bus",
+            "metrik": "keluar",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 1,
+            "jenis": "bus",
+            "metrik": "antre",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 1,
+            "jenis": "truk",
+            "metrik": "masuk",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 1,
+            "jenis": "truk",
+            "metrik": "masukSisi",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 1,
+            "jenis": "truk",
+            "metrik": "masukTotal",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 1,
+            "jenis": "truk",
+            "metrik": "keluar",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 1,
+            "jenis": "truk",
+            "metrik": "antre",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 1,
+            "jenis": "sepeda",
+            "metrik": "masuk",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 1,
+            "jenis": "sepeda",
+            "metrik": "masukSisi",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 1,
+            "jenis": "sepeda",
+            "metrik": "masukTotal",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 1,
+            "jenis": "sepeda",
+            "metrik": "keluar",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 1,
+            "jenis": "sepeda",
+            "metrik": "antre",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 1,
+            "jenis": "becak",
+            "metrik": "masuk",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 1,
+            "jenis": "becak",
+            "metrik": "masukSisi",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 1,
+            "jenis": "becak",
+            "metrik": "masukTotal",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 1,
+            "jenis": "becak",
+            "metrik": "keluar",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 1,
+            "jenis": "becak",
+            "metrik": "antre",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 1,
+            "jenis": "bentor",
+            "metrik": "masuk",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 1,
+            "jenis": "bentor",
+            "metrik": "masukSisi",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 1,
+            "jenis": "bentor",
+            "metrik": "masukTotal",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 1,
+            "jenis": "bentor",
+            "metrik": "keluar",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 1,
+            "jenis": "bentor",
+            "metrik": "antre",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          }
+        ],
+        "ringkas": {
+          "masuk": {
+            "n": 14,
+            "totalGt": 37,
+            "totalUkur": 12,
+            "selisihTotal": -25,
+            "galatAbsolut": 25,
+            "mae": 1.79,
+            "rasioTerdeteksi": 0.324
+          },
+          "masukSisi": {
+            "n": 14,
+            "totalGt": 1,
+            "totalUkur": 21,
+            "selisihTotal": 20,
+            "galatAbsolut": 20,
+            "mae": 1.43,
+            "rasioTerdeteksi": 21
+          },
+          "masukTotal": {
+            "n": 14,
+            "totalGt": 38,
+            "totalUkur": 33,
+            "selisihTotal": -5,
+            "galatAbsolut": 7,
+            "mae": 0.5,
+            "rasioTerdeteksi": 0.868
+          },
+          "keluar": {
+            "n": 14,
+            "totalGt": 34,
+            "totalUkur": 34,
+            "selisihTotal": 0,
+            "galatAbsolut": 4,
+            "mae": 0.29,
+            "rasioTerdeteksi": 1
+          },
+          "antre": {
+            "n": 14,
+            "totalGt": 10,
+            "totalUkur": 12,
+            "selisihTotal": 2,
+            "galatAbsolut": 10,
+            "mae": 0.71,
+            "rasioTerdeteksi": 1.2
+          }
+        },
+        "barisGtDiluarKlip": 0,
+        "menitParsial": [],
+        "diluarGt": {
+          "masuk": 0,
+          "keluar": 0
+        }
+      }
+    },
+    {
+      "nama": "sisi-mati",
+      "masukSisi": false,
+      "tabel": {
+        "baris": [
+          {
+            "menit": 0,
+            "jenis": "mobil",
+            "masukGaris": 1,
+            "masukSisi": 0,
+            "masukTepi": 3,
+            "keluar": 3,
+            "antre": 0
+          },
+          {
+            "menit": 0,
+            "jenis": "motor",
+            "masukGaris": 2,
+            "masukSisi": 0,
+            "masukTepi": 6,
+            "keluar": 16,
+            "antre": 4
+          },
+          {
+            "menit": 0,
+            "jenis": "truk",
+            "masukGaris": 0,
+            "masukSisi": 0,
+            "masukTepi": 0,
+            "keluar": 2,
+            "antre": 1
+          },
+          {
+            "menit": 1,
+            "jenis": "mobil",
+            "masukGaris": 1,
+            "masukSisi": 0,
+            "masukTepi": 3,
+            "keluar": 2,
+            "antre": 2
+          },
+          {
+            "menit": 1,
+            "jenis": "motor",
+            "masukGaris": 8,
+            "masukSisi": 0,
+            "masukTepi": 6,
+            "keluar": 11,
+            "antre": 3
+          }
+        ],
+        "menitAntre": [
+          0,
+          1
+        ],
+        "menitPenuh": [
+          0,
+          1
+        ],
+        "menitParsial": []
+      },
+      "kejadian": [
+        {
+          "detik": 4.44,
+          "menit": 0,
+          "arah": "masuk",
+          "via": "tepi",
+          "jenis": "mobil",
+          "id": 15,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 4.8,
+          "menit": 0,
+          "arah": "masuk",
+          "via": "garis",
+          "jenis": "motor",
+          "id": 16,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 7.2,
+          "menit": 0,
+          "arah": "masuk",
+          "via": "tepi",
+          "jenis": "motor",
+          "id": 17,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 7.32,
+          "menit": 0,
+          "arah": "keluar",
+          "via": "garis",
+          "jenis": "mobil",
+          "id": 15,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 8.28,
+          "menit": 0,
+          "arah": "masuk",
+          "via": "garis",
+          "jenis": "motor",
+          "id": 19,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 9,
+          "menit": 0,
+          "arah": "masuk",
+          "via": "tepi",
+          "jenis": "motor",
+          "id": 20,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 9,
+          "menit": 0,
+          "arah": "masuk",
+          "via": "tepi",
+          "jenis": "motor",
+          "id": 21,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 9.72,
+          "menit": 0,
+          "arah": "keluar",
+          "via": "garis",
+          "jenis": "motor",
+          "id": 17,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 10.56,
+          "menit": 0,
+          "arah": "masuk",
+          "via": "tepi",
+          "jenis": "motor",
+          "id": 22,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 10.68,
+          "menit": 0,
+          "arah": "keluar",
+          "via": "garis",
+          "jenis": "motor",
+          "id": 19,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 12,
+          "menit": 0,
+          "arah": "keluar",
+          "via": "garis",
+          "jenis": "motor",
+          "id": 21,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 13.08,
+          "menit": 0,
+          "arah": "masuk",
+          "via": "tepi",
+          "jenis": "motor",
+          "id": 23,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 15.48,
+          "menit": 0,
+          "arah": "keluar",
+          "via": "garis",
+          "jenis": "motor",
+          "id": 23,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 20.88,
+          "menit": 0,
+          "arah": "keluar",
+          "via": "garis",
+          "jenis": "motor",
+          "id": 27,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 21,
+          "menit": 0,
+          "arah": "keluar",
+          "via": "garis",
+          "jenis": "motor",
+          "id": 5,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 21,
+          "menit": 0,
+          "arah": "keluar",
+          "via": "garis",
+          "jenis": "motor",
+          "id": 20,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 21.48,
+          "menit": 0,
+          "arah": "keluar",
+          "via": "garis",
+          "jenis": "motor",
+          "id": 12,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 22.2,
+          "menit": 0,
+          "arah": "keluar",
+          "via": "garis",
+          "jenis": "motor",
+          "id": 22,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 23.04,
+          "menit": 0,
+          "arah": "keluar",
+          "via": "garis",
+          "jenis": "motor",
+          "id": 26,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 24.12,
+          "menit": 0,
+          "arah": "keluar",
+          "via": "garis",
+          "jenis": "motor",
+          "id": 2,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 25.44,
+          "menit": 0,
+          "arah": "masuk",
+          "via": "tepi",
+          "jenis": "mobil",
+          "id": 34,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 26.64,
+          "menit": 0,
+          "arah": "masuk",
+          "via": "garis",
+          "jenis": "mobil",
+          "id": 35,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 27,
+          "menit": 0,
+          "arah": "keluar",
+          "via": "garis",
+          "jenis": "mobil",
+          "id": 1,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 28.2,
+          "menit": 0,
+          "arah": "keluar",
+          "via": "garis",
+          "jenis": "truk",
+          "id": 34,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 28.92,
+          "menit": 0,
+          "arah": "masuk",
+          "via": "tepi",
+          "jenis": "motor",
+          "id": 38,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 29.04,
+          "menit": 0,
+          "arah": "keluar",
+          "via": "garis",
+          "jenis": "motor",
+          "id": 8,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 29.4,
+          "menit": 0,
+          "arah": "keluar",
+          "via": "garis",
+          "jenis": "motor",
+          "id": 25,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 29.88,
+          "menit": 0,
+          "arah": "keluar",
+          "via": "garis",
+          "jenis": "motor",
+          "id": 39,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 31.44,
+          "menit": 0,
+          "arah": "keluar",
+          "via": "garis",
+          "jenis": "truk",
+          "id": 35,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 33.24,
+          "menit": 0,
+          "arah": "keluar",
+          "via": "garis",
+          "jenis": "motor",
+          "id": 38,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 34.08,
+          "menit": 0,
+          "arah": "masuk",
+          "via": "tepi",
+          "jenis": "mobil",
+          "id": 43,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 35.64,
+          "menit": 0,
+          "arah": "keluar",
+          "via": "garis",
+          "jenis": "mobil",
+          "id": 43,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 49.92,
+          "menit": 0,
+          "arah": "keluar",
+          "via": "garis",
+          "jenis": "motor",
+          "id": 45,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 67.92,
+          "menit": 1,
+          "arah": "masuk",
+          "via": "garis",
+          "jenis": "motor",
+          "id": 52,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 68.16,
+          "menit": 1,
+          "arah": "masuk",
+          "via": "garis",
+          "jenis": "mobil",
+          "id": 53,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 69.48,
+          "menit": 1,
+          "arah": "keluar",
+          "via": "garis",
+          "jenis": "motor",
+          "id": 52,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 70.08,
+          "menit": 1,
+          "arah": "masuk",
+          "via": "garis",
+          "jenis": "motor",
+          "id": 57,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 72,
+          "menit": 1,
+          "arah": "keluar",
+          "via": "garis",
+          "jenis": "motor",
+          "id": 57,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 76.32,
+          "menit": 1,
+          "arah": "masuk",
+          "via": "tepi",
+          "jenis": "motor",
+          "id": 60,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 77.28,
+          "menit": 1,
+          "arah": "masuk",
+          "via": "garis",
+          "jenis": "motor",
+          "id": 62,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 78.24,
+          "menit": 1,
+          "arah": "masuk",
+          "via": "garis",
+          "jenis": "motor",
+          "id": 63,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 78.24,
+          "menit": 1,
+          "arah": "masuk",
+          "via": "tepi",
+          "jenis": "mobil",
+          "id": 64,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 79.44,
+          "menit": 1,
+          "arah": "keluar",
+          "via": "garis",
+          "jenis": "motor",
+          "id": 62,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 80.16,
+          "menit": 1,
+          "arah": "keluar",
+          "via": "garis",
+          "jenis": "motor",
+          "id": 63,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 82.08,
+          "menit": 1,
+          "arah": "masuk",
+          "via": "tepi",
+          "jenis": "motor",
+          "id": 66,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 83.64,
+          "menit": 1,
+          "arah": "keluar",
+          "via": "garis",
+          "jenis": "motor",
+          "id": 66,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 83.88,
+          "menit": 1,
+          "arah": "masuk",
+          "via": "tepi",
+          "jenis": "motor",
+          "id": 67,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 84.96,
+          "menit": 1,
+          "arah": "keluar",
+          "via": "garis",
+          "jenis": "motor",
+          "id": 68,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 85.44,
+          "menit": 1,
+          "arah": "masuk",
+          "via": "garis",
+          "jenis": "motor",
+          "id": 69,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 86.16,
+          "menit": 1,
+          "arah": "masuk",
+          "via": "tepi",
+          "jenis": "mobil",
+          "id": 71,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 86.52,
+          "menit": 1,
+          "arah": "keluar",
+          "via": "garis",
+          "jenis": "motor",
+          "id": 67,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 87.48,
+          "menit": 1,
+          "arah": "keluar",
+          "via": "garis",
+          "jenis": "motor",
+          "id": 69,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 88.08,
+          "menit": 1,
+          "arah": "masuk",
+          "via": "garis",
+          "jenis": "motor",
+          "id": 72,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 88.92,
+          "menit": 1,
+          "arah": "keluar",
+          "via": "garis",
+          "jenis": "mobil",
+          "id": 71,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 88.92,
+          "menit": 1,
+          "arah": "masuk",
+          "via": "tepi",
+          "jenis": "motor",
+          "id": 75,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 90.48,
+          "menit": 1,
+          "arah": "keluar",
+          "via": "garis",
+          "jenis": "motor",
+          "id": 72,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 91.2,
+          "menit": 1,
+          "arah": "masuk",
+          "via": "tepi",
+          "jenis": "motor",
+          "id": 79,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 91.56,
+          "menit": 1,
+          "arah": "keluar",
+          "via": "garis",
+          "jenis": "motor",
+          "id": 75,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 105,
+          "menit": 1,
+          "arah": "masuk",
+          "via": "garis",
+          "jenis": "motor",
+          "id": 85,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 107.04,
+          "menit": 1,
+          "arah": "masuk",
+          "via": "tepi",
+          "jenis": "mobil",
+          "id": 87,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 110.4,
+          "menit": 1,
+          "arah": "keluar",
+          "via": "garis",
+          "jenis": "mobil",
+          "id": 87,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 111,
+          "menit": 1,
+          "arah": "masuk",
+          "via": "tepi",
+          "jenis": "motor",
+          "id": 90,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 112.32,
+          "menit": 1,
+          "arah": "masuk",
+          "via": "garis",
+          "jenis": "motor",
+          "id": 91,
+          "zona": "Antrean 1"
+        },
+        {
+          "detik": 114.48,
+          "menit": 1,
+          "arah": "keluar",
+          "via": "garis",
+          "jenis": "motor",
+          "id": 91,
+          "zona": "Antrean 1"
+        }
+      ],
+      "total": {
+        "masukGaris": 12,
+        "masukSisi": 0,
+        "masukTepi": 18,
+        "keluar": 34
+      },
+      "antreAkhir": {
+        "motor": 4,
+        "mobil": 2
+      },
+      "banding": {
+        "klip": "magelang_20261204-1505",
+        "adaMasukSisi": true,
+        "baris": [
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 0,
+            "jenis": "motor",
+            "metrik": "masuk",
+            "gt": 12,
+            "ukur": 2,
+            "selisih": -10
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 0,
+            "jenis": "motor",
+            "metrik": "masukSisi",
+            "gt": 0,
+            "ukur": 6,
+            "selisih": 6
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 0,
+            "jenis": "motor",
+            "metrik": "masukTotal",
+            "gt": 12,
+            "ukur": 8,
+            "selisih": -4
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 0,
+            "jenis": "motor",
+            "metrik": "keluar",
+            "gt": 17,
+            "ukur": 16,
+            "selisih": -1
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 0,
+            "jenis": "motor",
+            "metrik": "antre",
+            "gt": 1,
+            "ukur": 4,
+            "selisih": 3
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 0,
+            "jenis": "mobil",
+            "metrik": "masuk",
+            "gt": 3,
+            "ukur": 1,
+            "selisih": -2
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 0,
+            "jenis": "mobil",
+            "metrik": "masukSisi",
+            "gt": 0,
+            "ukur": 3,
+            "selisih": 3
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 0,
+            "jenis": "mobil",
+            "metrik": "masukTotal",
+            "gt": 3,
+            "ukur": 4,
+            "selisih": 1
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 0,
+            "jenis": "mobil",
+            "metrik": "keluar",
+            "gt": 1,
+            "ukur": 3,
+            "selisih": 2
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 0,
+            "jenis": "mobil",
+            "metrik": "antre",
+            "gt": 2,
+            "ukur": 0,
+            "selisih": -2
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 0,
+            "jenis": "bus",
+            "metrik": "masuk",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 0,
+            "jenis": "bus",
+            "metrik": "masukSisi",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 0,
+            "jenis": "bus",
+            "metrik": "masukTotal",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 0,
+            "jenis": "bus",
+            "metrik": "keluar",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 0,
+            "jenis": "bus",
+            "metrik": "antre",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 0,
+            "jenis": "truk",
+            "metrik": "masuk",
+            "gt": 2,
+            "ukur": 0,
+            "selisih": -2
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 0,
+            "jenis": "truk",
+            "metrik": "masukSisi",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 0,
+            "jenis": "truk",
+            "metrik": "masukTotal",
+            "gt": 2,
+            "ukur": 0,
+            "selisih": -2
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 0,
+            "jenis": "truk",
+            "metrik": "keluar",
+            "gt": 2,
+            "ukur": 2,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 0,
+            "jenis": "truk",
+            "metrik": "antre",
+            "gt": 0,
+            "ukur": 1,
+            "selisih": 1
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 0,
+            "jenis": "sepeda",
+            "metrik": "masuk",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 0,
+            "jenis": "sepeda",
+            "metrik": "masukSisi",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 0,
+            "jenis": "sepeda",
+            "metrik": "masukTotal",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 0,
+            "jenis": "sepeda",
+            "metrik": "keluar",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 0,
+            "jenis": "sepeda",
+            "metrik": "antre",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 0,
+            "jenis": "becak",
+            "metrik": "masuk",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 0,
+            "jenis": "becak",
+            "metrik": "masukSisi",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 0,
+            "jenis": "becak",
+            "metrik": "masukTotal",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 0,
+            "jenis": "becak",
+            "metrik": "keluar",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 0,
+            "jenis": "becak",
+            "metrik": "antre",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 0,
+            "jenis": "bentor",
+            "metrik": "masuk",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 0,
+            "jenis": "bentor",
+            "metrik": "masukSisi",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 0,
+            "jenis": "bentor",
+            "metrik": "masukTotal",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 0,
+            "jenis": "bentor",
+            "metrik": "keluar",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 0,
+            "jenis": "bentor",
+            "metrik": "antre",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 1,
+            "jenis": "motor",
+            "metrik": "masuk",
+            "gt": 16,
+            "ukur": 8,
+            "selisih": -8
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 1,
+            "jenis": "motor",
+            "metrik": "masukSisi",
+            "gt": 1,
+            "ukur": 6,
+            "selisih": 5
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 1,
+            "jenis": "motor",
+            "metrik": "masukTotal",
+            "gt": 17,
+            "ukur": 14,
+            "selisih": -3
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 1,
+            "jenis": "motor",
+            "metrik": "keluar",
+            "gt": 12,
+            "ukur": 11,
+            "selisih": -1
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 1,
+            "jenis": "motor",
+            "metrik": "antre",
+            "gt": 3,
+            "ukur": 3,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 1,
+            "jenis": "mobil",
+            "metrik": "masuk",
+            "gt": 4,
+            "ukur": 1,
+            "selisih": -3
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 1,
+            "jenis": "mobil",
+            "metrik": "masukSisi",
+            "gt": 0,
+            "ukur": 3,
+            "selisih": 3
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 1,
+            "jenis": "mobil",
+            "metrik": "masukTotal",
+            "gt": 4,
+            "ukur": 4,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 1,
+            "jenis": "mobil",
+            "metrik": "keluar",
+            "gt": 2,
+            "ukur": 2,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 1,
+            "jenis": "mobil",
+            "metrik": "antre",
+            "gt": 4,
+            "ukur": 2,
+            "selisih": -2
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 1,
+            "jenis": "bus",
+            "metrik": "masuk",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 1,
+            "jenis": "bus",
+            "metrik": "masukSisi",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 1,
+            "jenis": "bus",
+            "metrik": "masukTotal",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 1,
+            "jenis": "bus",
+            "metrik": "keluar",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 1,
+            "jenis": "bus",
+            "metrik": "antre",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 1,
+            "jenis": "truk",
+            "metrik": "masuk",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 1,
+            "jenis": "truk",
+            "metrik": "masukSisi",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 1,
+            "jenis": "truk",
+            "metrik": "masukTotal",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 1,
+            "jenis": "truk",
+            "metrik": "keluar",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 1,
+            "jenis": "truk",
+            "metrik": "antre",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 1,
+            "jenis": "sepeda",
+            "metrik": "masuk",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 1,
+            "jenis": "sepeda",
+            "metrik": "masukSisi",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 1,
+            "jenis": "sepeda",
+            "metrik": "masukTotal",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 1,
+            "jenis": "sepeda",
+            "metrik": "keluar",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 1,
+            "jenis": "sepeda",
+            "metrik": "antre",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 1,
+            "jenis": "becak",
+            "metrik": "masuk",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 1,
+            "jenis": "becak",
+            "metrik": "masukSisi",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 1,
+            "jenis": "becak",
+            "metrik": "masukTotal",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 1,
+            "jenis": "becak",
+            "metrik": "keluar",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 1,
+            "jenis": "becak",
+            "metrik": "antre",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 1,
+            "jenis": "bentor",
+            "metrik": "masuk",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 1,
+            "jenis": "bentor",
+            "metrik": "masukSisi",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 1,
+            "jenis": "bentor",
+            "metrik": "masukTotal",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 1,
+            "jenis": "bentor",
+            "metrik": "keluar",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          },
+          {
+            "klip": "magelang_20261204-1505",
+            "menit": 1,
+            "jenis": "bentor",
+            "metrik": "antre",
+            "gt": 0,
+            "ukur": 0,
+            "selisih": 0
+          }
+        ],
+        "ringkas": {
+          "masuk": {
+            "n": 14,
+            "totalGt": 37,
+            "totalUkur": 12,
+            "selisihTotal": -25,
+            "galatAbsolut": 25,
+            "mae": 1.79,
+            "rasioTerdeteksi": 0.324
+          },
+          "masukSisi": {
+            "n": 14,
+            "totalGt": 1,
+            "totalUkur": 18,
+            "selisihTotal": 17,
+            "galatAbsolut": 17,
+            "mae": 1.21,
+            "rasioTerdeteksi": 18
+          },
+          "masukTotal": {
+            "n": 14,
+            "totalGt": 38,
+            "totalUkur": 30,
+            "selisihTotal": -8,
+            "galatAbsolut": 10,
+            "mae": 0.71,
+            "rasioTerdeteksi": 0.789
+          },
+          "keluar": {
+            "n": 14,
+            "totalGt": 34,
+            "totalUkur": 34,
+            "selisihTotal": 0,
+            "galatAbsolut": 4,
+            "mae": 0.29,
+            "rasioTerdeteksi": 1
+          },
+          "antre": {
+            "n": 14,
+            "totalGt": 10,
+            "totalUkur": 10,
+            "selisihTotal": 0,
+            "galatAbsolut": 8,
+            "mae": 0.57,
+            "rasioTerdeteksi": 1
+          }
+        },
+        "barisGtDiluarKlip": 0,
+        "menitParsial": [],
+        "diluarGt": {
+          "masuk": 0,
+          "keluar": 0
+        }
+      }
+    }
+  ]
+}

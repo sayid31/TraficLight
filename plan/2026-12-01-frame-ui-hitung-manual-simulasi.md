@@ -1005,6 +1005,77 @@ Verifikasi: `bun test tests` 1286 lulus, 20 dilewati, 0 gagal; `tsc` 0 galat.
 
 Status: langkah 1 selesai. Menunggu GT dari pengguna (langkah 2) sebelum langkah 3 dan keputusan langkah 4.
 
+### Bagian E langkah 2-3 (14 Des 2026): GT nyata, hasil ukur, keputusan
+
+Data: klip `magelang_20261204-1505` (120 dtk, 25 fps, kamera `magelang-atcs-cctv-simpang-cacaban-timur`, penanda v4 dari DB).
+Angka pembanding untuk SATU klip 120 dtk, **bukan akurasi umum**.
+
+GT (`latih/gt/magelang_20261204-1505/`, folder diabaikan git):
+
+- Sesi sah: `s20261207-064111-cda6` (revisi 48, `selesai: true`, `awalZona` motor 7 + mobil 1, 72 kejadian, 2 sampel
+antre otomatis). Sesi `s20261204-083044-76a7` (revisi 2, belum selesai, 2 kejadian masuk, tanpa sampel/awalZona) adalah
+percobaan awal: **diabaikan**.
+- Kejadian sesi sah: masuk motor 28, mobil 7, truk 2 (= 37); masuk_sisi motor 1 (t 65,8 dtk); keluar motor 29, mobil 3,
+truk 2 (= 34).
+- CSV dibuat lewat `gtKeCsv` + `validasiLog` (modul server yang sama dengan endpoint CSV) ke
+`latih/gt/magelang_20261204-1505/ground_truth.csv`.
+
+Perintah (Bun Windows): `bun run --cwd "<jalur>\dashboard" tools/ukur-masuk-sisi.ts --klip ..\latih\rekaman\magelang_20261204-1505.mp4 --kamera magelang-atcs-cctv-simpang-cacaban-timur --gt ..\latih\gt\magelang_20261204-1505\ground_truth.csv`.
+Model bawaan `yolo26s-448x960-nms.onnx`, 1000 frame, stride 3 (8,3 fps, bukan live), 126 dtk. Hasil di
+`dashboard/tools/hasil/masuk-sisi/magelang_20261204-1505-2026-12-14T02-10-25*`.
+
+Total klip (GT vs dashboard):
+
+| Ukuran                  | GT  | sisi-nyala | sisi-mati | selisih nyala (rel) | selisih mati (rel) |
+| ----------------------- | --- | ---------- | --------- | ------------------- | ------------------ |
+| masuk garis             | 37  | 12         | 12        | -25 (-68%)          | -25 (-68%)         |
+| masuk sisi              | 1   | 3          | 0         | +2                  | -1                 |
+| masuk tepi (dashboard)  | -   | 18         | 18        | -                   | -                  |
+| masuk total             | 38  | 33         | 30        | -5 (-13%)           | -8 (-21%)          |
+| keluar                  | 34  | 34         | 34        | 0                   | 0                  |
+| antre detik 30 (jumlah) | 10  | 12         | 10        | +2                  | 0                  |
+
+Per menit (semua jenis; masuk total = garis + sisi + tepi dashboard, GT = masuk + masuk_sisi):
+
+| Menit | masuk GT / nyala / mati | keluar GT / dash | antre GT / nyala / mati |
+| ----- | ----------------------- | ---------------- | ----------------------- |
+| 0     | 17 / 12 / 12            | 20 / 21          | 3 / 5 / 5               |
+| 1     | 21 / 21 / 18            | 14 / 13          | 7 / 7 / 5               |
+
+Per jenis (total klip, masuk total nyala): motor GT 29 vs 25, mobil 7 vs 8, truk 2 vs 0. Keluar: motor 29 vs 27
+(menit 0: 17 vs 16; menit 1: 12 vs 11), mobil 3 vs 5, truk 2 vs 2 (satu mobil dibaca truk, track 34/35 pada 28 dtk).
+
+Pencocokan kejadian (rakus, toleransi 3 dtk, indikatif; klik manual punya jeda):
+
+- Masuk: 33 kejadian dashboard, 29 cocok dengan GT (tepi 18/18, garis 10/12, sisi 1/3). 9 kejadian GT tidak
+tertangkap (8 motor, 1 mobil), tanpa kejadian dashboard yang tak punya pasangan GT kecuali 4 (2 garis, 2 sisi).
+- Keluar: 34 vs 34 sama jumlah, tetapi hanya 19 cocok pada ±3 dtk (motor rapat di dtk 0-10 dan 68-82: urutan
+kejadian bertukar). Jumlah baik, pencocokan per kejadian tidak bermakna di bagian rapat.
+- Kolom `via`: "tepi" (18) adalah masuk ke zona tanpa melewati garis hijau tercatat. Hampir semuanya cocok dengan masuk yang oleh
+manusia dihitung di garis hijau (GT hanya 1 `masuk_sisi`). Jadi pembagian garis/tepi dashboard tidak sebanding
+dengan `masuk` vs `masuk_sisi` manual; yang bermakna adalah totalnya.
+- `masuk_sisi` manual (65,8 dtk, motor) tidak tertangkap aturan (f) pada ±3 dtk; tiga kejadian sisi dashboard pada
+68,4, 72,5, 112,9 dtk (track 51, 54, 93): satu cocok dengan masuk GT di dekatnya, dua tanpa pasangan. Jadi (f)
+menangkap 0 dari 1 kejadian sisi nyata dan menambah paling banyak 2 kelebihan; sumbangan netto +3 pada total
+(33 vs 30).
+
+Dugaan hitung ganda track 63 (ID dipakai ulang): **tidak terjadi** di klip ini. Tidak ada track dengan dua kejadian
+masuk pada kedua varian (track 63: masuk garis 78,2 dtk, keluar 80,2 dtk, satu kali). Dugaan itu dari klip lain
+(`clip_60s`) tetap belum terbukti dan belum dibantah.
+
+**Keputusan menurut kriteria langkah 4:** `masuk_sisi` manual hanya 1 dari 38 masuk (2,6%), bukan "jauh lebih besar"
+daripada yang tertangkap (f) (3 kejadian, 1 benar-ish). Aturan (f) tidak menimbulkan hitung ganda track di klip ini;
+ia menaikkan total masuk dari 30 ke 33 (GT 38) dan antre menit 1 dari 5 ke 7 (GT 7), tetapi menit 0 sama-sama 5 vs 3.
+Kekurangan terbesar masuk adalah kendaraan (motor, truk) yang tidak terdeteksi, bukan jalur masuk lewat sisi, dan
+garis masuk kedua tidak akan menolongnya. **Rekomendasi: E selesai tanpa perubahan kode**; pertahankan aturan (f)
+(`ANTREAN_MASUK_SISI=1`). Garis masuk kedua (pilihan a) tidak dibenarkan oleh data satu klip ini; tinjau ulang bila
+klip lain (jam ramai, kaki lain) menunjukkan `masuk_sisi` manual besar.
+
+Batasan: satu klip, 120 dtk (hanya 2 menit; satu menit antre sampel), stride ±8,3 fps bukan live ±5 fps, antre GT
+turunan dari awalZona + kejadian (rawan drift), GT satu pencatat tanpa hitung ulang, `masuk_sisi` GT hanya 1
+kejadian sehingga rasio bermakna kecil. Tidak ada kode produksi diubah; tidak menjalankan banding tugas latar
+(`server/hitung/banding*`), karena alat ini sudah memakai jalur yang sama (`ukur-klip`).
+
 ### Bagian G (4 Des 2026): dikerjakan, tampilan browser belum diuji
 
 Python:
