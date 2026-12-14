@@ -170,7 +170,10 @@ function DetailKaki({ b }: { b: BarisKakiTabel }) {
           <Text size="sm" fw={600}>
             {b.judul}
           </Text>
-          <Text size="xs">PCU/jam: {d.pcuPerJam} (placeholder)</Text>
+          <Text size="xs">
+            PCU/jam: {d.pcuPerJam} (placeholder
+            {d.sumberPcu === 'perkiraan-zona' ? ', perkiraan dari kendaraan di zona' : ''})
+          </Text>
           <Text size="xs">
             Total jam ini: {d.totalJamIni}
             {d.cakupanMenit !== null ? ` (tercakup ${d.cakupanMenit} mnt)` : ''}
@@ -181,6 +184,13 @@ function DetailKaki({ b }: { b: BarisKakiTabel }) {
               ? d.komposisi.join(', ')
               : `— ${d.alasanKomposisi ?? 'Belum ada data.'}`}
           </Text>
+          {d.komposisiArus.length > 0 && (
+            <Text size="xs">
+              Komposisi arus masuk (15 mnt
+              {d.cakupanArus === 'sebagian' ? ', sebagian data' : ''}): {d.komposisiArus.join(', ')}
+              {d.masukSisi !== null ? `; lewat sisi zona ${d.masukSisi}` : ''}
+            </Text>
+          )}
           {d.celahDetik > 0 && (
             <Text size="xs">Rekaman sempat putus ±{d.celahDetik} detik; arus perkiraan kasar.</Text>
           )}

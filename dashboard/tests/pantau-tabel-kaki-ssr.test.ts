@@ -23,6 +23,7 @@ function kaki(arah: string | null, id: string): RingkasanKakiPantau {
     arus: {
       kendaraanPerJam: 120,
       pcuPerJam: 88,
+      sumberPcu: 'perkiraan-zona',
       keluarPerJam: 100,
       rasioKeluarMasuk: 0.8,
       jendelaDetik: 300,

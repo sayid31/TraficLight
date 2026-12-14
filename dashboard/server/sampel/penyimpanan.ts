@@ -3,9 +3,10 @@
  * untuk grafik, dan pembersihan retensi (per detik 7 hari, per menit 1 tahun; usulan P6 (a), belum dijawab
  * pengguna). Hanya angka: tidak ada video, kotak, atau alamat kamera.
  */
-import { and, asc, eq, gte, sql } from 'drizzle-orm';
+import { and, asc, eq, gte, lt, sql } from 'drizzle-orm';
 import { db } from '../db';
 import { sampelDetik, sampelMenit } from '../db/schema';
+import { gabungJenis } from './jenis';
 import type { BarisSampel } from './penulis';
 
 export const RETENSI_DETIK_MS = 7 * 24 * 3600_000;
@@ -30,10 +31,12 @@ export function simpanBatch(baris: BarisSampel[]): void {
     for (const [kameraId, r] of rentang) {
       tx.run(sql`
         INSERT INTO sampel_menit (kamera_id, waktu, sumber, antrean_rata, antrean_maks, total_rata, masuk, keluar,
-          menunggu_rata, jumlah_sampel, antrean_io_rata, antrean_io_maks, antrean_kotak_rata, antrean_kotak_maks)
+          menunggu_rata, jumlah_sampel, antrean_io_rata, antrean_io_maks, antrean_kotak_rata, antrean_kotak_maks,
+          masuk_sisi)
         SELECT kamera_id, (waktu / 60000) * 60000 AS menit, MAX(sumber), ROUND(AVG(antrean_persen), 1),
           MAX(antrean_persen), ROUND(AVG(total_di_zona), 2), SUM(masuk), SUM(keluar), ROUND(AVG(menunggu), 2), COUNT(*),
-          ROUND(AVG(antrean_io), 2), MAX(antrean_io), ROUND(AVG(antrean_kotak), 1), MAX(antrean_kotak)
+          ROUND(AVG(antrean_io), 2), MAX(antrean_io), ROUND(AVG(antrean_kotak), 1), MAX(antrean_kotak),
+          SUM(masuk_sisi)
         FROM sampel_detik
         WHERE kamera_id = ${kameraId} AND waktu >= ${r.dari} AND waktu < ${r.sampai}
         GROUP BY kamera_id, menit
@@ -42,9 +45,52 @@ export function simpanBatch(baris: BarisSampel[]): void {
           total_rata = excluded.total_rata, masuk = excluded.masuk, keluar = excluded.keluar,
           menunggu_rata = excluded.menunggu_rata, jumlah_sampel = excluded.jumlah_sampel,
           antrean_io_rata = excluded.antrean_io_rata, antrean_io_maks = excluded.antrean_io_maks,
-          antrean_kotak_rata = excluded.antrean_kotak_rata, antrean_kotak_maks = excluded.antrean_kotak_maks`);
+          antrean_kotak_rata = excluded.antrean_kotak_rata, antrean_kotak_maks = excluded.antrean_kotak_maks,
+          masuk_sisi = excluded.masuk_sisi`);
+      gabungJenisMenit(tx, kameraId, r.dari, r.sampai);
     }
   });
+}
+
+/**
+ * Agregat per jenis per menit: JSON dari baris detik digabung (dijumlah per jenis) di JS, lalu ditulis ke baris menit
+ * yang sudah ada. Menit tanpa baris detik berdata jenis = null (bukan `{}`).
+ */
+function gabungJenisMenit(
+  tx: Pick<typeof db, 'select' | 'update'>,
+  kameraId: string,
+  dari: number,
+  sampai: number,
+): void {
+  const rows = tx
+    .select({
+      waktu: sampelDetik.waktu,
+      masukJenis: sampelDetik.masukJenis,
+      keluarJenis: sampelDetik.keluarJenis,
+    })
+    .from(sampelDetik)
+    .where(
+      and(
+        eq(sampelDetik.kameraId, kameraId),
+        gte(sampelDetik.waktu, dari),
+        lt(sampelDetik.waktu, sampai),
+      ),
+    )
+    .all();
+  const perMenit = new Map<number, { masuk: unknown[]; keluar: unknown[] }>();
+  for (const x of rows) {
+    const m = Math.floor(x.waktu / MENIT) * MENIT;
+    const g = perMenit.get(m) ?? { masuk: [], keluar: [] };
+    g.masuk.push(x.masukJenis);
+    g.keluar.push(x.keluarJenis);
+    perMenit.set(m, g);
+  }
+  for (const [m, g] of perMenit) {
+    tx.update(sampelMenit)
+      .set({ masukJenis: gabungJenis(g.masuk), keluarJenis: gabungJenis(g.keluar) })
+      .where(and(eq(sampelMenit.kameraId, kameraId), eq(sampelMenit.waktu, m)))
+      .run();
+  }
 }
 
 /** Hapus sampel per detik > 7 hari dan agregat per menit > 1 tahun. */

@@ -66,7 +66,7 @@ const palsu = {
   },
 };
 
-function isiSampel(kameraId: string, akhir: number, n: number, p: number | null) {
+function isiSampel(kameraId: string, akhir: number, n: number, p: number | null, perJenis = false) {
   db.insert(sampelDetik)
     .values(
       Array.from({ length: n }, (_, i) => ({
@@ -83,6 +83,13 @@ function isiSampel(kameraId: string, akhir: number, n: number, p: number | null)
         adaPenanda: true,
         antreanIo: null,
         antreanKotak: p,
+        ...(perJenis
+          ? {
+              masukJenis: (i % 5 === 0 ? { motor: 1 } : {}) as Record<string, number>,
+              keluarJenis: (i % 10 === 0 ? { motor: 1 } : {}) as Record<string, number>,
+              masukSisi: 0,
+            }
+          : {}),
       })),
     )
     .run();
@@ -180,6 +187,19 @@ describe('GET /simpang/:id/pantau', () => {
     expect(r.teks).not.toContain(PENANDA);
     expect(r.teks).not.toMatch(/https?:\/\//);
     expect(r.teks).not.toContain('SUMBER_PUTUS');
+  });
+
+  test('data per jenis (A1) dibaca dari DB: masukPerJenis terisi, PCU per jenis', async () => {
+    statusPalsu = status(true, true);
+    const u = await siap.pengguna('user');
+    isiSampel('pantau-a', Date.now() - 500, 150, 10, true);
+    const r = await panggilJson('GET', '/simpang/sp-pantau/pantau', u.cookie);
+    const a = r.json.kaki.find((k: { kameraId: string }) => k.kameraId === 'pantau-a');
+    expect(a.komposisi.masukPerJenis.jumlah).toEqual({ motor: 30 });
+    expect(a.komposisi.masukPerJenis.masukSisi).toBe(0);
+    expect(a.komposisi.alasanMasukPerJenis).toBeNull();
+    expect(a.arus.sumberPcu).toBe('per-jenis');
+    expect(a.arus.pcuPerJam).toBe(Math.round(a.arus.kendaraanPerJam * 0.25));
   });
 
   test('live mati: data basi dan arus null; kode galat kaki hanya kode', async () => {

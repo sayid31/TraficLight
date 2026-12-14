@@ -394,6 +394,14 @@ export interface BarisKakiTabel {
     cakupanMenit: number | null;
     komposisi: string[];
     alasanKomposisi: string | null;
+    /** Komposisi arus MASUK per jenis (A1, jendela arus); kosong bila belum ada data jenis. */
+    komposisiArus: string[];
+    /** 'sebagian' = hanya sebagian jendela berdata per jenis (data lama ikut); PCU memakai perkiraan zona. */
+    cakupanArus: 'penuh' | 'sebagian' | null;
+    /** Masuk lewat sisi zona di jendela arus; null bila tidak direkam. */
+    masukSisi: string | null;
+    /** 'per-jenis' = PCU dari arus nyata per jenis; 'perkiraan-zona' = dari kendaraan di zona. */
+    sumberPcu: 'per-jenis' | 'perkiraan-zona' | null;
     celahDetik: number;
     antreanCatatan: string;
   };
@@ -459,6 +467,13 @@ export function barisKaki(kaki: readonly RingkasanKakiPantau[]): BarisKakiTabel[
           k.arus.cakupanJamIniMenit === null ? null : Math.round(k.arus.cakupanJamIniMenit),
         komposisi: teksKomposisi(k.komposisi.data?.bagian),
         alasanKomposisi: k.komposisi.alasan,
+        komposisiArus: teksKomposisi(k.komposisi.masukPerJenis?.bagian),
+        cakupanArus: k.komposisi.masukPerJenis?.cakupan ?? null,
+        masukSisi:
+          k.komposisi.masukPerJenis?.masukSisi == null
+            ? null
+            : nilai(k.komposisi.masukPerJenis.masukSisi).teks,
+        sumberPcu: k.arus.sumberPcu ?? null,
         celahDetik: k.arus.adaCelah ? Math.round(k.arus.celahDetik) : 0,
         antreanCatatan:
           k.antrean.sumber === 'latar'

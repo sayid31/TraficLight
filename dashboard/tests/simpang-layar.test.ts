@@ -398,6 +398,7 @@ function kakiPantau(
     arus: {
       kendaraanPerJam: 120.4,
       pcuPerJam: 88,
+      sumberPcu: 'perkiraan-zona',
       keluarPerJam: 100,
       rasioKeluarMasuk: 0.8,
       jendelaDetik: 300,
@@ -471,6 +472,31 @@ describe('barisKaki', () => {
       komposisi: ['mobil 70%', 'motor 30%'],
       antreanCatatan: 'Persen pita, bukan meter',
     });
+  });
+
+  test('komposisi arus per jenis (A1): terisi bila ada, kosong/null bila tidak', () => {
+    const [ada] = barisKaki([
+      kakiPantau('U', 'u', (k) => {
+        k.arus.sumberPcu = 'per-jenis';
+        k.komposisi.masukPerJenis = {
+          jumlah: { motor: 3, mobil: 1 },
+          keluar: {},
+          bagian: { motor: 0.75, mobil: 0.25 },
+          perJam: { motor: 30, mobil: 10 },
+          masukSisi: 2,
+          cakupan: 'sebagian',
+        };
+        k.komposisi.alasanMasukPerJenis = null;
+      }),
+    ]);
+    expect(ada?.detail).toMatchObject({
+      komposisiArus: ['motor 75%', 'mobil 25%'],
+      masukSisi: '2',
+      cakupanArus: 'sebagian',
+      sumberPcu: 'per-jenis',
+    });
+    const [tanpa] = barisKaki([kakiPantau('U', 'u')]);
+    expect(tanpa?.detail).toMatchObject({ komposisiArus: [], masukSisi: null });
   });
 
   test('kosong/basi: sel "—", status basi, satu status saja (gagal > basi > celah)', () => {

@@ -3,6 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import {
   AMBANG_BAWAAN,
   bacaAmbang,
+  hitungArusPerJenis,
   hitungKomposisi,
   lamaMacetMenit,
   type MasukanKaki,
@@ -104,7 +105,7 @@ describe('ringkasKaki', () => {
     expect(r.arus.pcuPerJam).toBe(Math.round((r.arus.kendaraanPerJam as number) * 0.4375));
     expect(r.arus.rasioKeluarMasuk).toBe(0.5);
     expect(r.komposisi.masukPerJenis).toBeNull();
-    expect(r.komposisi.alasanMasukPerJenis.length).toBeGreaterThan(10);
+    expect((r.komposisi.alasanMasukPerJenis ?? '').length).toBeGreaterThan(10);
   });
   test('rentang pendek: arus null dengan alasan', () => {
     const r = ringkasKaki(kaki({ detik: detik(20, T) }), T, AMBANG_BAWAAN);
@@ -286,5 +287,71 @@ describe('susunRingkasanSimpang', () => {
     });
     expect(r.indeks.nilai).toBeNull();
     expect(r.arus.kendaraanPerJam).toBeNull();
+  });
+});
+
+describe('arus masuk per jenis (A1)', () => {
+  const d120 = (o: Partial<SampelDetikMin> = {}) =>
+    detik(120, T, { perKelas: { motor: 3, mobil: 1 }, ...o });
+
+  test('dengan data per jenis: komposisi arus nyata, PCU dari bobot per jenis, alasan null', () => {
+    const d = d120().map((x, i) => ({
+      ...x,
+      masuk: i % 4 === 0 ? 1 : 0,
+      masukJenis: (i % 4 === 0 ? (i % 8 === 0 ? { bus: 1 } : { motor: 1 }) : {}) as Record<
+        string,
+        number
+      >,
+      keluarJenis: {},
+      masukSisi: i === 0 ? 2 : 0,
+    }));
+    const r = ringkasKaki(kaki({ detik: d }), T, AMBANG_BAWAAN);
+    const pj = r.komposisi.masukPerJenis;
+    expect(pj).not.toBeNull();
+    expect(pj?.jumlah).toEqual({ bus: 15, motor: 15 });
+    expect(pj?.bagian).toEqual({ bus: 0.5, motor: 0.5 });
+    expect(pj?.masukSisi).toBe(2);
+    expect(pj?.cakupan).toBe('penuh');
+    expect(pj?.perJam.motor).toBe(Math.round((15 * 3_600_000) / 120_000));
+    expect(r.komposisi.alasanMasukPerJenis).toBeNull();
+    expect(r.arus.sumberPcu).toBe('per-jenis');
+    // 30 masuk / 120 dtk = 900/jam; bobot rata = .5*1.2 + .5*.25 = .725 (bukan komposisi zona .4375)
+    expect(r.arus.kendaraanPerJam).toBe(900);
+    expect(r.arus.pcuPerJam).toBe(Math.round(900 * 0.725));
+  });
+
+  test('data lama (kolom null): masukPerJenis null + alasan, PCU tetap perkiraan komposisi zona', () => {
+    const d = d120().map((x, i) => ({
+      ...x,
+      masuk: i % 4 === 0 ? 1 : 0,
+      masukJenis: null,
+      keluarJenis: null,
+      masukSisi: null,
+    }));
+    const r = ringkasKaki(kaki({ detik: d }), T, AMBANG_BAWAAN);
+    expect(r.komposisi.masukPerJenis).toBeNull();
+    expect((r.komposisi.alasanMasukPerJenis ?? '').length).toBeGreaterThan(10);
+    expect(r.arus.sumberPcu).toBe('perkiraan-zona');
+    expect(r.arus.pcuPerJam).toBe(Math.round(900 * 0.4375));
+  });
+
+  test('sebagian baris berdata: cakupan sebagian; direkam tanpa kendaraan: PCU 0', () => {
+    const sebagian = d120().map((x, i) =>
+      i >= 60 ? { ...x, masuk: 1, masukJenis: { mobil: 1 }, keluarJenis: {} } : { ...x, masuk: 1 },
+    );
+    const a = hitungArusPerJenis(sebagian, 120_000);
+    expect(a?.cakupan).toBe('sebagian');
+    expect(a?.jumlah).toEqual({ mobil: 60 });
+    // Jendela sebagian berdata: PCU memakai perkiraan zona, perJam = bagian x kend/jam, cakupan sebagian.
+    const rs = ringkasKaki(kaki({ detik: sebagian }), T, AMBANG_BAWAAN);
+    expect(rs.komposisi.masukPerJenis?.cakupan).toBe('sebagian');
+    expect(rs.arus.sumberPcu).toBe('perkiraan-zona');
+    expect(rs.komposisi.masukPerJenis?.perJam.mobil).toBe(rs.arus.kendaraanPerJam as number);
+    const kosong = d120().map((x) => ({ ...x, masukJenis: {}, keluarJenis: {} }));
+    const r = ringkasKaki(kaki({ detik: kosong }), T, AMBANG_BAWAAN);
+    expect(r.komposisi.masukPerJenis?.jumlah).toEqual({});
+    expect(r.arus.kendaraanPerJam).toBe(0);
+    expect(r.arus.pcuPerJam).toBe(0);
+    expect(hitungArusPerJenis(d120(), 120_000)).toBeNull();
   });
 });
