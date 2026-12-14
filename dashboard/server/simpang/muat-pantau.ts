@@ -35,6 +35,9 @@ export function muatDetik(kameraId: string, sekarang: number): SampelDetikMin[] 
       masuk: sampelDetik.masuk,
       keluar: sampelDetik.keluar,
       antreanIo: sampelDetik.antreanIo,
+      masukJenis: sampelDetik.masukJenis,
+      keluarJenis: sampelDetik.keluarJenis,
+      masukSisi: sampelDetik.masukSisi,
     })
     .from(sampelDetik)
     .where(

@@ -147,6 +147,15 @@ export const sampelDetik = sqliteTable(
      * tetap = antrean % dari LATAR (pembanding). null = data lama / tanpa penanda.
      */
     antreanKotak: real('antrean_kotak'),
+    /**
+     * Masuk/keluar PER JENIS (A1, 14 Des 2026): objek jenis -> jumlah SELISIH dalam detik itu (jenis = kelas model,
+     * kelas di luar daftar PCU masuk ke "lain"). Jumlahnya sama dengan `masuk`/`keluar`. null = data lama atau
+     * tanpa penanda; `{}` = direkam tetapi tidak ada yang lewat.
+     */
+    masukJenis: text('masuk_jenis', { mode: 'json' }).$type<Record<string, number>>(),
+    keluarJenis: text('keluar_jenis', { mode: 'json' }).$type<Record<string, number>>(),
+    /** Selisih masuk lewat SISI zona (bukan garis masuk; terpisah dari `masuk`). null = data lama / tanpa garis masuk. */
+    masukSisi: integer('masuk_sisi'),
   },
   (t) => [index('sampel_detik_kamera_waktu_idx').on(t.kameraId, t.waktu)],
 );
@@ -171,6 +180,10 @@ export const sampelMenit = sqliteTable(
     /** Antrean % dari kotak: rata-rata dan maksimum per detik dalam menit itu (null = data lama). */
     antreanKotakRata: real('antrean_kotak_rata'),
     antreanKotakMaks: real('antrean_kotak_maks'),
+    /** Jumlah per jenis dalam menit itu (JSON digabung dari `sampel_detik`); null = tidak ada baris detik berdata jenis. */
+    masukJenis: text('masuk_jenis', { mode: 'json' }).$type<Record<string, number>>(),
+    keluarJenis: text('keluar_jenis', { mode: 'json' }).$type<Record<string, number>>(),
+    masukSisi: integer('masuk_sisi'),
   },
   (t) => [uniqueIndex('sampel_menit_kamera_waktu_uq').on(t.kameraId, t.waktu)],
 );

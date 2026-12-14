@@ -12,6 +12,7 @@
  *  - Bobot PCU = PLACEHOLDER (mobil 1, motor 0,25, bus 1,2, truk 1,3), bukan nilai resmi.
  */
 import { PCU_PLACEHOLDER } from '../lalin/mesin';
+import { bacaJenis } from '../sampel/jenis';
 
 export type Tingkat = 'lancar' | 'padat' | 'macet' | 'macet-parah';
 
@@ -77,6 +78,10 @@ export interface SampelDetikMin {
   masuk: number;
   keluar: number;
   antreanIo: number | null;
+  /** Masuk/keluar per jenis (selisih per detik) dan masuk lewat sisi (A1); null/tidak ada = data lama. */
+  masukJenis?: Record<string, number> | null;
+  keluarJenis?: Record<string, number> | null;
+  masukSisi?: number | null;
 }
 export interface SampelMenitMin {
   waktu: number;
@@ -221,8 +226,58 @@ export const ALASAN = {
   tanpaAntrean: 'Kamera ini belum punya zona antrean/penanda, jadi indeks tidak bisa dihitung.',
   tanpaKomposisi: 'Belum ada kendaraan terdeteksi di zona pada 5 menit terakhir.',
   masukPerJenis:
-    'Perekaman kendaraan masuk per jenis belum ada (A1 plan analisis); komposisi di atas hanya kendaraan sesaat di zona.',
+    'Belum ada data masuk per jenis di jendela ini (data lama sebelum A1, atau kamera tanpa penanda); komposisi di atas hanya kendaraan sesaat di zona.',
 } as const;
+
+export interface ArusPerJenis {
+  /** Jumlah masuk/keluar per jenis di jendela (hanya baris yang berdata jenis). */
+  jumlah: Record<string, number>;
+  keluar: Record<string, number>;
+  /** Bagian masuk per jenis, jumlah = 1. */
+  bagian: Record<string, number>;
+  /** Kendaraan/jam per jenis, diproyeksikan dari rentang jendela yang sama dengan arus. */
+  perJam: Record<string, number>;
+  /** Masuk lewat sisi zona di jendela (terpisah dari masuk garis); null = tidak direkam. */
+  masukSisi: number | null;
+  /** 'penuh' = semua baris jendela berdata jenis; 'sebagian' = sebagian baris data lama (null). */
+  cakupan: 'penuh' | 'sebagian';
+}
+
+/** Jumlahkan masuk/keluar per jenis dari baris detik yang berdata jenis; null bila tidak ada satu pun. */
+export function hitungArusPerJenis(
+  detik: readonly SampelDetikMin[],
+  rentangMs: number,
+): ArusPerJenis | null {
+  const jumlah: Record<string, number> = {};
+  const keluar: Record<string, number> = {};
+  let ada = 0;
+  let sisi: number | null = null;
+  for (const s of detik) {
+    const m = bacaJenis(s.masukJenis);
+    const k = bacaJenis(s.keluarJenis);
+    if (m || k) ada++;
+    for (const [j, v] of Object.entries(m ?? {})) jumlah[j] = (jumlah[j] ?? 0) + v;
+    for (const [j, v] of Object.entries(k ?? {})) keluar[j] = (keluar[j] ?? 0) + v;
+    if (typeof s.masukSisi === 'number' && Number.isFinite(s.masukSisi))
+      sisi = (sisi ?? 0) + s.masukSisi;
+  }
+  if (!ada) return null;
+  const total = Object.values(jumlah).reduce((a, b) => a + b, 0);
+  const bagian: Record<string, number> = {};
+  const perJam: Record<string, number> = {};
+  for (const [j, v] of Object.entries(jumlah)) {
+    bagian[j] = total > 0 ? Math.round((v / total) * 1000) / 1000 : 0;
+    perJam[j] = Math.round((v * 3_600_000) / rentangMs);
+  }
+  return {
+    jumlah,
+    keluar,
+    bagian,
+    perJam,
+    masukSisi: sisi,
+    cakupan: ada === detik.length ? 'penuh' : 'sebagian',
+  };
+}
 
 export interface RingkasanKaki {
   arah: string | null;
@@ -237,8 +292,13 @@ export interface RingkasanKaki {
   arus: {
     /** Kendaraan masuk per jam, diproyeksikan dari jendela terakhir (hitungan mesin). */
     kendaraanPerJam: number | null;
-    /** Perkiraan PCU/jam = kendaraan/jam x bobot PCU rata-rata menurut komposisi di zona. PLACEHOLDER. */
+    /**
+     * PCU/jam = kendaraan/jam x bobot PCU rata-rata menurut komposisi MASUK per jenis (A1) bila ada
+     * (`sumberPcu` 'per-jenis'); selain itu perkiraan dari komposisi kendaraan di zona ('perkiraan-zona').
+     * Bobot PLACEHOLDER.
+     */
     pcuPerJam: number | null;
+    sumberPcu: 'per-jenis' | 'perkiraan-zona' | null;
     keluarPerJam: number | null;
     /** keluar/masuk pada jendela yang sama; null bila masuk terlalu sedikit (< 5). */
     rasioKeluarMasuk: number | null;
@@ -257,9 +317,9 @@ export interface RingkasanKaki {
     jendelaDetik: number;
     data: Komposisi | null;
     alasan: string | null;
-    /** Masuk per jenis (melintas garis): belum direkam. */
-    masukPerJenis: null;
-    alasanMasukPerJenis: string;
+    /** Masuk per jenis (melintas garis, jendela arus); null + alasan bila belum ada data jenis. */
+    masukPerJenis: ArusPerJenis | null;
+    alasanMasukPerJenis: string | null;
   };
   antrean: {
     /** Persen pita (bukan meter), dari kotak; cadangan dari latar. */
@@ -295,6 +355,8 @@ export function ringkasKaki(m: MasukanKaki, sekarang: number, a: Ambang): Ringka
   let keluarPerJam: number | null = null;
   let rasio: number | null = null;
   let pcuPerJam: number | null = null;
+  let sumberPcu: 'per-jenis' | 'perkiraan-zona' | null = null;
+  let perJenis: ArusPerJenis | null = null;
   let jendela: number | null = null;
   let alasanArus: string | null = null;
   let adaCelah = false;
@@ -321,7 +383,24 @@ export function ringkasKaki(m: MasukanKaki, sekarang: number, a: Ambang): Ringka
       kendaraanPerJam = Math.round((masuk * 3_600_000) / rentang);
       keluarPerJam = Math.round((keluar * 3_600_000) / rentang);
       rasio = masuk >= 5 ? Math.round((keluar / masuk) * 100) / 100 : null;
-      if (komp) pcuPerJam = Math.round(kendaraanPerJam * bobotPcuRata(komp.bagian));
+      perJenis = hitungArusPerJenis(detik, rentang);
+      if (perJenis?.cakupan === 'sebagian') {
+        // Data lama + baru: kend/jam per jenis = bagian x kend/jam total (bukan jumlah / rentang penuh).
+        for (const j of Object.keys(perJenis.jumlah))
+          perJenis.perJam[j] = Math.round((perJenis.bagian[j] ?? 0) * kendaraanPerJam);
+      }
+      const dariJenis =
+        perJenis && perJenis.cakupan === 'penuh' && Object.keys(perJenis.jumlah).length > 0;
+      if (perJenis && dariJenis) {
+        pcuPerJam = Math.round(kendaraanPerJam * bobotPcuRata(perJenis.bagian));
+        sumberPcu = 'per-jenis';
+      } else if (perJenis && perJenis.cakupan === 'penuh' && kendaraanPerJam === 0) {
+        pcuPerJam = 0; // direkam, tidak ada yang masuk
+        sumberPcu = 'per-jenis';
+      } else if (komp) {
+        pcuPerJam = Math.round(kendaraanPerJam * bobotPcuRata(komp.bagian));
+        sumberPcu = 'perkiraan-zona';
+      }
     }
   }
 
@@ -368,6 +447,7 @@ export function ringkasKaki(m: MasukanKaki, sekarang: number, a: Ambang): Ringka
     arus: {
       kendaraanPerJam,
       pcuPerJam,
+      sumberPcu,
       keluarPerJam,
       rasioKeluarMasuk: rasio,
       jendelaDetik: jendela,
@@ -384,8 +464,8 @@ export function ringkasKaki(m: MasukanKaki, sekarang: number, a: Ambang): Ringka
       jendelaDetik: JENDELA_KOMPOSISI_MS / 1000,
       data: komp,
       alasan: komp ? null : ALASAN.tanpaKomposisi,
-      masukPerJenis: null,
-      alasanMasukPerJenis: ALASAN.masukPerJenis,
+      masukPerJenis: perJenis,
+      alasanMasukPerJenis: perJenis ? null : ALASAN.masukPerJenis,
     },
     antrean: {
       persen: akhir ? bulat1(akhir.persen) : null,

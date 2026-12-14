@@ -477,3 +477,8 @@ ulang; hitung mundur hijau MP = waktu ke keputusan berikut; env `BAYANGAN_*` did
 Verifikasi setelah perbaikan review S7 (10 Des 2026): `bun run tsc --noEmit -p .` 0 galat; Biome berkas yang
 disentuh bersih; `bun test tests` penuh sekali sendirian 1815 lulus, 23 dilewati, 0 gagal (1838 tes, 182 berkas, 94
 detik), EXIT 0. Masih belum diuji: browser, CCTV nyata, server berjalan.
+
+Tindak lanjut A1 (14 Des 2026, plan `plan/2026-12-09-analisis-pola-lalin.md`): `komposisi.masukPerJenis` kini terisi dari
+kolom `masuk_jenis` (null + alasan bila data lama), `arus.pcuPerJam` dari komposisi masuk per jenis (`arus.sumberPcu`
+`per-jenis`, bobot placeholder), dan `arus.sumberPcu` baru. Entri S5 di atas ("masukPerJenis: null", "tanpa migrasi")
+adalah keadaan 10 Des.

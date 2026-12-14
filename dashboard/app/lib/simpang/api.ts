@@ -271,8 +271,9 @@ export interface RingkasanKakiPantau {
   basi: boolean;
   arus: {
     kendaraanPerJam: number | null;
-    /** Perkiraan, bobot PCU placeholder. */
+    /** Perkiraan, bobot PCU placeholder. `sumberPcu` 'per-jenis' = dari komposisi masuk nyata, 'perkiraan-zona' = dari kendaraan di zona. */
     pcuPerJam: number | null;
+    sumberPcu: 'per-jenis' | 'perkiraan-zona' | null;
     keluarPerJam: number | null;
     rasioKeluarMasuk: number | null;
     jendelaDetik: number | null;
@@ -292,8 +293,16 @@ export interface RingkasanKakiPantau {
       jumlahSampel: number;
     } | null;
     alasan: string | null;
-    masukPerJenis: null;
-    alasanMasukPerJenis: string;
+    /** Masuk per jenis di jendela arus (A1); null + alasan bila belum ada data jenis. */
+    masukPerJenis: {
+      jumlah: Record<string, number>;
+      keluar: Record<string, number>;
+      bagian: Record<string, number>;
+      perJam: Record<string, number>;
+      masukSisi: number | null;
+      cakupan: 'penuh' | 'sebagian';
+    } | null;
+    alasanMasukPerJenis: string | null;
   };
   antrean: {
     persen: number | null;

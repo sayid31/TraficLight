@@ -43,6 +43,13 @@
       "when": 1796850455393,
       "tag": "0005_redundant_payback",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1797232868671,
+      "tag": "0006_brave_gauntlet",
+      "breakpoints": true
     }
   ]
 }

@@ -1,8 +1,8 @@
 # Analisis pola lalu lintas dari kamera live
 
-Status: rencana (MVP dulu)
+Status: dikerjakan (A1 selesai 14 Des 2026; A2-A5 belum)
 Tanggal plan: 2026-12-09
-Terakhir diperbarui: 2026-12-09
+Terakhir diperbarui: 2026-12-14
 
 ## Tujuan
 Menganalisis pola lalu lintas dari kamera live (pola per jam dan per hari, komposisi kendaraan, indeks kemacetan,
@@ -109,4 +109,34 @@ Diasumsikan mengikuti usulan, belum dikonfirmasi.
 | 4 | Siapa yang boleh melihat analisis? | Super-admin dulu; semua peran belakangan bila disetujui | |
 
 ## Hasil (diisi setelah selesai)
-- Belum dikerjakan.
+- Belum dikerjakan: A2-A6.
+
+### A1 (14 Des 2026, cabang `fitur/rekam-per-jenis`; belum di-commit)
+- Keputusan pemilik: kolom JSON per arah; bobot PCU tetap placeholder; lampu bayangan tidak diubah.
+- Skema (migrasi `0006_brave_gauntlet.sql`, hanya `ADD COLUMN`): `sampel_detik` dan `sampel_menit` mendapat
+  `masuk_jenis`, `keluar_jenis` (JSON jenis -> jumlah selisih; di menit = jumlah dari baris detik) dan `masuk_sisi`
+  (integer; selisih masuk lewat sisi zona = jumlah `masukSisi` semua kaki bergaris masuk, terpisah dari `masuk`). Null =
+  data lama / tanpa penanda / tanpa garis masuk; `{}` = direkam tetapi tidak ada yang lewat.
+- Mesin live: tidak ada perubahan cara menghitung. `PenulisSampel` menghitung selisih per jenis dari
+  `hitungan.masukPerKelas`/`keluarPerKelas` (kumulatif per kelas yang sudah ada; jumlahnya = `masuk`/`keluar`). Reset
+  (kumulatif total turun) = selisih per jenis ikut nilai baru; selain itu max(0, selisih). Pemetaan di
+  `server/sampel/jenis.ts`: jenis = nama kelas bila ada di `PCU_PLACEHOLDER` (mobil, motor, bus, truk, sepeda, becak,
+  bentor), selain itu bucket `lain` (bobot PCU 1). Tidak ada kelas yang dibuang, jadi jumlah per jenis = total.
+- Penulis `penyimpanan.ts`: kolom baru ditulis ke detik; menit = `SUM(masuk_sisi)` di SQL + penggabungan JSON per jenis
+  di JS dalam transaksi yang sama. Retensi/celah/basi tidak berubah.
+- Ringkasan pantau (`server/simpang/ringkasan.ts`): `komposisi.masukPerJenis` = {jumlah, keluar, bagian, perJam,
+  masukSisi, cakupan penuh|sebagian} dari jendela arus 15 menit; `arus.pcuPerJam` = kend/jam x bobot rata-rata komposisi
+  masuk per jenis (`arus.sumberPcu` `per-jenis`; bobot placeholder). Tanpa data per jenis: `null` + alasan dan PCU tetap
+  perkiraan komposisi zona (`perkiraan-zona`). Jendela sebagian berdata: bobot dari baris berdata diterapkan ke kend/jam
+  total (cakupan `sebagian`). Klien: tipe `RingkasanPantau`, `barisKaki` (detail), Popover TabelKaki menampilkan
+  komposisi arus masuk dan masuk lewat sisi bila ada; tata letak tidak diubah.
+- Tes: `tests/sampel/per-jenis.test.ts` (pemetaan, selisih/reset, kesetaraan acak 300 detik dengan rumus lama, agregat
+  menit, data lama null, migrasi 0006 pada DB berisi data), `tests/simpang/ringkasan.test.ts`,
+  `tests/simpang-pantau-api.test.ts` (DB), `tests/simpang-layar.test.ts`.
+- Verifikasi (14 Des 2026): `bun run tsc --noEmit -p .` 0 galat; Biome berkas yang disentuh bersih; `bun test tests`
+  penuh sekali sendirian 1839 lulus, 23 dilewati, 0 gagal. Migrasi diuji pada salinan DB pemilik (3887 baris detik,
+  hanya `ADD COLUMN`): baris dan jumlah `masuk` utuh, kolom baru null. Uji nyata tanpa CCTV: klip lokal
+  `latih/rekaman/magelang_20261204-1505.mp4`, 450 frame (stride 3, model aktif, penanda kamera Cacaban timur dari DB),
+  DB sementara: 45 baris detik, masuk 11 = jumlah per jenis (motor 8, mobil 3) = kumulatif mesin, keluar 22 = 22, masuk
+  sisi 9 = kumulatif sisi; 0 baris detik/menit yang jumlah jenisnya beda dari total. Angka hitungan mesin, bukan akurasi.
+- Belum diuji: live CCTV nyata, browser/ponsel. Data per jenis baru terkumpul setelah `bun run dev` dijalankan ulang.
