@@ -28,6 +28,25 @@ Super-admin juga bisa menambah CCTV lewat API (`/api/app/cctv/tambahan`, tabel `
 
 **Live simpang** (S4, 10 Des 2026; belum diuji dengan CCTV nyata): `GET /api/app/live-simpang` (status, memperpanjang sewa 2 menit), `POST /api/app/live-simpang/:simpangId` (mulai/bergabung; body opsional `{ ganti, kameraIds }`, `ganti` hanya super-admin), `DELETE /api/app/live-simpang/:simpangId` (super-admin atau pemulai). Hanya satu simpang aktif; kaki berarah saja (PTZ tanpa arah tidak), maks `DETEKSI_KAMERA_MAKS` (bawaan DML 4, CPU 1). Inferensi dibagi lewat kolam Worker ONNX bersama (DML 2, CPU 1; Worker DML mati = kolam dibuat ulang di CPU), FPS total `DETEKSI_FPS_TOTAL` (bawaan DML 20, CPU 4) dibagi rata per kamera. Selama live simpang berjalan, live satu kamera ditolak (`SIMPANG_AKTIF`) dan sebaliknya (`LIVE_KAMERA_AKTIF`). Tanpa polling status selama ±2,5 menit, live simpang berhenti sendiri.
 
+**Pengukuran kinerja deteksi** (Tahap 0 plan video-mse, 15 Des 2026): env `DETEKSI_UKUR=1` (bawaan mati; saat mati tidak ada timer, log, atau biaya per frame, perilaku deteksi tidak berubah). Tiap 10 detik server mencetak satu baris per kamera dan satu baris global ke keluaran server (hanya id kamera dan angka; tanpa URL dan tanpa isi frame):
+
+```
+[ukur] kamera=<id> fpsSumber=7.9 res=1280x720 deteksi/s=7.8 antreKolam=12ms(n=1.2) infer=112ms(p95 119) pasca=3.4ms lacak=2.3ms siar=0.6ms tile=4ms jpeg=- dibuang=0/0 provider=dml anggaran=5
+[ukur] global lagLoop=1ms(maks 13.8) cpu=49.4%(inti 790.6%) kameraBersesi=4
+```
+
+Arti: `fpsSumber` frame sumber diterima per detik (termasuk yang dibuang antrean); `deteksi/s` frame yang selesai dideteksi; `antreKolam` rata-rata tunggu di kolam bersama (n = panjang antrean saat masuk); `infer` praolah + `session.run` di Worker (rata-rata, p95), `pasca` NMS; `lacak` pelacak + mesin hitung; `siar` kirim ke penonton; `tile`/`jpeg` encode gambar (hanya bila ada penonton); `dibuang=<frame sumber dibuang antrean>/<frame dibuang kolam>`; `provider` penyedia aktual kolam (cpu bila turun dari DML); `anggaran` batas FPS per kamera saat ini. Baris global: lag event loop (rata-rata, maks) dan CPU proses (`cpu` = % seluruh inti, `inti` = % satu inti; proses ffmpeg anak TIDAK ikut, lihat Task Manager).
+
+Cara pemilik mengukur (Bun Windows, DML), di PowerShell dari folder `dashboard`:
+
+```powershell
+$env:DETEKSI_UKUR="1"; $env:DETEKSI_PROVIDER="dml"; bun run dev
+```
+
+1. Jalankan simpang Denpasar 3 menit (tanpa membuka video bila bisa), lalu salin 6 baris log terakhir per kamera dan baris global, plus CPU dari Task Manager (proses bun dan ffmpeg).
+2. Ulangi dengan Puputan saja, Kenyeri saja, lalu 4 kamera sekaligus (restart `bun run dev` antar-uji bila perlu agar jendela bersih).
+3. Catat kombinasi kamera yang dipakai pada tiap salinan.
+
 **Layar pantau simpang** (S6, 10 Des 2026; belum diuji di browser/ponsel/CCTV nyata): halaman `/app/pantau/:simpangId` (semua peran login). Tile kamera lewat WebSocket `/api/app/live/ws` dengan pesan `{ t: 'mulai', kameraId, sumber: 'cctv', simpangId }`: hanya bergabung ke sesi kamera live simpang yang sudah berjalan (tidak memulai, tidak memperpanjang sewa), menerima pesan `frame` JPEG kecil (lebar maks 480 px, ±2 FPS, kotak diskalakan) dari frame yang sudah didekode untuk deteksi; ditolak `SIMPANG_TIDAK_AKTIF`, `KAMERA_BUKAN_SIMPANG`, `KAMERA_BERHENTI`. Halaman membaca `GET /api/app/simpang/:id/pantau` tiap 3 detik dan `GET /api/app/live-simpang` tiap 30 detik hanya selama tab terlihat dan simpang itu aktif.
 
 **Lampu bayangan** (S7, 10 Des 2026; SIMULASI, tidak mengendalikan lampu sebenarnya; belum diuji di browser/CCTV nyata): bagian `bayangan` di `GET /api/app/simpang/:id/pantau`, dihitung di server (`server/bayangan/`) dan ditampilkan di Layar pantau simpang. Menyala otomatis bersama live simpang, satu instans per simpang, tick 1 detik. Fase = jumlah kaki berarah (urut U, T, S, B). Max Pressure atas antrean model (kedatangan kamera dikurangi pelepasan saat hijau); bila satu kamera tanpa frame lebih dari `BAYANGAN_PUTUS_S`, tidak dijalankan (batas kamera), atau belum tersambung, simpang memakai timer (waktu tetap) mulai titik keputusan berikutnya (hijau minimum tetap dihormati) dan kembali ke Max Pressure setelah semua kamera sehat `BAYANGAN_PULIH_S` detik, di batas fase. Env (opsional; kosong/tidak sah = bawaan; dibaca saat live simpang dimulai):
