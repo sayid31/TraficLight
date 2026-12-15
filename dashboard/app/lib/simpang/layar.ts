@@ -1,18 +1,11 @@
 /**
  * Logika murni Layar pantau simpang (S6 plan `plan/2026-12-09-simpang-layar-pantau.md`): klien live simpang
- * (`/api/app/live-simpang`), peta kode galat -> teks Indonesia, tata letak tile menurut arah, format angka/null,
- * warna tingkat kemacetan, penanda tile basi, dan penjadwal poll yang berhenti saat tab tersembunyi.
+ * (`/api/app/live-simpang`), peta kode galat -> teks Indonesia, tata letak tile menurut arah, status kamera per kaki (Drawer),
+ * penanda tile basi, dan penjadwal poll yang berhenti saat tab tersembunyi.
  * Tanpa React; diuji di `tests/simpang-layar.test.ts`. Tidak pernah memuat alamat CCTV.
  */
 import type { StatusKoleksi } from '@server/deteksi/koleksi-live';
-import {
-  type Arah,
-  GalatApp,
-  NAMA_ARAH,
-  type RingkasanKakiPantau,
-  type RingkasanPantau,
-  type TingkatMacet,
-} from './api';
+import { type Arah, GalatApp, NAMA_ARAH, type RingkasanKakiPantau } from './api';
 
 /** Status `GET/POST /api/app/live-simpang`; `bolehHenti` = peminta super-admin atau pemulai (tanpa identitas). */
 export type StatusLiveSimpang = StatusKoleksi & { bolehHenti?: boolean };
@@ -192,70 +185,6 @@ export function labelTile(k: KakiTile): string {
   return `${NAMA_ARAH[k.arah]}${k.nama ? ` · ${k.nama}` : ''}`;
 }
 
-// ---------------------------------------------------------------- format angka
-
-const fmt0 = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 });
-const fmt1 = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 1 });
-
-export const STRIP = '—';
-
-/** Nilai tampil + alasan (tooltip) bila kosong. `null`/NaN = "—". */
-export interface NilaiTampil {
-  teks: string;
-  kosong: boolean;
-  alasan: string | null;
-}
-
-export function nilai(
-  n: number | null | undefined,
-  opsi: { satuan?: string; desimal?: 0 | 1; alasan?: string | null } = {},
-): NilaiTampil {
-  if (n === null || n === undefined || !Number.isFinite(n))
-    return { teks: STRIP, kosong: true, alasan: opsi.alasan ?? 'Belum ada data.' };
-  const f = opsi.desimal === 1 ? fmt1 : fmt0;
-  return {
-    teks: `${f.format(n)}${opsi.satuan ? ` ${opsi.satuan}` : ''}`,
-    kosong: false,
-    alasan: null,
-  };
-}
-
-/** Persen (0-100) dibulatkan, "—" bila null. */
-export function persen(n: number | null | undefined, alasan?: string | null): NilaiTampil {
-  if (n === null || n === undefined || !Number.isFinite(n))
-    return { teks: STRIP, kosong: true, alasan: alasan ?? 'Belum ada data.' };
-  return { teks: `${Math.round(n)}%`, kosong: false, alasan: null };
-}
-
-/** Lama macet dalam menit: "0 mnt", "12 mnt", "1 j 5 mnt". */
-export function lamaMacet(menit: number | null | undefined, alasan?: string | null): NilaiTampil {
-  if (menit === null || menit === undefined || !Number.isFinite(menit))
-    return { teks: STRIP, kosong: true, alasan: alasan ?? 'Belum ada data.' };
-  const m = Math.max(0, Math.round(menit));
-  const teks = m >= 60 ? `${Math.floor(m / 60)} j ${m % 60} mnt` : `${m} mnt`;
-  return { teks, kosong: false, alasan: null };
-}
-
-/** Komposisi `bagian` (0..1 per kelas) -> daftar urut menurun "mobil 60%". */
-export function teksKomposisi(bagian: Record<string, number> | null | undefined): string[] {
-  if (!bagian) return [];
-  return Object.entries(bagian)
-    .filter(([, v]) => Number.isFinite(v) && v > 0)
-    .sort((a, b) => b[1] - a[1])
-    .map(([k, v]) => `${k} ${Math.round(v * 100)}%`);
-}
-
-export const WARNA_TINGKAT: Record<TingkatMacet, string> = {
-  lancar: 'green',
-  padat: 'yellow',
-  macet: 'orange',
-  'macet-parah': 'red',
-};
-
-export function warnaTingkat(t: TingkatMacet | null | undefined): string {
-  return t ? WARNA_TINGKAT[t] : 'gray';
-}
-
 /** Tile dianggap basi bila tidak ada gambar baru selama `ambangMs` (bawaan 10 detik, tile ±2 FPS). */
 export const AMBANG_TILE_BASI_MS = 10_000;
 export function tileBasi(
@@ -365,145 +294,77 @@ export class PenjadwalPoll {
   }
 }
 
-// ---------------------------------------------------------------- tabel kaki dan ringkasan (rapikan layar)
-
-export type StatusKaki = 'gagal' | 'basi' | 'celah' | 'ok';
-
-/** Satu baris tabel kaki (desktop) / kartu mini (ponsel). Sel kosong "—" tanpa tooltip per metrik. */
-export interface BarisKakiTabel {
-  kameraId: string;
-  arah: string | null;
-  /** "Utara", ... atau "Tanpa arah". */
-  labelArah: string;
-  nama: string | null;
-  /** "Utara · ATCS Cacaban" atau "Tanpa arah · nama". */
-  judul: string;
-  tingkat: TingkatMacet | null;
-  alasanTingkat: string | null;
-  kendPerJam: string;
-  antrean: string;
-  indeks: string;
-  lamaMacet: string;
-  /** Satu status: gagal (galat live) > basi > celah (rekaman putus) > ok. */
-  status: StatusKaki;
-  teksStatus: string;
-  alasanStatus: string | null;
-  detail: {
-    pcuPerJam: string;
-    totalJamIni: string;
-    cakupanMenit: number | null;
-    komposisi: string[];
-    alasanKomposisi: string | null;
-    /** Komposisi arus MASUK per jenis (A1, jendela arus); kosong bila belum ada data jenis. */
-    komposisiArus: string[];
-    /** 'sebagian' = hanya sebagian jendela berdata per jenis (data lama ikut); PCU memakai perkiraan zona. */
-    cakupanArus: 'penuh' | 'sebagian' | null;
-    /** Masuk lewat sisi zona di jendela arus; null bila tidak direkam. */
-    masukSisi: string | null;
-    /** 'per-jenis' = PCU dari arus nyata per jenis; 'perkiraan-zona' = dari kendaraan di zona. */
-    sumberPcu: 'per-jenis' | 'perkiraan-zona' | null;
-    celahDetik: number;
-    antreanCatatan: string;
-  };
-}
+// ---------------------------------------------------------------- status kamera per kaki (Drawer)
 
 const URUT_ARAH: Record<string, number> = { U: 0, T: 1, S: 2, B: 3 };
-const TEKS_STATUS: Record<StatusKaki, string> = {
-  gagal: 'Gagal',
-  basi: 'Basi',
-  celah: 'Ada celah',
-  ok: 'Normal',
-};
 
-function namaArahKaki(a: string | null): string {
-  return a && a in NAMA_ARAH ? NAMA_ARAH[a as Arah] : 'Tanpa arah';
+/** Status kamera satu kaki untuk Drawer "Detail per kaki" (tanpa KPI 15 menit). */
+export interface StatusKameraKaki {
+  kameraId: string;
+  /** "Utara · ATCS Cacaban" atau "Tanpa arah · nama". */
+  judul: string;
+  /** Live: kamera bersesi dan hidup. */
+  live: boolean;
+  /** "Live", "Menyambung", "Gagal", atau "Tidak dipantau". */
+  teksLive: string;
+  warnaLive: string;
+  /** "2,0 FPS" atau "—". */
+  fps: string;
+  basi: boolean;
+  /** Resolusi gambar tile ("480 × 216"), null bila belum ada gambar. */
+  resolusi: string | null;
+  galatKode: string | null;
+  teksGalat: string | null;
 }
 
 /**
- * Baris tabel kaki: urut U, T, S, B (kaki tanpa arah di akhir; urutan asal dipertahankan untuk arah sama),
- * satu status tunggal per kaki, dan angka sudah diformat ("—" bila kosong). Tidak mengubah `kaki`.
+ * Status kamera per kaki, urut U, T, S, B (tanpa arah di akhir; urutan asal dipertahankan untuk arah sama).
+ * `resolusiPer` = ukuran gambar tile terakhir per kamera (opsional). Tidak mengubah `kaki`.
  */
-export function barisKaki(kaki: readonly RingkasanKakiPantau[]): BarisKakiTabel[] {
+export function statusKameraKaki(
+  kaki: readonly RingkasanKakiPantau[],
+  resolusiPer: Readonly<Record<string, { lebar: number; tinggi: number } | null | undefined>> = {},
+): StatusKameraKaki[] {
   const urut = kaki
     .map((k, i) => ({ k, i }))
-    .sort((a, b) => {
-      const x = URUT_ARAH[a.k.arah ?? ''] ?? 99;
-      const y = URUT_ARAH[b.k.arah ?? ''] ?? 99;
-      return x - y || a.i - b.i;
-    });
+    .sort(
+      (a, b) => (URUT_ARAH[a.k.arah ?? ''] ?? 99) - (URUT_ARAH[b.k.arah ?? ''] ?? 99) || a.i - b.i,
+    );
   return urut.map(({ k }) => {
-    const labelArah = namaArahKaki(k.arah);
-    let status: StatusKaki = 'ok';
-    let alasanStatus: string | null = null;
+    const arah = k.arah && k.arah in NAMA_ARAH ? NAMA_ARAH[k.arah as Arah] : 'Tanpa arah';
+    const r = resolusiPer[k.kameraId];
+    let teksLive = 'Tidak dipantau';
+    let warnaLive = 'gray';
     if (k.live.galatKode) {
-      status = 'gagal';
-      alasanStatus = teksGalatLive(k.live.galatKode);
-    } else if (k.basi) {
-      status = 'basi';
-      alasanStatus = k.arus.alasan ?? 'Data kaki ini tidak terbaru.';
-    } else if (k.arus.adaCelah) {
-      status = 'celah';
-      alasanStatus = `Rekaman sempat putus ±${Math.round(k.arus.celahDetik)} detik; arus perkiraan kasar.`;
+      teksLive = 'Gagal';
+      warnaLive = 'red';
+    } else if (k.live.disesi && k.live.hidup) {
+      teksLive = 'Live';
+      warnaLive = 'green';
+    } else if (k.live.disesi) {
+      teksLive = 'Menyambung';
+      warnaLive = 'yellow';
     }
+    const fps = k.live.fps;
     return {
       kameraId: k.kameraId,
-      arah: k.arah,
-      labelArah,
-      nama: k.nama,
-      judul: `${labelArah}${k.nama ? ` · ${k.nama}` : ''}`,
-      tingkat: k.indeks.tingkat,
-      alasanTingkat: k.indeks.alasan,
-      kendPerJam: nilai(k.arus.kendaraanPerJam).teks,
-      antrean: persen(k.antrean.persen).teks,
-      indeks: nilai(k.indeks.nilai).teks,
-      lamaMacet: lamaMacet(k.indeks.lamaMacetMenit).teks,
-      status,
-      teksStatus: TEKS_STATUS[status],
-      alasanStatus,
-      detail: {
-        pcuPerJam: nilai(k.arus.pcuPerJam).teks,
-        totalJamIni: nilai(k.arus.totalJamIni).teks,
-        cakupanMenit:
-          k.arus.cakupanJamIniMenit === null ? null : Math.round(k.arus.cakupanJamIniMenit),
-        komposisi: teksKomposisi(k.komposisi.data?.bagian),
-        alasanKomposisi: k.komposisi.alasan,
-        komposisiArus: teksKomposisi(k.komposisi.masukPerJenis?.bagian),
-        cakupanArus: k.komposisi.masukPerJenis?.cakupan ?? null,
-        masukSisi:
-          k.komposisi.masukPerJenis?.masukSisi == null
-            ? null
-            : nilai(k.komposisi.masukPerJenis.masukSisi).teks,
-        sumberPcu: k.arus.sumberPcu ?? null,
-        celahDetik: k.arus.adaCelah ? Math.round(k.arus.celahDetik) : 0,
-        antreanCatatan:
-          k.antrean.sumber === 'latar'
-            ? 'Persen pita (latar), bukan meter'
-            : 'Persen pita, bukan meter',
-      },
+      judul: `${arah}${k.nama ? ` · ${k.nama}` : ''}`,
+      live: k.live.disesi && k.live.hidup && !k.live.galatKode,
+      teksLive,
+      warnaLive,
+      fps:
+        fps !== null && Number.isFinite(fps) && fps > 0
+          ? `${fps.toFixed(1).replace('.', ',')} FPS`
+          : '—',
+      basi: k.basi,
+      resolusi: r ? `${r.lebar} × ${r.tinggi}` : null,
+      galatKode: k.live.galatKode,
+      teksGalat: k.live.galatKode ? teksGalatLive(k.live.galatKode) : null,
     };
   });
-}
-
-/**
- * Satu baris ringkas bila simpang belum punya angka berarti (tanpa kaki, belum ada kaki berdata, atau semua
- * basi); `null` bila angka layak ditampilkan biasa.
- */
-export function ringkasKosong(
-  data: Pick<RingkasanPantau, 'jumlahKaki' | 'kakiBerdata' | 'basi'>,
-): string | null {
-  if (data.jumlahKaki === 0) return 'Simpang ini belum punya kaki.';
-  if (data.kakiBerdata === 0)
-    return `0 dari ${data.jumlahKaki} kaki berdata: belum ada angka untuk diringkas.`;
-  if (data.basi) return 'Semua kaki basi: angka bukan keadaan sekarang.';
-  return null;
 }
 
 /** Filter daerah hanya berguna bila ada dua daerah atau lebih. */
 export function tampilkanFilterDaerah(daerah: readonly string[] | undefined): boolean {
   return (daerah?.length ?? 0) >= 2;
-}
-
-/** Ambang eksperimental dalam satu kalimat (footer, Popover). */
-export function teksAmbang(a: RingkasanPantau['ambang']): string {
-  return `Ambang eksperimental: padat ≥ ${a.padat}, macet ≥ ${a.macet} selama ≥ ${a.menitMacet} mnt, macet parah ≥ ${a.parah} atau macet ≥ ${a.menitParah} mnt.`;
 }

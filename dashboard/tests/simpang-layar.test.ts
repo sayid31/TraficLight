@@ -1,33 +1,25 @@
 /**
  * Logika klien Layar pantau simpang (S6, `app/lib/simpang/layar.ts`): peta kode galat, tata letak tile per arah,
- * format angka/null, warna tingkat, tile basi, penjadwal poll (berhenti saat tab tersembunyi), klien HTTP live
+ * status kamera per kaki, tile basi, penjadwal poll (berhenti saat tab tersembunyi), klien HTTP live
  * simpang (fetch palsu), dan pesan `mulai` tile dari KlienLive (soket palsu). Tanpa server, tanpa CCTV.
  */
 import { describe, expect, test } from 'bun:test';
 import { KlienLive } from '../app/lib/live/klien-live';
 import { GalatApp, type RingkasanKakiPantau } from '../app/lib/simpang/api';
 import {
-  barisKaki,
   buatApiLiveSimpang,
   type DokumenMini,
   idTileDialirkan,
   JEDA_SEWA_MS,
   jumlahKolom,
-  lamaMacet,
-  nilai,
   PenjadwalPoll,
-  persen,
-  ringkasKosong,
-  STRIP,
+  statusKameraKaki,
   susunTileDesktop,
   susunTileSeluler,
   tampilkanFilterDaerah,
-  teksAmbang,
   teksGalatDari,
   teksGalatLive,
-  teksKomposisi,
   tileBasi,
-  warnaTingkat,
 } from '../app/lib/simpang/layar';
 
 describe('teksGalatLive', () => {
@@ -149,40 +141,7 @@ describe('kamera yang dialirkan (WebSocket tile)', () => {
   });
 });
 
-describe('format angka', () => {
-  test('null/NaN = "—" dengan alasan; angka dibulatkan gaya Indonesia', () => {
-    expect(nilai(null, { alasan: 'Data basi.' })).toEqual({
-      teks: STRIP,
-      kosong: true,
-      alasan: 'Data basi.',
-    });
-    expect(nilai(Number.NaN).alasan).toBe('Belum ada data.');
-    expect(nilai(1234.6).teks).toBe('1.235');
-    expect(nilai(12.34, { desimal: 1, satuan: 'kend/jam' }).teks).toBe('12,3 kend/jam');
-    expect(nilai(0).kosong).toBe(false);
-    expect(persen(42.6).teks).toBe('43%');
-    expect(persen(null, 'x').alasan).toBe('x');
-    expect(lamaMacet(0).teks).toBe('0 mnt');
-    expect(lamaMacet(65).teks).toBe('1 j 5 mnt');
-    expect(lamaMacet(null).teks).toBe(STRIP);
-  });
-
-  test('komposisi urut menurun, nilai nol/rusak dibuang', () => {
-    expect(teksKomposisi({ motor: 0.25, mobil: 0.7, bus: 0, truk: Number.NaN })).toEqual([
-      'mobil 70%',
-      'motor 25%',
-    ]);
-    expect(teksKomposisi(null)).toEqual([]);
-  });
-
-  test('warna tingkat', () => {
-    expect(warnaTingkat('lancar')).toBe('green');
-    expect(warnaTingkat('padat')).toBe('yellow');
-    expect(warnaTingkat('macet')).toBe('orange');
-    expect(warnaTingkat('macet-parah')).toBe('red');
-    expect(warnaTingkat(null)).toBe('gray');
-  });
-
+describe('tile basi', () => {
   test('tile basi', () => {
     expect(tileBasi(null, 1000)).toBe(true);
     expect(tileBasi(0, 10_000)).toBe(false);
@@ -429,169 +388,67 @@ function kakiPantau(
   return k;
 }
 
-describe('barisKaki', () => {
-  test('urut U, T, S, B dengan 4 kaki; tanpa arah di akhir; input tidak diubah', () => {
+describe('statusKameraKaki', () => {
+  test('urut U, T, S, B, tanpa arah di akhir, arah ganda mempertahankan urutan; input tidak diubah', () => {
     const masuk = [
       kakiPantau(null, 'x'),
+      kakiPantau('S', 's2'),
       kakiPantau('B', 'b'),
-      kakiPantau('S', 's'),
-      kakiPantau('T', 't'),
+      kakiPantau('S', 's1'),
       kakiPantau('U', 'u'),
+      kakiPantau('T', 't'),
     ];
     const salinan = masuk.map((k) => k.kameraId);
-    const baris = barisKaki(masuk);
-    expect(baris.map((b) => b.kameraId)).toEqual(['u', 't', 's', 'b', 'x']);
+    const st = statusKameraKaki(masuk);
+    expect(st.map((b) => b.kameraId)).toEqual(['u', 't', 's2', 's1', 'b', 'x']);
     expect(masuk.map((k) => k.kameraId)).toEqual(salinan);
-    expect(baris.map((b) => b.labelArah)).toEqual([
-      'Utara',
-      'Timur',
-      'Selatan',
-      'Barat',
-      'Tanpa arah',
-    ]);
+    expect(st[0]?.judul).toBe('Utara · kamera u');
+    expect(st[5]?.judul).toBe('Tanpa arah · kamera x');
+    expect(statusKameraKaki([])).toEqual([]);
   });
 
-  test('3 kaki, dan arah ganda mempertahankan urutan asal', () => {
-    const baris = barisKaki([kakiPantau('S', 's1'), kakiPantau('U', 'u'), kakiPantau('S', 's2')]);
-    expect(baris.map((b) => b.kameraId)).toEqual(['u', 's1', 's2']);
-    expect(barisKaki([])).toEqual([]);
-  });
-
-  test('angka diformat, judul memuat nama, detail terisi', () => {
-    const [b] = barisKaki([kakiPantau('U', 'u')]);
-    expect(b?.judul).toBe('Utara · kamera u');
-    expect(b?.kendPerJam).toBe('120');
-    expect(b?.antrean).toBe('43%');
-    expect(b?.indeks).toBe('61');
-    expect(b?.lamaMacet).toBe('0 mnt');
-    expect(b?.status).toBe('ok');
-    expect(b?.detail).toMatchObject({
-      pcuPerJam: '88',
-      totalJamIni: '55',
-      cakupanMenit: 42,
-      komposisi: ['mobil 70%', 'motor 30%'],
-      antreanCatatan: 'Persen pita, bukan meter',
+  test('live, FPS, resolusi, basi: satu kaki normal', () => {
+    const [s] = statusKameraKaki([kakiPantau('U', 'u')], { u: { lebar: 480, tinggi: 216 } });
+    expect(s).toMatchObject({
+      live: true,
+      teksLive: 'Live',
+      warnaLive: 'green',
+      fps: '2,0 FPS',
+      basi: false,
+      resolusi: '480 × 216',
+      galatKode: null,
+      teksGalat: null,
     });
+    expect(statusKameraKaki([kakiPantau('U', 'u')])[0]?.resolusi).toBeNull();
   });
 
-  test('komposisi arus per jenis (A1): terisi bila ada, kosong/null bila tidak', () => {
-    const [ada] = barisKaki([
+  test('tidak dipantau, menyambung, FPS kosong, basi, dan galat dengan teks Indonesia', () => {
+    const [a, b, c] = statusKameraKaki([
       kakiPantau('U', 'u', (k) => {
-        k.arus.sumberPcu = 'per-jenis';
-        k.komposisi.masukPerJenis = {
-          jumlah: { motor: 3, mobil: 1 },
-          keluar: {},
-          bagian: { motor: 0.75, mobil: 0.25 },
-          perJam: { motor: 30, mobil: 10 },
-          masukSisi: 2,
-          cakupan: 'sebagian',
-        };
-        k.komposisi.alasanMasukPerJenis = null;
+        k.live = { ...k.live, disesi: false, hidup: false, fps: null };
+      }),
+      kakiPantau('T', 't', (k) => {
+        k.live = { ...k.live, hidup: false, fps: 0 };
+        k.basi = true;
+      }),
+      kakiPantau('S', 's', (k) => {
+        k.live = { ...k.live, galatKode: 'SUMBER_PUTUS' };
       }),
     ]);
-    expect(ada?.detail).toMatchObject({
-      komposisiArus: ['motor 75%', 'mobil 25%'],
-      masukSisi: '2',
-      cakupanArus: 'sebagian',
-      sumberPcu: 'per-jenis',
-    });
-    const [tanpa] = barisKaki([kakiPantau('U', 'u')]);
-    expect(tanpa?.detail).toMatchObject({ komposisiArus: [], masukSisi: null });
-  });
-
-  test('kosong/basi: sel "—", status basi, satu status saja (gagal > basi > celah)', () => {
-    const kosong = kakiPantau('T', 't', (k) => {
-      k.basi = true;
-      k.arus.kendaraanPerJam = null;
-      k.arus.pcuPerJam = null;
-      k.arus.totalJamIni = null;
-      k.arus.cakupanJamIniMenit = null;
-      k.arus.alasan = 'Live mati.';
-      k.antrean = {
-        persen: null,
-        sumber: null,
-        persenLatar: null,
-        antreanIo: null,
-        totalDiZona: null,
-      };
-      k.indeks = {
-        nilai: null,
-        tingkat: null,
-        tingkatSesaat: null,
-        lamaMacetMenit: null,
-        alasan: 'Tak ada data.',
-      };
-      k.komposisi.data = null;
-      k.komposisi.alasan = 'Belum ada.';
-    });
-    const [b] = barisKaki([kosong]);
-    expect(b).toMatchObject({
-      kendPerJam: STRIP,
-      antrean: STRIP,
-      indeks: STRIP,
-      lamaMacet: STRIP,
-      tingkat: null,
-      status: 'basi',
-      teksStatus: 'Basi',
-      alasanStatus: 'Live mati.',
-    });
-    expect(b?.detail).toMatchObject({ pcuPerJam: STRIP, cakupanMenit: null, komposisi: [] });
-    const celah = kakiPantau('U', 'u', (k) => {
-      k.arus.adaCelah = true;
-      k.arus.celahDetik = 12.4;
-    });
-    expect(barisKaki([celah])[0]).toMatchObject({ status: 'celah', teksStatus: 'Ada celah' });
-    const semua = kakiPantau('U', 'u', (k) => {
-      k.arus.adaCelah = true;
-      k.basi = true;
-      k.live.galatKode = 'MODEL_GAGAL';
-    });
-    const g = barisKaki([semua])[0];
-    expect(g?.status).toBe('gagal');
-    expect(g?.alasanStatus).toBe(teksGalatLive('MODEL_GAGAL'));
-  });
-
-  test('antrean dari latar diberi catatan latar', () => {
-    const [b] = barisKaki([
-      kakiPantau('U', 'u', (k) => {
-        k.antrean.sumber = 'latar';
-      }),
-    ]);
-    expect(b?.detail.antreanCatatan).toBe('Persen pita (latar), bukan meter');
+    expect(a).toMatchObject({ live: false, teksLive: 'Tidak dipantau', fps: '—' });
+    expect(b).toMatchObject({ live: false, teksLive: 'Menyambung', fps: '—', basi: true });
+    expect(c?.teksLive).toBe('Gagal');
+    expect(c?.warnaLive).toBe('red');
+    expect(c?.galatKode).toBe('SUMBER_PUTUS');
+    expect(c?.teksGalat).toBe(teksGalatLive('SUMBER_PUTUS'));
   });
 });
 
-describe('ringkasKosong dan pembantu tampilan', () => {
-  test('tanpa kaki, belum berdata, basi, dan normal', () => {
-    expect(ringkasKosong({ jumlahKaki: 0, kakiBerdata: 0, basi: false })).toBe(
-      'Simpang ini belum punya kaki.',
-    );
-    expect(ringkasKosong({ jumlahKaki: 4, kakiBerdata: 0, basi: false })).toContain(
-      '0 dari 4 kaki berdata',
-    );
-    expect(ringkasKosong({ jumlahKaki: 3, kakiBerdata: 3, basi: true })).toContain('basi');
-    expect(ringkasKosong({ jumlahKaki: 3, kakiBerdata: 2, basi: false })).toBeNull();
-  });
-
+describe('pembantu tampilan', () => {
   test('filter daerah hanya bila >= 2 daerah', () => {
     expect(tampilkanFilterDaerah(undefined)).toBe(false);
     expect(tampilkanFilterDaerah([])).toBe(false);
     expect(tampilkanFilterDaerah(['Magelang'])).toBe(false);
     expect(tampilkanFilterDaerah(['Magelang', 'Kota'])).toBe(true);
-  });
-
-  test('teks ambang', () => {
-    expect(
-      teksAmbang({
-        padat: 40,
-        macet: 60,
-        parah: 80,
-        menitMacet: 5,
-        menitParah: 15,
-        eksperimental: true,
-      }),
-    ).toBe(
-      'Ambang eksperimental: padat ≥ 40, macet ≥ 60 selama ≥ 5 mnt, macet parah ≥ 80 atau macet ≥ 15 mnt.',
-    );
   });
 });

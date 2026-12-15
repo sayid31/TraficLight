@@ -1,6 +1,5 @@
 import { Badge, Box, Group, Paper, Stack, Text, Tooltip } from '@mantine/core';
 import { useEffect, useRef } from 'react';
-import { LencanaTingkat } from '~/components/simpang/PanelRingkasan';
 import { teksFps, teksStatus } from '~/lib/live/format';
 import type { KeadaanTile } from '~/lib/live/pakai-simpang';
 import type { RingkasanKakiPantau } from '~/lib/simpang/api';
@@ -61,7 +60,7 @@ const LATAR_OVERLAY = {
 } as const;
 
 /**
- * Satu tile kaki simpang: label arah + nama satu baris, gambar kecil; lencana tingkat/basi/gagal di kiri atas
+ * Satu tile kaki simpang: label arah + nama satu baris, gambar kecil; lencana basi/gagal di kiri atas
  * dan FPS di kanan atas (overlay berlatar semi-transparan). Tile tanpa gambar berupa kotak pendek berisi
  * keterangan satu baris (bukan kosong). Hanya kaki yang ada yang digambar (S7).
  */
@@ -123,11 +122,6 @@ export function TileKamera({
             maw="70%"
             style={LATAR_OVERLAY}
           >
-            <LencanaTingkat
-              tingkat={ringkas?.indeks.tingkat ?? null}
-              alasan={ringkas?.indeks.alasan}
-              size="sm"
-            />
             {liveAktif && keadaan && st?.keadaan !== 'berjalan' && (
               <Badge size="sm" variant="filled" color={keadaan.warna}>
                 {keadaan.label}

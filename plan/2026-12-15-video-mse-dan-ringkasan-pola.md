@@ -1,6 +1,6 @@
 # Video MSE di Layar pantau simpang dan ringkasan pola
 
-Status: rencana (menunggu persetujuan pemilik)
+Status: rencana (menunggu persetujuan pemilik); Tahap 0 dan 1 dikerjakan (lihat Hasil)
 Tanggal plan: 2026-12-15
 Terakhir diperbarui: 2026-12-15
 
@@ -214,3 +214,25 @@ Usaha total ±9-11 hari kerja worker, belum termasuk jeda titik berhenti dan 1-2
   (mode satu kamera memakai detektor sendiri sehingga kolom itu `-`); DML; CCTV/HLS/MSE nyata; `tile` (hanya saat ada penonton tile);
   `kameraBersesi` hanya muncul di sesi simpang. Pengukuran pemilik (Denpasar, Puputan, Kenyeri, 4 kamera) belum dijalankan.
 - Cara pemilik: lihat `dashboard/README.md` bagian "Pengukuran kinerja deteksi".
+
+### Tahap 1 - Layout (15 Des 2026) - status: dikerjakan (kode dan tes selesai; uji visual oleh pemilik belum dilakukan)
+- Berkas: baru `dashboard/app/components/simpang/DrawerKaki.tsx` (Drawer kanan; ponsel penuh lebar; isi `IsiDrawerKaki` = lampu simulasi
+  per kaki + status kamera per kaki, tanpa KPI) dan `PolaSegera.tsx` (placeholder "Pola per jam segera hadir"); ubah `pantau-simpang.tsx`
+  (Grid span 8/4 `align="stretch"`, ponsel satu kolom, Drawer, placeholder), `PanelLampuBayangan.tsx` (tombol "Detail per kaki"
+  menggantikan Accordion; `BarisKaki` dan `useLewatDetik` diekspor; kartu `h="100%"`), `PanelRingkasan.tsx` (tinggal `FooterCatatan` satu
+  baris; Popover "Catatan" hanya bila server mengirim catatan), `TileKamera.tsx` (lencana tingkat dihapus; FPS dan basi/galat tetap),
+  `layar.ts` (hapus `barisKaki`, `ringkasKosong`, `nilai`, `persen`, `lamaMacet`, `teksKomposisi`, `warnaTingkat`, `teksAmbang`, tipe
+  terkait; baru `statusKameraKaki`). Tes: `simpang-layar.test.ts` diperbarui; `pantau-tabel-kaki-ssr.test.ts` dihapus dan diganti
+  `pantau-komponen-ssr.test.ts`; `pantau-simpang-ssr.test.ts` tidak berubah (lulus). Dokumen: `CHANGELOG.md`, `dashboard/CLAUDE.md`.
+- Keputusan: pertanyaan terbuka 1 dan 2 dijalankan sesuai usul (Drawer berisi status kamera dan lampu per kaki; lencana tingkat tile
+  dihapus). "Pola per kaki" di Drawer belum ada (menunggu Tahap 5). Breakpoint ponsel diubah dari 48em ke 62em (md) sesuai brief; antara
+  62em dan 75em tile 2x2 lebar penuh dengan kartu Lampu di bawahnya. `muat-pantau.ts`, `ringkasan.ts`, `server/api/pantau.ts`, `NAMA_TINGKAT`
+  di `api.ts` dibiarkan (masih dipakai server/tes atau tipe API).
+- Perintah dan hasil: `bun run tsc --noEmit -p .` 0 galat; `biome check --write` pada berkas yang diubah bersih; `bun test tests/pantau-komponen-ssr.test.ts
+  tests/simpang-layar.test.ts tests/pantau-simpang-ssr.test.ts` 42 lulus; `bun test tests` penuh sekali sendirian: 1848 lulus, 23 dilewati, 0 gagal.
+- Belum diuji: tampilan di browser (tinggi kartu Lampu sejajar tile, Drawer, ponsel), `bun run build` (dilewati supaya `build/` pemilik
+  tidak tertimpa), halaman penuh dengan data (SSR hanya keadaan memuat; komponen diuji terpisah), CCTV nyata.
+- Uji browser pemilik: buka `/app/pantau/<simpang>` lalu (1) 1366x768 dan 1920x1080: tile 2x2 di kiri, kartu Lampu setinggi tile di kanan tanpa
+  ruang kosong di bawah tile, placeholder pola satu baris di bawah; (2) klik "Detail per kaki": Drawer dari kanan berisi lampu per kaki dan status
+  kamera (live, FPS, basi, resolusi, galat), tutup dengan Esc/klik luar; (3) 375x667: satu tile + pilihan U/T/S/B, kartu Lampu, tombol Detail
+  membuka Drawer penuh lebar, tanpa gulir horizontal; (4) tombol Mulai/Henti/Ganti, toggle kotak deteksi, dan lencana FPS/basi di tile masih bekerja.
