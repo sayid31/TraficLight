@@ -28,6 +28,7 @@ import {
   jedaSambung,
   type KebijakanSambung,
   PemecahFrame,
+  pacingHlsAktif,
   SAMBUNG_BAWAAN,
   type StatusSumber,
   type SumberVideo,
@@ -80,6 +81,8 @@ export interface OpsiArgsMse {
   /** Ukuran asli; bila ganjil, encode ulang menggenapkan ukuran (libx264 yuv420p). */
   lebar?: number;
   tinggi?: number;
+  /** Hanya HLS (tahap 0c): mulai dari tepi live (`-live_start_index -1`). Bawaan mati; `-re` sudah selalu ada. */
+  hlsTepiLive?: boolean;
 }
 
 /** ffmpeg A: baca sumber (sesuai laju asli), SALIN video ke fMP4 di stdout. Klip diulang tanpa henti. */
@@ -91,6 +94,7 @@ export function argsHulu(o: OpsiArgsMse): string[] {
     args.push('-rw_timeout', String(Math.round((o.timeoutDetik ?? 15) * 1_000_000)));
   }
   args.push('-re');
+  if (o.jenis === 'hls' && o.hlsTepiLive) args.push('-live_start_index', '-1');
   if (o.jenis === 'berkas') args.push('-stream_loop', '-1');
   args.push(
     '-i',
@@ -464,6 +468,7 @@ export class SumberFfmpegMse implements SumberMse {
       timeoutDetik: this.o.timeoutDetik,
       lebar: this.lebar,
       tinggi: this.tinggi,
+      hlsTepiLive: pacingHlsAktif(),
     };
     const ukuranFrame = this.lebar * this.tinggi * 3;
     let gagalBeruntun = 0;
