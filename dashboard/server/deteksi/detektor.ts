@@ -13,6 +13,7 @@ import type { OpsiMesin, ProviderOrt } from './mesin-ort';
 import { providerDariEnv } from './mesin-ort';
 import { jalurModelKepala, kepalaDariEnv } from './nms';
 import type { PesanDariPekerja, PesanKePekerja } from './pekerja-ort';
+import { ukurAktif } from './ukur';
 
 /** Terapkan pilihan kepala dari env ke opsi mesin (murni; diuji tanpa model). */
 export function sesuaikanKepala(
@@ -41,6 +42,10 @@ export interface HasilDetektor {
   /** Hanya untuk pengukuran (DETEKSI_UKUR): praolah dan pascaolah (NMS) di Worker, ms. Opsional. */
   praMs?: number;
   pascaMs?: number;
+  /** Hanya pengukuran: lama menunggu giliran di kolam bersama (diisi detektor-bersama), ms. */
+  antreMs?: number;
+  /** Hanya pengukuran: salinan frame + postMessage ke Worker (sinkron di thread utama), ms. */
+  kirimMs?: number;
 }
 
 export interface Detektor {
@@ -64,6 +69,7 @@ export class DetektorWorker implements Detektor {
     resolve: (h: HasilDetektor) => void;
     reject: (e: Error) => void;
     timer: ReturnType<typeof setTimeout>;
+    kirimMs?: number;
   } | null = null;
   /** Penyedia AKTUAL dari pesan `siap` Worker. */
   provider: ProviderOrt | undefined;
@@ -116,7 +122,14 @@ export class DetektorWorker implements Detektor {
       if (p && p.seq === m.seq) {
         clearTimeout(p.timer);
         this.menunggu = null;
-        p.resolve({ dets: m.dets, inferMs: m.infer, praMs: m.pra, pascaMs: m.pasca });
+        const hasil: HasilDetektor = {
+          dets: m.dets,
+          inferMs: m.infer,
+          praMs: m.pra,
+          pascaMs: m.pasca,
+        };
+        if (p.kirimMs !== undefined) hasil.kirimMs = p.kirimMs;
+        p.resolve(hasil);
       }
     } else if (m.t === 'galat') {
       const e = new Error(m.pesan);
@@ -152,8 +165,10 @@ export class DetektorWorker implements Detektor {
         reject(new Error('deteksi melewati batas waktu'));
       }, BATAS_FRAME_MS);
       this.menunggu = { seq, resolve, reject, timer };
+      const t0 = ukurAktif() ? performance.now() : 0;
       const salinan = rgb.slice().buffer as ArrayBuffer;
       this.worker?.postMessage({ t: 'frame', seq, w: lebar, h: tinggi, data: salinan }, [salinan]);
+      if (t0) this.menunggu.kirimMs = performance.now() - t0;
     });
   }
 

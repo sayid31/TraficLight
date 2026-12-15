@@ -168,6 +168,10 @@ export class SumberFfmpeg implements SumberVideo {
     this.pembaca = this.jalankan();
   }
 
+  pasangPantauMasuk(cb: ((diterimaMs: number) => void) | null): void {
+    this.antrean.pantauMasuk = cb;
+  }
+
   async *bingkai(): AsyncIterable<FrameMentah> {
     if (!this.pembaca) await this.buka();
     while (true) {

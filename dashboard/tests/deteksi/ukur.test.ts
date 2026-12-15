@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test } from 'bun:test';
+import { AntreanBingkai, type FrameMentah } from '../../server/deteksi/sumber';
 import {
   aturUkurUntukTes,
   formatBarisGlobal,
@@ -8,6 +9,7 @@ import {
   PengukurGlobal,
   RegistriUkur,
   ringkasDurasi,
+  ringkasSelang,
   ukurDiminta,
   ukurKamera,
 } from '../../server/deteksi/ukur';
@@ -150,5 +152,110 @@ describe('ukur: registri dan global', () => {
     expect(Number.isFinite(r.lagRataMs)).toBe(true);
     expect(r.lagMaksMs).toBeGreaterThanOrEqual(0);
     expect(r.cpuInti).toBeGreaterThanOrEqual(0);
+  });
+});
+
+describe('ukur: kedatangan frame sumber (Tahap 0b)', () => {
+  test('frame rata 100 ms: tidak ada selang kecil dan tidak ada gelombang', () => {
+    const p = new PenghitungKamera('k1', () => 0);
+    for (let i = 0; i < 20; i++) p.catatFrameMasuk(1000 + i * 100);
+    const r = p.ambilRingkas();
+    expect(r.selang).toEqual({ n: 19, kecil10: 0, besar500: 0, maks: 100, median: 100 });
+    expect(r.gelombang).toEqual({ n: 0, rata: 0, maks: 0 });
+  });
+  test('berombongan: 3 gelombang (40, 20, 10) dengan jeda 2 dtk', () => {
+    const p = new PenghitungKamera('k1', () => 0);
+    let t = 0;
+    for (const ukuran of [40, 20, 10]) {
+      for (let i = 0; i < ukuran; i++) {
+        p.catatFrameMasuk(t);
+        t += 2; // 2 ms antar frame dalam rombongan
+      }
+      t += 2000;
+    }
+    const r = p.ambilRingkas();
+    expect(r.gelombang?.n).toBe(3);
+    expect(r.gelombang?.maks).toBe(40);
+    expect(r.gelombang?.rata).toBeCloseTo(70 / 3, 5);
+    expect(r.selang?.kecil10).toBe(70 - 3);
+    expect(r.selang?.besar500).toBe(2);
+    expect(r.selang?.maks).toBeGreaterThan(2000);
+    expect(r.selang?.median).toBe(2);
+  });
+  test('jendela direset; selang menyambung antar jendela', () => {
+    const p = new PenghitungKamera('k1', () => 0);
+    p.catatFrameMasuk(0);
+    p.catatFrameMasuk(100);
+    expect(p.ambilRingkas().selang?.n).toBe(1);
+    p.catatFrameMasuk(300);
+    const r2 = p.ambilRingkas();
+    expect(r2.selang?.n).toBe(1);
+    expect(r2.selang?.maks).toBe(200);
+  });
+  test('median genap dan p95 selang lewat durasi', () => {
+    expect(ringkasSelang([10, 20, 30, 40]).median).toBe(25);
+    expect(ringkasSelang([]).n).toBe(0);
+    const p = new PenghitungKamera('k1', () => 0);
+    for (let i = 1; i <= 100; i++) p.catatDurasi('tungguFrame', i);
+    expect(p.ambilRingkas().durasi.tungguFrame?.p95).toBe(95);
+  });
+  test('format: kolom baru ada, satu baris, tanpa URL', () => {
+    let t = 0;
+    const p = new PenghitungKamera('cctv-1', () => t);
+    for (let i = 0; i < 10; i++) p.catatFrameMasuk(i * 2);
+    p.catatFrameMasuk(3000);
+    p.catatDurasi('tungguFrame', 870);
+    p.catatDurasi('tungguFrame', 1900);
+    p.catatDurasi('tidur', 0);
+    p.catatDurasi('putaran', 1000);
+    p.catatDurasi('semuaDeteksi', 105);
+    p.catatDurasi('rttWorker', 22);
+    p.catatDurasi('umurFrame', 5);
+    t = 10_000;
+    const b = formatBarisKamera(p.ambilRingkas());
+    expect(b).toContain('selang<10ms=9');
+    expect(b).toContain('selang>500ms=1');
+    expect(b).toContain('selangMax=2982ms');
+    expect(b).toContain('gelombang=1(rata 10,maks 10)');
+    expect(b).toContain('tungguFrame=1385ms(p95 1900)');
+    expect(b).toContain('tidur=0ms');
+    expect(b).toContain('putaran=1000ms(p95 1000)');
+    expect(b).toContain('semuaDeteksi=105ms');
+    expect(b).toContain('rttWorker=22ms');
+    expect(b).toContain('umurFrame=5ms(p95 5)');
+    expect(b).not.toContain('\n');
+    expect(b).not.toContain('://');
+  });
+  test('tanpa data: kolom baru berisi "-"', () => {
+    const b = formatBarisKamera(new PenghitungKamera('k', () => 0).ambilRingkas());
+    expect(b).toContain('selang<10ms=- ');
+    expect(b).toContain('gelombang=- ');
+    expect(b).toContain('rttWorker=-');
+  });
+  test('saklar mati: tidak ada penghitung, jadi tidak ada yang mencatat', () => {
+    aturUkurUntukTes({ aktif: false });
+    expect(ukurKamera('k1')).toBeNull();
+  });
+});
+
+describe('ukur: antrean memantau frame sebelum membuang', () => {
+  test('frame yang dibuang tetap dihitung; tanpa pantau tidak ada panggilan', () => {
+    const a = new AntreanBingkai(1, 'terbaru');
+    const lihat: number[] = [];
+    a.pantauMasuk = (ms) => lihat.push(ms);
+    const fr = (seq: number): FrameMentah => ({
+      pts: 0,
+      lebar: 2,
+      tinggi: 2,
+      data: new Uint8Array(12),
+      seq,
+      diterimaMs: 1000 + seq,
+    });
+    for (let i = 0; i < 5; i++) a.push(fr(i));
+    expect(a.dibuang).toBe(4);
+    expect(lihat).toEqual([1000, 1001, 1002, 1003, 1004]);
+    a.pantauMasuk = null;
+    a.push(fr(9));
+    expect(lihat.length).toBe(5);
   });
 });

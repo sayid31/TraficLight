@@ -37,6 +37,25 @@ Super-admin juga bisa menambah CCTV lewat API (`/api/app/cctv/tambahan`, tabel `
 
 Arti: `fpsSumber` frame sumber diterima per detik (termasuk yang dibuang antrean); `deteksi/s` frame yang selesai dideteksi; `antreKolam` rata-rata tunggu di kolam bersama (n = panjang antrean saat masuk); `infer` praolah + `session.run` di Worker (rata-rata, p95), `pasca` NMS; `lacak` pelacak + mesin hitung; `siar` kirim ke penonton; `tile`/`jpeg` encode gambar (hanya bila ada penonton); `dibuang=<frame sumber dibuang antrean>/<frame dibuang kolam>`; `provider` penyedia aktual kolam (cpu bila turun dari DML); `anggaran` batas FPS per kamera saat ini. Baris global: lag event loop (rata-rata, maks) dan CPU proses (`cpu` = % seluruh inti, `inti` = % satu inti; proses ffmpeg anak TIDAK ikut, lihat Task Manager).
 
+**Kolom tambahan Tahap 0b** (16 Des 2026; di belakang kolom di atas pada baris yang sama; tetap hanya angka). Untuk mencari mengapa `deteksi/s` jauh di bawah `fpsSumber`/anggaran padahal CPU kecil dan jumlah tahap terukur kecil:
+
+```
+... selang<10ms=62 selang>500ms=3 selangMax=1980ms selangMed=8ms gelombang=4(rata 17,maks 40) tungguFrame=870ms(p95 1900) tidur=0ms putaran=1000ms(p95 2100) semuaDeteksi=105ms kirim=1.2ms rttWorker=22ms umurFrame=5ms(p95 9)
+```
+
+- `selang<10ms`, `selang>500ms`, `selangMax`, `selangMed`: selang waktu antar frame sumber yang diterima adapter ffmpeg, diukur SEBELUM antrean `terbaru` membuang (frame yang dibuang tetap dihitung). Jumlah selang = frame masuk - 1 per jendela.
+- `gelombang=n(rata R,maks M)`: rombongan frame, yaitu >= 2 frame berturut-turut dengan selang < 50 ms. `n` = jumlah rombongan di jendela, `rata`/`maks` = ukuran rombongan (frame).
+- `tungguFrame`: lama `it.next()` menunggu frame (rata-rata, p95). `tidur`: jeda pacing sebelum mengambil frame (rata-rata; 0 bila tidak perlu menunggu). `putaran`: selang antar mulai putaran loop sesi (rata-rata, p95; putaran yang frame-nya dibuang kolam ikut dihitung).
+- `semuaDeteksi`: lama `Promise.all` (deteksi + encode JPEG/tile yang berjalan paralel). `kirim`: salin frame + `postMessage` ke Worker (sinkron di thread utama; hanya detektor Worker). `rttWorker` = lama janji `detektor.deteksi` - (antre kolam + kirim + praolah + session.run + NMS), yaitu waktu "tak terukur" antara thread utama dan Worker (antrean pesan, penjadwalan, `onmessage`). Memakai janji deteksi saja (bukan `Promise.all`) supaya encode JPEG tidak mengotori angkanya.
+- `umurFrame`: `sekarang - diterimaMs` saat `it.next()` kembali (rata-rata, p95): umur frame di antrean sebelum diambil.
+
+Cara membaca:
+- `selang<10ms` besar dengan `gelombang` sedikit tetapi besar (mis. 4 rombongan @ 17-40 frame) dan `selang>500ms` > 0, `selangMed` kecil: frame sumber tiba BERROMBONGAN per segmen HLS (H1); antrean `terbaru` membuang hampir semuanya, `dibuang` besar, `deteksi/s` rendah walau Worker menganggur.
+- `selang<10ms` kecil dan `selangMed` mendekati 1000/`fpsSumber`: aliran rata; bukan H1.
+- `tungguFrame` mendekati `putaran` (dan `tidur` ~0): loop menunggu sumber (H3, sumber lambat atau berombongan).
+- `semuaDeteksi` jauh di atas `infer+pasca+antreKolam` dan `rttWorker` besar: latensi antar thread/Worker (H2). `kirim` besar: salinan frame lambat.
+- `semuaDeteksi` besar tetapi `rttWorker` kecil: encode JPEG/tile yang menahan, bukan Worker.
+
 Cara pemilik mengukur (Bun Windows, DML), di PowerShell dari folder `dashboard`:
 
 ```powershell

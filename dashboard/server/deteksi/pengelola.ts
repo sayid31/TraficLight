@@ -344,6 +344,16 @@ interface MintaMulai {
   ganti?: unknown;
 }
 
+/** Ukur lama satu pekerjaan async ke `keluar.ms` (hanya bila pengukuran menyala). */
+async function ukurKe<T>(keluar: { ms: number }, fn: () => Promise<T>): Promise<T> {
+  const t0 = performance.now();
+  try {
+    return await fn();
+  } finally {
+    keluar.ms = performance.now() - t0;
+  }
+}
+
 /** Ukur durasi satu pekerjaan async (hanya dipanggil bila pengukuran menyala). */
 async function ukurWaktu<T>(u: PenghitungKamera, nama: string, fn: () => Promise<T>): Promise<T> {
   const t0 = performance.now();
@@ -1145,19 +1155,34 @@ export class PengelolaLive {
     const u = ukurKamera(s.kameraId);
     let dibuangSumberLalu = sumber.info.dibuang;
     let seqSumberLalu = -1;
+    let mulaiPutaranLalu = 0;
+    // Tahap 0b: selang kedatangan frame diukur di sisi penerima antrean (sebelum 'terbaru' membuang).
+    if (u) sumber.pasangPantauMasuk?.((ms) => u.catatFrameMasuk(ms));
     const it = sumber.bingkai()[Symbol.asyncIterator]();
     while (!s.dihentikan) {
+      if (u) {
+        const t = performance.now();
+        if (mulaiPutaranLalu > 0) u.catatDurasi('putaran', t - mulaiPutaranLalu);
+        mulaiPutaranLalu = t;
+      }
       // Anggaran FPS bisa berubah selama sesi (jumlah kamera simpang, kolam pindah ke CPU): dibaca tiap frame.
       const jarak = 1000 / this.fpsBatas();
       // pacing: tunggu dulu baru ambil, supaya yang diambil adalah frame TERBARU (yang lama sudah dibuang antrean)
       const tunggu = mulaiTerakhir + jarak - this.sekarang();
-      if (tunggu > 1) await this.tidur(s, tunggu);
+      if (tunggu > 1) {
+        const tTidur = u ? performance.now() : 0;
+        await this.tidur(s, tunggu);
+        if (u) u.catatDurasi('tidur', performance.now() - tTidur);
+      } else if (u) u.catatDurasi('tidur', 0);
       if (s.dihentikan) return;
+      const tNext = u ? performance.now() : 0;
       const r = await it.next();
+      if (u) u.catatDurasi('tungguFrame', performance.now() - tNext);
       if (r.done || s.dihentikan) return;
       mulaiTerakhir = this.sekarang();
       const f = r.value;
       if (u) {
+        u.catatDurasi('umurFrame', Math.max(0, this.sekarang() - f.diterimaMs));
         // Frame sumber diterima = selisih nomor urut adapter (termasuk yang dibuang antrean 'terbaru').
         const dibuangSkrg = sumber.info.dibuang;
         u.tambah('dibuangSumber', dibuangSkrg - dibuangSumberLalu);
@@ -1198,9 +1223,13 @@ export class PengelolaLive {
       let det: Awaited<ReturnType<Detektor['deteksi']>>;
       let gambar: Uint8Array | null;
       let gambarTile: Uint8Array | null;
+      const tSemua = u ? performance.now() : 0;
+      const wDet = { ms: 0 };
       try {
         [det, gambar, gambarTile] = await Promise.all([
-          detektor.deteksi(f.data, f.lebar, f.tinggi),
+          u
+            ? ukurKe(wDet, () => detektor.deteksi(f.data, f.lebar, f.tinggi))
+            : detektor.deteksi(f.data, f.lebar, f.tinggi),
           pengode
             ? u
               ? ukurWaktu(u, 'jpeg', () => pengode.kode(f.data))
@@ -1228,6 +1257,21 @@ export class PengelolaLive {
         // infer = praolah + session.run (diukur di Worker); pasca = NMS di Worker.
         u.catatDurasi('infer', (det.praMs ?? 0) + det.inferMs);
         if (det.pascaMs !== undefined) u.catatDurasi('pasca', det.pascaMs);
+        u.catatDurasi('semuaDeteksi', performance.now() - tSemua);
+        if (det.kirimMs !== undefined) u.catatDurasi('kirim', det.kirimMs);
+        // rtt Worker = waktu janji detektor - (antre kolam + salin/kirim + praolah + session.run + NMS).
+        u.catatDurasi(
+          'rttWorker',
+          Math.max(
+            0,
+            wDet.ms -
+              ((det.antreMs ?? 0) +
+                (det.kirimMs ?? 0) +
+                (det.praMs ?? 0) +
+                det.inferMs +
+                (det.pascaMs ?? 0)),
+          ),
+        );
         mulaiLacak = performance.now();
       }
       const dets: Deteksi[] = [];

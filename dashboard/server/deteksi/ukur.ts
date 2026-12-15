@@ -6,6 +6,9 @@
  * per kamera dan satu baris global:
  *   [ukur] kamera=<id> fpsSumber=.. res=WxH deteksi/s=.. antreKolam=..ms(n=..) infer=..ms(p95 ..) pasca=..ms
  *          lacak=..ms siar=..ms tile=..ms jpeg=..ms dibuang=sumber/kolam provider=.. anggaran=..
+ *          selang<10ms=.. selang>500ms=.. selangMax=..ms selangMed=..ms gelombang=n(rata ..,maks ..)
+ *          tungguFrame=..ms(p95 ..) tidur=..ms putaran=..ms(p95 ..) semuaDeteksi=..ms kirim=..ms
+ *          rttWorker=..ms umurFrame=..ms(p95 ..)      (kolom Tahap 0b, lihat dashboard/README.md)
  *   [ukur] global lagLoop=..ms(maks ..) cpu=..% (inti ..%) kameraBersesi=..
  * Logika (jendela, p95, format) murni dan diuji tanpa YOLO/Worker (`tests/deteksi/ukur.test.ts`).
  */
@@ -37,6 +40,56 @@ export function ringkasDurasi(nilai: readonly number[]): RingkasDurasi {
   return { n, rata: jumlah / n, p95: urut[idx] as number };
 }
 
+/** Jendela gelombang (ms): frame yang selangnya < ini dari frame sebelumnya dianggap satu rombongan. */
+export const JENDELA_GELOMBANG_MS = 50;
+
+export interface RingkasSelang {
+  /** Jumlah selang (= frame masuk - 1). */
+  n: number;
+  kecil10: number;
+  besar500: number;
+  maks: number;
+  median: number;
+}
+
+export interface RingkasGelombang {
+  /** Jumlah rombongan (>= 2 frame berturut-turut dengan selang < 50 ms). */
+  n: number;
+  rata: number;
+  maks: number;
+}
+
+export function ringkasSelang(selang: readonly number[]): RingkasSelang {
+  const n = selang.length;
+  if (n === 0) return { n: 0, kecil10: 0, besar500: 0, maks: 0, median: 0 };
+  let kecil10 = 0;
+  let besar500 = 0;
+  let maks = 0;
+  for (const s of selang) {
+    if (s < 10) kecil10++;
+    if (s > 500) besar500++;
+    if (s > maks) maks = s;
+  }
+  const urut = [...selang].sort((a, b) => a - b);
+  const median =
+    n % 2
+      ? (urut[(n - 1) / 2] as number)
+      : ((urut[n / 2 - 1] as number) + (urut[n / 2] as number)) / 2;
+  return { n, kecil10, besar500, maks, median };
+}
+
+export function ringkasGelombang(ukuran: readonly number[]): RingkasGelombang {
+  const n = ukuran.length;
+  if (n === 0) return { n: 0, rata: 0, maks: 0 };
+  let jumlah = 0;
+  let maks = 0;
+  for (const u of ukuran) {
+    jumlah += u;
+    if (u > maks) maks = u;
+  }
+  return { n, rata: jumlah / n, maks };
+}
+
 export interface RingkasKamera {
   kameraId: string;
   /** Lama jendela sebenarnya (dtk). */
@@ -44,6 +97,9 @@ export interface RingkasKamera {
   durasi: Record<string, RingkasDurasi>;
   hitung: Record<string, number>;
   label: Record<string, string>;
+  /** Kedatangan frame sumber (sebelum antrean membuang); tidak ada = belum ada frame masuk. */
+  selang?: RingkasSelang;
+  gelombang?: RingkasGelombang;
 }
 
 /** Penghitung satu kamera. `ambilRingkas()` mengembalikan jendela yang berjalan lalu mengosongkannya. */
@@ -52,6 +108,11 @@ export class PenghitungKamera {
   private hitung = new Map<string, number>();
   private label = new Map<string, string>();
   private mulaiMs: number;
+  // Kedatangan frame sumber (Tahap 0b). Tiap frame hanya satu push angka + beberapa penanda.
+  private selang: number[] = [];
+  private gelombangUkuran: number[] = [];
+  private masukTerakhirMs = -1;
+  private rombongan = 1;
 
   constructor(
     readonly kameraId: string,
@@ -65,6 +126,23 @@ export class PenghitungKamera {
     const d = this.durasi.get(nama);
     if (d) d.push(ms);
     else this.durasi.set(nama, [ms]);
+  }
+
+  /** Satu frame sumber masuk antrean (`diterimaMs` = jam dinding adapter). Dipanggil SEBELUM frame bisa dibuang. */
+  catatFrameMasuk(diterimaMs: number): void {
+    if (!Number.isFinite(diterimaMs)) return;
+    if (this.masukTerakhirMs >= 0) {
+      const s = Math.max(0, diterimaMs - this.masukTerakhirMs);
+      this.selang.push(s);
+      if (s < JENDELA_GELOMBANG_MS) this.rombongan++;
+      else this.tutupRombongan();
+    }
+    this.masukTerakhirMs = diterimaMs;
+  }
+
+  private tutupRombongan(): void {
+    if (this.rombongan >= 2) this.gelombangUkuran.push(this.rombongan);
+    this.rombongan = 1;
   }
 
   tambah(nama: string, n = 1): void {
@@ -87,6 +165,13 @@ export class PenghitungKamera {
       label: Object.fromEntries(this.label),
     };
     for (const [k, v] of this.durasi) hasil.durasi[k] = ringkasDurasi(v);
+    this.tutupRombongan();
+    if (this.selang.length > 0 || this.gelombangUkuran.length > 0 || this.masukTerakhirMs >= 0) {
+      hasil.selang = ringkasSelang(this.selang);
+      hasil.gelombang = ringkasGelombang(this.gelombangUkuran);
+    }
+    this.selang = [];
+    this.gelombangUkuran = [];
     this.durasi.clear();
     this.hitung.clear();
     this.mulaiMs = now;
@@ -105,6 +190,26 @@ function teksDurasi(r: RingkasKamera, nama: string, denganP95 = false): string {
   const d = r.durasi[nama];
   if (!d || d.n === 0) return '-';
   return denganP95 ? `${r1(d.rata)}ms(p95 ${r1(d.p95)})` : `${r1(d.rata)}ms`;
+}
+
+/** Kolom tambahan Tahap 0b (kedatangan frame sumber, pacing, Worker). Kolom tanpa data = '-'. */
+function teksKedatangan(r: RingkasKamera): string[] {
+  const s = r.selang;
+  const g = r.gelombang;
+  return [
+    `selang<10ms=${s ? s.kecil10 : '-'}`,
+    `selang>500ms=${s ? s.besar500 : '-'}`,
+    `selangMax=${s ? `${r1(s.maks)}ms` : '-'}`,
+    `selangMed=${s ? `${r1(s.median)}ms` : '-'}`,
+    `gelombang=${g ? `${g.n}(rata ${r1(g.rata)},maks ${g.maks})` : '-'}`,
+    `tungguFrame=${teksDurasi(r, 'tungguFrame', true)}`,
+    `tidur=${teksDurasi(r, 'tidur')}`,
+    `putaran=${teksDurasi(r, 'putaran', true)}`,
+    `semuaDeteksi=${teksDurasi(r, 'semuaDeteksi')}`,
+    `kirim=${teksDurasi(r, 'kirim')}`,
+    `rttWorker=${teksDurasi(r, 'rttWorker')}`,
+    `umurFrame=${teksDurasi(r, 'umurFrame', true)}`,
+  ];
 }
 
 /** Satu baris log per kamera. Hanya angka, id kamera, dan label pendek (provider, resolusi). */
@@ -133,6 +238,7 @@ export function formatBarisKamera(r: RingkasKamera): string {
     `dibuang=${r.hitung.dibuangSumber ?? 0}/${r.hitung.dibuangKolam ?? 0}`,
     `provider=${bersih(r.label.provider)}`,
     `anggaran=${bersih(r.label.anggaran)}`,
+    ...teksKedatangan(r),
   ].join(' ');
 }
 
