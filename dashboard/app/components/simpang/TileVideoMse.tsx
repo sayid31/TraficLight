@@ -1,7 +1,7 @@
 import { Box, Text } from '@mantine/core';
 import { useEffect, useRef, useState } from 'react';
 import { urlWsLive } from '~/lib/live/format';
-import { KlienLive, type StatusKlien } from '~/lib/live/klien-live';
+import { KlienLive, STATUS_AWAL, type StatusKlien } from '~/lib/live/klien-live';
 import {
   bisaMse,
   type CatatanDeteksi,
@@ -76,6 +76,7 @@ export function TileVideoMse({
     if (!video || !kanvas) return;
     if (!aktif) {
       setSiap(false);
+      onStatus(kameraId, STATUS_AWAL); // dijeda: badge tidak boleh tetap "berjalan"
       return; // tersembunyi: tanpa soket dan tanpa pemutar (kembali terlihat = mulai dari tepi live)
     }
     if (!bisaMse()) {

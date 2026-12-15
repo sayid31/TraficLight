@@ -1,5 +1,5 @@
 /**
- * Pembantu murni video MSE di tile simpang (tahap 2 plan video MSE): memilih kamera MSE, skala `object-fit: contain`
+ * Pembantu murni video MSE di tile simpang (plan video MSE): memilih kamera MSE, skala `object-fit: contain`
  * untuk overlay kotak, deteksi buffer macet, dan alasan fallback ke tile JPEG. Tanpa React/DOM; diuji di
  * `tests/video-simpang.test.ts`. Tidak pernah memuat alamat CCTV.
  */
@@ -19,6 +19,79 @@ export const BATAS_TUNGGU_INIT_MS = 10_000;
 
 export type AlasanFallback = 'tak-didukung' | 'server-jpeg' | 'pemutar-galat' | 'buffer-macet';
 
+/** Jeda dasar sebelum tile yang jatuh ke JPEG (alasan sementara) mencoba MSE lagi; berlipat tiap percobaan. */
+export const JEDA_COBA_ULANG_MS = 45_000;
+
+/** Setelah sekian kali gagal, tile menetap JPEG sampai live dimulai ulang. */
+export const MAKS_COBA_ULANG = 3;
+
+/** Alasan sementara boleh dicoba lagi; browser tak dukung dan server jawab jpeg bersifat permanen. */
+export function alasanSementara(a: AlasanFallback): boolean {
+  return a === 'buffer-macet' || a === 'pemutar-galat';
+}
+
+/** Keadaan gagal MSE satu kamera. `ulangMs` = waktu coba lagi (null = menetap JPEG); `mencoba` = sedang mencoba lagi. */
+export interface GagalMse {
+  alasan: AlasanFallback;
+  /** Jumlah kegagalan sejauh ini. */
+  gagalKali: number;
+  ulangMs: number | null;
+  mencoba: boolean;
+}
+
+export type PetaGagalMse = Readonly<Record<string, GagalMse>>;
+
+/** Jeda coba ulang ke-n (n mulai 1): 45 dtk, 90 dtk, 180 dtk, ... */
+export function jedaCobaUlangMs(n: number): number {
+  return JEDA_COBA_ULANG_MS * 2 ** Math.max(0, n - 1);
+}
+
+/** Tile ini sedang memakai JPEG karena MSE gagal (bukan sedang mencoba lagi). */
+export function gagalMse(m: PetaGagalMse, kameraId: string): GagalMse | null {
+  const g = m[kameraId];
+  return g && !g.mencoba ? g : null;
+}
+
+/**
+ * Catat kegagalan satu kamera (tidak memengaruhi kamera lain). Panggilan ganda saat sudah gagal diabaikan.
+ * Alasan sementara dijadwalkan ulang sampai `MAKS_COBA_ULANG` kegagalan; selebihnya menetap JPEG.
+ */
+export function catatGagalMse(
+  m: PetaGagalMse,
+  kameraId: string,
+  alasan: AlasanFallback,
+  nowMs: number,
+): PetaGagalMse {
+  const lama = m[kameraId];
+  if (lama && !lama.mencoba) return m;
+  const gagalKali = (lama?.gagalKali ?? 0) + 1;
+  const ulang = alasanSementara(alasan) && gagalKali <= MAKS_COBA_ULANG;
+  return {
+    ...m,
+    [kameraId]: {
+      alasan,
+      gagalKali,
+      ulangMs: ulang ? nowMs + jedaCobaUlangMs(gagalKali) : null,
+      mencoba: false,
+    },
+  };
+}
+
+/** Waktunya mencoba MSE lagi: tile kembali ke video, hitungan kegagalan dipertahankan. */
+export function mulaiCobaLagiMse(m: PetaGagalMse, kameraId: string): PetaGagalMse {
+  const g = m[kameraId];
+  if (!g || g.mencoba || g.ulangMs === null) return m;
+  return { ...m, [kameraId]: { ...g, ulangMs: null, mencoba: true } };
+}
+
+/** Sisa ms sampai coba ulang tiap kamera yang terjadwal (untuk timer). */
+export function jadwalCobaLagiMse(m: PetaGagalMse, nowMs: number): Array<[string, number]> {
+  const out: Array<[string, number]> = [];
+  for (const [id, g] of Object.entries(m))
+    if (!g.mencoba && g.ulangMs !== null) out.push([id, Math.max(0, g.ulangMs - nowMs)]);
+  return out;
+}
+
 /** Teks tooltip lencana "JPEG" (tanpa detail teknis berlebih, tanpa alamat). */
 export function teksAlasanFallback(a: AlasanFallback): string {
   switch (a) {
@@ -34,18 +107,15 @@ export function teksAlasanFallback(a: AlasanFallback): string {
 }
 
 /**
- * Kamera yang memegang video MSE: kamera yang ditetapkan server (`video === 'mse'`). Ponsel: hanya bila kamera itu
- * juga yang sedang terpilih (satu video sekaligus); kamera lain tetap JPEG. null = tidak ada.
+ * Kamera yang memakai video MSE: semua kamera yang ditetapkan server (`video === 'mse'`) dan sedang digambar
+ * (`dialirkan`). Di ponsel hanya tile terpilih yang digambar, jadi tile lain otomatis tidak memutar video.
  */
 export function pilihKameraMse(
   kaki: ReadonlyArray<{ kameraId: string; video?: 'mse' | 'jpeg' }>,
-  o: { seluler: boolean; terpilih: string | null; dialirkan: readonly string[] },
-): string | null {
+  o: { dialirkan: readonly string[] },
+): string[] {
   const dialirkan = new Set(o.dialirkan);
-  const kandidat = kaki.find((k) => k.video === 'mse' && dialirkan.has(k.kameraId));
-  if (!kandidat) return null;
-  if (o.seluler && o.terpilih !== null && o.terpilih !== kandidat.kameraId) return null;
-  return kandidat.kameraId;
+  return kaki.filter((k) => k.video === 'mse' && dialirkan.has(k.kameraId)).map((k) => k.kameraId);
 }
 
 export interface SkalaContain {

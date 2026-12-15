@@ -21,26 +21,38 @@ describe('buatDepBawaan().buatSumberMse', () => {
 });
 
 describe('konfigKoleksi: DETEKSI_VIDEO=jpeg mematikan mse simpang', () => {
-  test('mse hanya bila DETEKSI_SIMPANG_VIDEO=mse dan DETEKSI_VIDEO bukan jpeg', async () => {
+  test('bawaan mse; rgb mematikan; DETEKSI_VIDEO=jpeg mematikan; MSE_MAKS tak valid = 4', async () => {
     const { konfigKoleksi } = await import('../../server/deteksi/koleksi-bawaan');
-    const asal = { a: process.env.DETEKSI_SIMPANG_VIDEO, b: process.env.DETEKSI_VIDEO };
+    const nama = ['DETEKSI_SIMPANG_VIDEO', 'DETEKSI_VIDEO', 'DETEKSI_SIMPANG_MSE_MAKS'] as const;
+    const asal = nama.map((k) => process.env[k]);
     try {
-      process.env.DETEKSI_SIMPANG_VIDEO = 'mse';
-      process.env.DETEKSI_VIDEO = '';
+      for (const k of nama) delete process.env[k];
       expect(konfigKoleksi().videoSimpang).toBe('mse');
+      expect(konfigKoleksi().mseMaks).toBe(4);
+      process.env.DETEKSI_SIMPANG_VIDEO = 'mse';
+      expect(konfigKoleksi().videoSimpang).toBe('mse');
+      process.env.DETEKSI_SIMPANG_VIDEO = 'rgb';
+      expect(konfigKoleksi().videoSimpang).toBe('rgb');
+      process.env.DETEKSI_SIMPANG_VIDEO = '';
       process.env.DETEKSI_VIDEO = 'jpeg';
       expect(konfigKoleksi().videoSimpang).toBe('rgb');
       process.env.DETEKSI_VIDEO = '';
-      process.env.DETEKSI_SIMPANG_VIDEO = '';
-      expect(konfigKoleksi().videoSimpang).toBe('rgb');
-    } finally {
-      for (const [k, v] of [
-        ['DETEKSI_SIMPANG_VIDEO', asal.a],
-        ['DETEKSI_VIDEO', asal.b],
+      for (const [v, harap] of [
+        ['2', 2],
+        ['0', 4],
+        ['-1', 4],
+        ['abc', 4],
+        ['', 4],
       ] as const) {
+        process.env.DETEKSI_SIMPANG_MSE_MAKS = v;
+        expect(konfigKoleksi().mseMaks).toBe(harap);
+      }
+    } finally {
+      nama.forEach((k, i) => {
+        const v = asal[i];
         if (v === undefined) delete process.env[k];
         else process.env[k] = v;
-      }
+      });
     }
   });
 });

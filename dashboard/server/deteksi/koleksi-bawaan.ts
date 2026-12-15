@@ -1,11 +1,11 @@
 /**
  * Perakitan nyata `KoleksiLive` (singleton proses, S4 plan simpang): simpang dari SQLite (`repoSimpang`), satu
  * `PengelolaLive` per kamera dengan dep bawaan live (sumber HLS, penanda, privasi, latar, sampel, audit per kamera),
- * video langsung (`mse`) HANYA untuk satu kamera bila DETEKSI_SIMPANG_VIDEO=mse (bawaan `rgb` = tanpa video langsung), kunci kamera bergrup `simpang:<simpangId>`, detektor dari kolam bersama
+ * video langsung (`mse`) untuk semua kamera sesi hingga DETEKSI_SIMPANG_MSE_MAKS (bawaan `mse`; DETEKSI_SIMPANG_VIDEO=rgb = hanya JPEG), kunci kamera bergrup `simpang:<simpangId>`, detektor dari kolam bersama
  * (`KolamDetektor`), anggaran FPS dinamis, dan kait sampel yang juga meneruskan kedatangan ke lampu bayangan (S7).
  *
  * Env (opsional): DETEKSI_KAMERA_MAKS (bawaan dml 4, cpu 1), DETEKSI_FPS_TOTAL (bawaan dml 20, cpu 4),
- * DETEKSI_SIMPANG_VIDEO (`rgb` bawaan | `mse`), DETEKSI_SIMPANG_MSE_MAKS (bawaan 1; tahap 2 dibatasi 1; dibaca
+ * DETEKSI_SIMPANG_VIDEO (`mse` bawaan | `rgb`), DETEKSI_SIMPANG_MSE_MAKS (bawaan 4; dibaca
  * `mseMaksEfektif`), DETEKSI_SIMPANG_MSE_PENONTON (penonton mse per kamera, bawaan 3), ditambah env
  * live yang sudah ada (DETEKSI_FPS_MAKS, DETEKSI_THREAD, DETEKSI_PROVIDER, ...). Log tanpa alamat kamera.
  */
@@ -16,7 +16,7 @@ import { logger } from '../logger';
 import { modelAktif } from '../model/simpan';
 import { repoSimpang } from '../simpang/bawaan';
 import { BATAS_FRAME_BERSAMA_MS, KolamDetektor } from './detektor-bersama';
-import { type DepKoleksi, KoleksiLive, type KonfigKoleksi } from './koleksi-live';
+import { type DepKoleksi, KoleksiLive, type KonfigKoleksi, MSE_MAKS_BAWAAN } from './koleksi-live';
 import { lepasKunciGrup } from './kunci-kamera';
 import { liveSatuAktif } from './live-aktif';
 import { providerDariEnv } from './mesin-ort';
@@ -40,11 +40,11 @@ export function konfigKoleksi(): KonfigKoleksi {
     fpsMaks: konfigDeteksi().fpsMaks,
     // DETEKSI_VIDEO=jpeg (cadangan global) mematikan sumber mse: simpang pun tetap rgb/jpeg.
     videoSimpang:
-      env('DETEKSI_SIMPANG_VIDEO').toLowerCase() === 'mse' &&
+      env('DETEKSI_SIMPANG_VIDEO').toLowerCase() !== 'rgb' &&
       env('DETEKSI_VIDEO').toLowerCase() !== 'jpeg'
         ? 'mse'
         : 'rgb',
-    mseMaks: angkaAtauNull('DETEKSI_SIMPANG_MSE_MAKS', 1, 16) ?? 1,
+    mseMaks: angkaAtauNull('DETEKSI_SIMPANG_MSE_MAKS', 1, 16) ?? MSE_MAKS_BAWAAN,
   };
 }
 
@@ -78,7 +78,7 @@ export function buatDepKoleksi(): DepKoleksi {
     buatPengelola(kameraId, simpangId, fpsMaksDinamis, opsi) {
       const k = konfigDeteksi();
       const dep = buatDepBawaan();
-      // Video langsung hanya untuk kamera yang ditetapkan koleksi (satu kamera di tahap 2); sisanya tanpa sumber mse.
+      // Video langsung hanya untuk kamera yang ditetapkan koleksi (sampai batas MSE_MAKS); sisanya tanpa sumber mse.
       // `dep.buatSumberMse` tetap undefined bila DETEKSI_VIDEO=jpeg (cadangan global). Filter privasi per kamera
       // dipasang pengelola (encode ulang x264 menutup area privasi; malas: hanya selagi ada penonton video).
       const mse = opsi?.mse === true && Boolean(dep.buatSumberMse);

@@ -121,6 +121,18 @@ describe('ukur: format', () => {
       kameraBersesi: 4,
     });
     expect(b).toBe('[ukur] global lagLoop=1.2ms(maks 20) cpu=12.5%(inti 100%) kameraBersesi=4');
+    expect(
+      formatBarisGlobal({
+        lagRataMs: 1.2,
+        lagMaksMs: 20,
+        cpuPersen: 12.5,
+        cpuInti: 100,
+        kameraBersesi: 4,
+        mseKbpsTotal: 3600,
+      }),
+    ).toBe(
+      '[ukur] global lagLoop=1.2ms(maks 20) cpu=12.5%(inti 100%) kameraBersesi=4 mseKbpsTotal=3600',
+    );
   });
 });
 

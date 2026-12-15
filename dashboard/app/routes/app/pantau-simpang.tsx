@@ -30,7 +30,15 @@ import { PolaSegera } from '~/components/simpang/PolaSegera';
 import { TileKamera } from '~/components/simpang/TileKamera';
 import { STATUS_AWAL, type StatusKlien } from '~/lib/live/klien-live';
 import { type KeadaanTile, usePakaiSimpang } from '~/lib/live/pakai-simpang';
-import { type AlasanFallback, pilihKameraMse } from '~/lib/live/video-simpang';
+import {
+  type AlasanFallback,
+  catatGagalMse,
+  gagalMse,
+  jadwalCobaLagiMse,
+  mulaiCobaLagiMse,
+  type PetaGagalMse,
+  pilihKameraMse,
+} from '~/lib/live/video-simpang';
 import { apiSimpang, GalatApp, type RingkasanPantau } from '~/lib/simpang/api';
 import {
   buatApiLiveSimpang,
@@ -152,38 +160,49 @@ export default function LayarPantauSimpang({ loaderData }: Route.ComponentProps)
     seluler: Boolean(seluler),
     terpilih: terpilih?.kameraId ?? null,
   });
-  // Video langsung (MSE, tahap 2): kamera yang ditetapkan server (`video: 'mse'`); ponsel hanya bila terpilih.
+  // Video langsung (MSE): semua kamera yang diumumkan server (`video: 'mse'`) dan sedang digambar. Ponsel hanya
+  // menggambar tile terpilih, jadi hanya itu yang memutar; tile lain tidak dipasang (tanpa soket/dekoder).
   const modeVideo = new Map((live?.kamera ?? []).map((k) => [k.kameraId, k.video]));
   const kameraMse = pilihKameraMse(
     kaki.map((k) => ({ kameraId: k.kameraId, video: modeVideo.get(k.kameraId) })),
-    { seluler: Boolean(seluler), terpilih: terpilih?.kameraId ?? null, dialirkan: idsTile },
+    { dialirkan: idsTile },
   );
-  const [mseGagal, setMseGagal] = useState<Record<string, AlasanFallback>>({});
+  const [mseGagal, setMseGagal] = useState<PetaGagalMse>({});
   const [statusMse, setStatusMse] = useState<Record<string, StatusKlien>>({});
   const saatFallback = useCallback((kameraId: string, alasan: AlasanFallback) => {
-    setMseGagal((m) => (m[kameraId] ? m : { ...m, [kameraId]: alasan }));
+    setMseGagal((m) => catatGagalMse(m, kameraId, alasan, Date.now()));
   }, []);
   const saatStatusMse = useCallback((kameraId: string, st: StatusKlien) => {
     setStatusMse((m) => ({ ...m, [kameraId]: st }));
   }, []);
+  // Live berhenti atau simpang berganti: lupakan semua kegagalan (hitungan coba ulang ikut direset).
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `id` dan `aktif` adalah pemicu reset
   useEffect(() => {
-    if (!aktif) {
-      setMseGagal({});
-      setStatusMse({});
-    }
-  }, [aktif]);
-  const pakaiMse = kameraMse && !mseGagal[kameraMse] ? kameraMse : null;
+    setMseGagal({});
+    setStatusMse({});
+  }, [id, aktif]);
+  // Alasan sementara: coba MSE lagi setelah jeda; timer dibersihkan saat peta berubah atau unmount.
+  useEffect(() => {
+    const timers = jadwalCobaLagiMse(mseGagal, Date.now()).map(([kid, ms]) =>
+      setTimeout(() => setMseGagal((m) => mulaiCobaLagiMse(m, kid)), ms),
+    );
+    return () => {
+      for (const t of timers) clearTimeout(t);
+    };
+  }, [mseGagal]);
+  // Kegagalan satu kamera hanya menurunkan tile itu ke JPEG; kamera lain tidak terpengaruh.
+  const pakaiMse = new Set(kameraMse.filter((k) => !gagalMse(mseGagal, k)));
   // Kamera yang memakai video langsung tidak membuka soket JPEG; jatuh ke JPEG = soket tile dibuka.
   const { tile } = usePakaiSimpang(
     id,
-    idsTile.filter((k) => k !== pakaiMse),
+    idsTile.filter((k) => !pakaiMse.has(k)),
     aktif,
   );
   const ringkasPer = new Map(kaki.map((k) => [k.kameraId, k]));
   const opsiVideoMse = { simpangId: id, onStatus: saatStatusMse, onFallback: saatFallback };
   /** Properti video tiap tile: MSE, atau JPEG (dengan lencana bila kamera MSE yang jatuh ke JPEG). */
   const videoTile = (kameraId: string) => {
-    if (kameraId === pakaiMse) {
+    if (pakaiMse.has(kameraId)) {
       const kt: KeadaanTile = {
         status: statusMse[kameraId] ?? STATUS_AWAL,
         frame: null,
@@ -194,7 +213,9 @@ export default function LayarPantauSimpang({ loaderData }: Route.ComponentProps)
     return {
       t: tile[kameraId],
       mse: undefined,
-      alasanJpeg: kameraId === kameraMse ? (mseGagal[kameraId] ?? null) : null,
+      alasanJpeg: kameraMse.includes(kameraId)
+        ? (gagalMse(mseGagal, kameraId)?.alasan ?? null)
+        : null,
     };
   };
 

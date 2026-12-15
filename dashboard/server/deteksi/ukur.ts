@@ -258,6 +258,8 @@ export interface RingkasGlobal {
   /** % dari satu inti (100 = satu inti penuh). */
   cpuInti: number;
   kameraBersesi: number | null;
+  /** Total kbps video ke klien dari semua kamera MSE (hanya bila ada sesi MSE). */
+  mseKbpsTotal?: number | null;
 }
 
 export function formatBarisGlobal(g: RingkasGlobal): string {
@@ -266,6 +268,9 @@ export function formatBarisGlobal(g: RingkasGlobal): string {
     `lagLoop=${r1(g.lagRataMs)}ms(maks ${r1(g.lagMaksMs)})`,
     `cpu=${r1(g.cpuPersen)}%(inti ${r1(g.cpuInti)}%)`,
     `kameraBersesi=${g.kameraBersesi ?? '-'}`,
+    ...(g.mseKbpsTotal === undefined || g.mseKbpsTotal === null
+      ? []
+      : [`mseKbpsTotal=${r1(g.mseKbpsTotal)}`]),
   ].join(' ');
 }
 
@@ -315,7 +320,7 @@ export class PengukurGlobal {
   }
 
   /** Ambil angka sejak panggilan sebelumnya lalu setel ulang. */
-  ambil(kameraBersesi: number | null): RingkasGlobal {
+  ambil(kameraBersesi: number | null, mseKbpsTotal?: number | null): RingkasGlobal {
     let lagRata: number;
     let lagMaks: number;
     if (this.hist) {
@@ -341,6 +346,7 @@ export class PengukurGlobal {
       cpuInti: inti,
       cpuPersen: inti / Math.max(1, cpus().length),
       kameraBersesi,
+      ...(mseKbpsTotal === undefined ? {} : { mseKbpsTotal }),
     };
   }
 }
@@ -389,7 +395,10 @@ export class RegistriUkur {
     try {
       this.tulis(
         formatBarisGlobal(
-          this.pengukur?.ambil(this.globalLabel.get('kameraBersesi') ?? null) ?? kosongGlobal(),
+          this.pengukur?.ambil(
+            this.globalLabel.get('kameraBersesi') ?? null,
+            this.globalLabel.get('mseKbpsTotal'),
+          ) ?? kosongGlobal(),
         ),
       );
     } catch {
