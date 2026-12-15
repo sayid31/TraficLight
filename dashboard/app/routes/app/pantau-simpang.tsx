@@ -23,8 +23,10 @@ import { ROLES } from '@server/permissions';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FiAlertTriangle, FiArrowLeft, FiPlay, FiRepeat, FiSquare } from 'react-icons/fi';
 import { Link } from 'react-router';
+import { DrawerKaki } from '~/components/simpang/DrawerKaki';
 import { PanelLampuBayangan } from '~/components/simpang/PanelLampuBayangan';
-import { FooterCatatan, KpiSimpang, TabelKaki } from '~/components/simpang/PanelRingkasan';
+import { FooterCatatan } from '~/components/simpang/PanelRingkasan';
+import { PolaSegera } from '~/components/simpang/PolaSegera';
 import { TileKamera } from '~/components/simpang/TileKamera';
 import { usePakaiSimpang } from '~/lib/live/pakai-simpang';
 import { apiSimpang, GalatApp, type RingkasanPantau } from '~/lib/simpang/api';
@@ -132,7 +134,9 @@ export default function LayarPantauSimpang({ loaderData }: Route.ComponentProps)
   const { data, galat, live, segarkan, setelahMulai } = usePantauSimpang(id);
   const [sibuk, setSibuk] = useState<'mulai' | 'henti' | null>(null);
   const [kotak, setKotak] = useState(true);
-  const seluler = useMediaQuery('(max-width: 47.99em)');
+  // Ponsel = di bawah breakpoint md Mantine (62em): satu tile terpilih, kartu Lampu, Drawer penuh lebar, pola.
+  const seluler = useMediaQuery('(max-width: 61.99em)');
+  const [drawer, setDrawer] = useState(false);
   const [pilihSeluler, setPilihSeluler] = useState<string | null>(null);
 
   const aktif = data?.live.aktif ?? false;
@@ -416,24 +420,25 @@ export default function LayarPantauSimpang({ loaderData }: Route.ComponentProps)
       {seluler ? (
         <Stack gap="sm">
           {bagianTile}
-          <KpiSimpang data={data} />
-          <TabelKaki data={data} />
-          <PanelLampuBayangan b={data.bayangan} />
+          <PanelLampuBayangan b={data.bayangan} onDetail={() => setDrawer(true)} />
         </Stack>
       ) : (
-        <>
-          <Grid gap="md">
-            <Grid.Col span={{ base: 12, lg: 8 }}>{bagianTile}</Grid.Col>
-            <Grid.Col span={{ base: 12, lg: 4 }}>
-              <Stack gap="sm">
-                <KpiSimpang data={data} />
-                <PanelLampuBayangan b={data.bayangan} />
-              </Stack>
-            </Grid.Col>
-          </Grid>
-          <TabelKaki data={data} />
-        </>
+        <Grid gap="md" align="stretch">
+          <Grid.Col span={{ base: 12, lg: 8 }}>{bagianTile}</Grid.Col>
+          <Grid.Col span={{ base: 12, lg: 4 }}>
+            <PanelLampuBayangan b={data.bayangan} onDetail={() => setDrawer(true)} />
+          </Grid.Col>
+        </Grid>
       )}
+      <PolaSegera />
+      <DrawerKaki
+        opened={drawer}
+        onClose={() => setDrawer(false)}
+        seluler={Boolean(seluler)}
+        bayangan={data.bayangan}
+        kaki={kaki}
+        tile={tile}
+      />
 
       <FooterCatatan data={data} />
       <Text size="xs" c="dimmed">

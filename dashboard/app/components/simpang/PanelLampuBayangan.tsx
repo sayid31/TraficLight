@@ -1,8 +1,8 @@
 import {
-  Accordion,
   ActionIcon,
   Alert,
   Badge,
+  Button,
   Group,
   Paper,
   Popover,
@@ -11,7 +11,7 @@ import {
   Tooltip,
 } from '@mantine/core';
 import { useEffect, useRef, useState } from 'react';
-import { FiAlertTriangle, FiInfo } from 'react-icons/fi';
+import { FiAlertTriangle, FiInfo, FiList } from 'react-icons/fi';
 import { Lampu, Lencana, TATA, WARNA } from '~/components/simulasi/DiagramSimpang';
 import {
   type BayanganPantau,
@@ -34,7 +34,7 @@ const LABEL = 'SIMULASI, bukan lampu sebenarnya';
  * Detik yang lewat sejak potret `b` diterima. Waktu dasar dikunci ke objek potret (ref, diperbarui saat render
  * pertama dengan potret baru), jadi tidak ada satu frame dengan selisih lama; `kini` diperbarui tiap detik.
  */
-function useLewatDetik(b: object | undefined): number {
+export function useLewatDetik(b: object | undefined): number {
   const dasar = useRef<{ b: object | undefined; t: number }>({ b: undefined, t: 0 });
   if (dasar.current.b !== b) dasar.current = { b, t: Date.now() };
   const [kini, setKini] = useState(0);
@@ -115,7 +115,7 @@ function DiagramLampu({ b, lewat }: { b: BayanganPantau; lewat: number }) {
   );
 }
 
-function BarisKaki({ k, lewat }: { k: KakiBayangan; lewat: number }) {
+export function BarisKaki({ k, lewat }: { k: KakiBayangan; lewat: number }) {
   const s = sisaLokal(k, lewat);
   const sumber = teksSumber(k);
   return (
@@ -155,11 +155,18 @@ function BarisKaki({ k, lewat }: { k: KakiBayangan; lewat: number }) {
   );
 }
 
-/** Panel lampu bayangan per simpang di Layar pantau. Label simulasi wajib dan tidak bisa ditutup. */
-export function PanelLampuBayangan({ b }: { b: BayanganPantau | undefined }) {
+/** Panel lampu bayangan per simpang di Layar pantau. Label simulasi wajib dan tidak bisa ditutup. Detail per kaki ada di Drawer. */
+export function PanelLampuBayangan({
+  b,
+  onDetail,
+}: {
+  b: BayanganPantau | undefined;
+  /** Membuka Drawer "Detail per kaki" (di luar kartu supaya tinggi kartu tetap). */
+  onDetail?: () => void;
+}) {
   const lewat = useLewatDetik(b);
   return (
-    <Paper withBorder radius="md" p="sm">
+    <Paper withBorder radius="md" p="sm" h="100%">
       <Group justify="space-between" gap="xs" wrap="wrap">
         <Text fw={600}>Lampu</Text>
         <Group gap={4} wrap="wrap">
@@ -217,27 +224,16 @@ export function PanelLampuBayangan({ b }: { b: BayanganPantau | undefined }) {
             </Alert>
           )}
           <DiagramLampu b={b} lewat={lewat} />
-          <Accordion variant="contained" radius="sm" chevronPosition="right">
-            <Accordion.Item value="kaki">
-              <Accordion.Control>
-                <Text size="sm" fw={600}>
-                  Detail per kaki
-                </Text>
-              </Accordion.Control>
-              <Accordion.Panel>
-                <Stack gap="xs">
-                  {b.keputusan && (
-                    <Text size="xs" c="dimmed">
-                      Keputusan terakhir (detik {b.keputusan.detik}): {b.keputusan.teks}
-                    </Text>
-                  )}
-                  {b.kaki.map((k) => (
-                    <BarisKaki key={k.arah} k={k} lewat={lewat} />
-                  ))}
-                </Stack>
-              </Accordion.Panel>
-            </Accordion.Item>
-          </Accordion>
+          <Button
+            variant="light"
+            size="sm"
+            fullWidth
+            leftSection={<FiList />}
+            onClick={onDetail}
+            disabled={!onDetail}
+          >
+            Detail per kaki
+          </Button>
         </Stack>
       )}
     </Paper>
