@@ -9,7 +9,9 @@ import {
   type KebijakanSambung,
   type OpsiArgs,
   PemecahFrame,
+  pacingHlsAktif,
   parseUkuranStderr,
+  pilihModePacing,
   SAMBUNG_BAWAAN,
   type StatusSumber,
   type SumberVideo,
@@ -33,6 +35,25 @@ export const pemijahBun: Pemijah = (biner, args) => {
 
 export function jalurFfmpeg(): string {
   return process.env.FFMPEG_PATH?.trim() || 'ffmpeg';
+}
+
+const cacheModePacing = new Map<string, 're' | 'readrate'>();
+
+/** Deteksi sekali per biner lewat `-version` (di-cache); gagal = `-re`. */
+export async function modePacingHls(biner: string, pemijah: Pemijah): Promise<'re' | 'readrate'> {
+  const ada = cacheModePacing.get(biner);
+  if (ada) return ada;
+  let teks: string | null = null;
+  try {
+    const p = pemijah(biner, ['-version']);
+    teks = await bacaSemua(p.stdout, 4000);
+    await p.exited;
+  } catch {
+    teks = null;
+  }
+  const mode = pilihModePacing(teks);
+  cacheModePacing.set(biner, mode);
+  return mode;
 }
 
 async function bacaSemua(s: ReadableStream<Uint8Array> | null, maksByte = 64_000): Promise<string> {
@@ -205,9 +226,11 @@ export class SumberFfmpeg implements SumberVideo {
         }));
     const sekarang = this.o.sekarang ?? Date.now;
     const ukuranFrame = this.lebar * this.tinggi * 3;
-    const args = bangunArgsFfmpeg(this.o);
     const biner = this.o.ffmpeg ?? jalurFfmpeg();
     const pemijah = this.o.pemijah ?? pemijahBun;
+    const pacingHls =
+      this.o.jenis === 'hls' && pacingHlsAktif() ? await modePacingHls(biner, pemijah) : undefined;
+    const args = bangunArgsFfmpeg({ ...this.o, pacingHls });
     const stride = this.o.jenis === 'berkas' ? (this.o.stride ?? 1) : 1;
     const t0 = sekarang();
     let gagalBeruntun = 0;

@@ -56,6 +56,8 @@ Cara membaca:
 - `semuaDeteksi` jauh di atas `infer+pasca+antreKolam` dan `rttWorker` besar: latensi antar thread/Worker (H2). `kirim` besar: salinan frame lambat.
 - `semuaDeteksi` besar tetapi `rttWorker` kecil: encode JPEG/tile yang menahan, bukan Worker.
 
+Pacing HLS (tahap 0c, bawaan mati): env `DETEKSI_HLS_PACING=1` menambah `-re` (atau `-readrate 1` bila ffmpeg >= 5, dideteksi sekali lewat `ffmpeg -version`; gagal deteksi = `-re`) dan `-live_start_index -1` sebelum `-i` pada sumber HLS, agar frame tidak tiba berombongan per segmen. Saat mati argumen ffmpeg tidak berubah. Ukur ulang dengan `DETEKSI_UKUR=1 DETEKSI_HLS_PACING=1 DETEKSI_PROVIDER=dml` dan bandingkan `deteksi/s`, `gelombang`, `dibuang`.
+
 Cara pemilik mengukur (Bun Windows, DML), di PowerShell dari folder `dashboard`:
 
 ```powershell

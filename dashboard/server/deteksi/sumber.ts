@@ -171,6 +171,22 @@ export interface OpsiArgs {
   realtime?: boolean;
   /** Batas waktu baca jaringan (detik) untuk HLS. */
   timeoutDetik?: number;
+  /**
+   * Hanya HLS: batasi kecepatan baca sesuai waktu nyata agar frame tidak tiba berombongan per segmen
+   * (tahap 0c). undefined/false = argumen lama persis. 're' = `-re`; 'readrate' = `-readrate 1` (ffmpeg >= 5).
+   */
+  pacingHls?: false | 're' | 'readrate';
+}
+
+/** Env `DETEKSI_HLS_PACING=1` menyalakan pacing HLS (bawaan mati). */
+export function pacingHlsAktif(env: Record<string, string | undefined> = process.env): boolean {
+  return env.DETEKSI_HLS_PACING?.trim() === '1';
+}
+
+/** Pilih flag dari keluaran `ffmpeg -version`: `-readrate` mulai ffmpeg 5.0; gagal deteksi = `-re`. */
+export function pilihModePacing(keluaranVersi: string | null | undefined): 're' | 'readrate' {
+  const m = /ffmpeg version n?(\d+)(?:\.\d+)?/i.exec(keluaranVersi ?? '');
+  return m && Number(m[1]) >= 5 ? 'readrate' : 're';
 }
 
 /** Argumen ffmpeg (tanpa nama biner): keluaran rgb24 mentah ke stdout. */
@@ -180,6 +196,10 @@ export function bangunArgsFfmpeg(o: OpsiArgs): string[] {
     // hanya protokol jaringan: daftar putar dari luar tidak boleh menunjuk berkas lokal
     args.push('-protocol_whitelist', 'http,https,tcp,tls,crypto');
     args.push('-rw_timeout', String(Math.round((o.timeoutDetik ?? 15) * 1_000_000)));
+    if (o.pacingHls) {
+      args.push(...(o.pacingHls === 'readrate' ? ['-readrate', '1'] : ['-re']));
+      args.push('-live_start_index', '-1');
+    }
   }
   if (o.realtime && o.jenis === 'berkas') args.push('-re');
   args.push('-i', o.sumber, '-an');

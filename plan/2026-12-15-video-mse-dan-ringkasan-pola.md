@@ -232,6 +232,11 @@ Usaha total ±9-11 hari kerja worker, belum termasuk jeda titik berhenti dan 1-2
 - Belum diuji: HLS/CCTV nyata, DML, kolam bersama nyata (di klip lokal `antreKolam=-`), MSE.
 - Cara pemilik: lihat `dashboard/README.md` bagian "Pengukuran kinerja deteksi" (kolom Tahap 0b dan cara membaca).
 
+### Tahap 0c - Pacing HLS (16 Des 2026) - status: kode siap, menunggu ukur ulang pemilik
+- Latar: ukur 0b membuktikan frame HLS tiba berombongan per segmen (±2 dtk); antrean `terbaru` kapasitas 1 membuang hampir semua, `deteksi/s` 0,6-1,4.
+- Perubahan (di balik `DETEKSI_HLS_PACING=1`, bawaan mati, argumen lama identik): `sumber.ts` (`pacingHlsAktif`, `pilihModePacing`, opsi `pacingHls` pada `bangunArgsFfmpeg`: `-re` atau `-readrate 1` lalu `-live_start_index -1` sebelum `-i`), `ffmpeg.ts` (`modePacingHls`: deteksi versi lewat `-version`, cache, gagal = `-re`), `aliran-mse.ts` (`hlsTepiLive`: `-live_start_index -1` saja; `-re` sudah ada), `tests/deteksi/hls-pacing.test.ts`, `.env.example`, `README.md`, `CHANGELOG.md`.
+- Belum diuji: HLS/CCTV nyata, DML. Cara pemilik: `DETEKSI_UKUR=1 DETEKSI_HLS_PACING=1 DETEKSI_PROVIDER=dml bun run dev`, bandingkan `deteksi/s`, `gelombang`, `dibuang` dengan 0b.
+
 ### Tahap 1 - Layout (15 Des 2026) - status: dikerjakan (kode dan tes selesai; uji visual oleh pemilik belum dilakukan)
 - Berkas: baru `dashboard/app/components/simpang/DrawerKaki.tsx` (Drawer kanan; ponsel penuh lebar; isi `IsiDrawerKaki` = lampu simulasi
   per kaki + status kamera per kaki, tanpa KPI) dan `PolaSegera.tsx` (placeholder "Pola per jam segera hadir"); ubah `pantau-simpang.tsx`
