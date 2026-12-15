@@ -34,7 +34,7 @@
 import type { PesanServer } from './kontrak-live';
 import type { ProviderOrt } from './mesin-ort';
 import { GalatLive, type KlienLive, type KonteksLive, type PengelolaLive } from './pengelola';
-import { ukurGlobal } from './ukur';
+import { ukurAktif, ukurGlobal } from './ukur';
 
 const PERAN_SUPER_ADMIN = 'super-admin';
 export const SEWA_SIMPANG_MS = 120_000;
@@ -71,20 +71,20 @@ export interface KonfigKoleksi {
   fpsTotal: number | null;
   /** DETEKSI_FPS_MAKS (batas per kamera). */
   fpsMaks: number;
-  /** DETEKSI_SIMPANG_VIDEO: `mse` = satu kamera (kamera pertama) simpang memakai video langsung; bawaan `rgb`. */
+  /** DETEKSI_SIMPANG_VIDEO: `mse` (bawaan) = kamera simpang memakai video langsung; `rgb` = hanya JPEG (perilaku lama). */
   videoSimpang?: 'rgb' | 'mse';
-  /** DETEKSI_SIMPANG_MSE_MAKS dibaca apa adanya; dibatasi `MSE_MAKS_TAHAP` oleh `mseMaksEfektif`. */
+  /** DETEKSI_SIMPANG_MSE_MAKS dibaca apa adanya; angka <1 atau tak valid = `MSE_MAKS_BAWAAN` (`mseMaksEfektif`). */
   mseMaks?: number;
 }
 
-/** Tahap 2: hanya satu kamera per sesi simpang boleh MSE (2 dan 4 kamera menyusul di tahap 3-4). */
-export const MSE_MAKS_TAHAP = 1;
+/** Bawaan jumlah kamera MSE per sesi simpang (maks kamera simpang). Jumlah kamera sesi sudah dibatasi `kameraMaks`. */
+export const MSE_MAKS_BAWAAN = 4;
 
-/** Jumlah kamera MSE yang diizinkan: 0 bila mode rgb; selain itu `mseMaks` dibatasi 1..`MSE_MAKS_TAHAP`. */
+/** Jumlah kamera MSE yang diizinkan: 0 bila mode rgb; selain itu `mseMaks` (bilangan bulat >= 1) atau bawaan. */
 export function mseMaksEfektif(k: Pick<KonfigKoleksi, 'videoSimpang' | 'mseMaks'>): number {
   if (k.videoSimpang !== 'mse') return 0;
-  const n = Number.isFinite(k.mseMaks) ? Math.floor(k.mseMaks as number) : 1;
-  return Math.max(1, Math.min(MSE_MAKS_TAHAP, n));
+  const n = Math.floor(k.mseMaks as number);
+  return Number.isFinite(n) && n >= 1 ? n : MSE_MAKS_BAWAAN;
 }
 
 export interface DepKoleksi {
@@ -231,6 +231,8 @@ export interface StatusKoleksi {
   dilewati: Array<{ kameraId: string; arah: string | null; alasan: string }>;
   /** HANYA untuk super-admin. */
   provider?: ProviderOrt;
+  /** HANYA super-admin: total kbps video ke klien dari semua kamera MSE (tidak ada = belum ada data). */
+  kbpsKlienTotal?: number;
 }
 
 function statistikVideoDari(
@@ -462,6 +464,11 @@ export class KoleksiLive {
         ...(galat ? { galat } : {}),
       };
     });
+    let kbpsTotal: number | null = null;
+    for (const k of kamera) {
+      const kb = k.statistikVideo?.kbpsKlien;
+      if (typeof kb === 'number' && Number.isFinite(kb)) kbpsTotal = (kbpsTotal ?? 0) + kb;
+    }
     return {
       aktif: true,
       simpangId: a.simpangId,
@@ -472,6 +479,7 @@ export class KoleksiLive {
       peringatanAnggaran,
       kamera,
       dilewati: a.dilewati,
+      ...(superAdmin && kbpsTotal !== null ? { kbpsKlienTotal: kbpsTotal } : {}),
     };
   }
 
@@ -652,12 +660,24 @@ export class KoleksiLive {
     };
     this._aktif = baru;
     const nRencana = dipilih.length;
-    // Kamera MSE = `mseMaksEfektif` kamera pertama menurut urutan pilihan (tahap 2: satu kamera).
+    // Semua kamera sesi bermode MSE sampai batas `mseMaksEfektif`; sisanya JPEG.
     let sisaMse = mseMaksEfektif(this.dep.konfig());
     const fpsFn = () => {
       const v = this._aktif === baru ? this.fpsPerKamera() : this.fpsPerKamera(nRencana);
       // Pengukuran (DETEKSI_UKUR=1): jumlah kamera bersesi; tidak berbiaya bila mati.
       ukurGlobal('kameraBersesi', baru.kamera.size);
+      if (ukurAktif()) {
+        let total = 0;
+        let ada = false;
+        for (const c of baru.kamera.values()) {
+          const kb = c.mse ? c.pengelola.infoVideo?.kbpsKlien : null;
+          if (typeof kb === 'number' && Number.isFinite(kb)) {
+            total += kb;
+            ada = true;
+          }
+        }
+        if (ada) ukurGlobal('mseKbpsTotal', total);
+      }
       return v;
     };
     try {

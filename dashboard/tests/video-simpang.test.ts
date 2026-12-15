@@ -1,9 +1,16 @@
 /** Pembantu murni video MSE di tile simpang (tanpa DOM, tanpa CCTV). */
 import { describe, expect, test } from 'bun:test';
 import {
+  alasanSementara,
   BATAS_MACET_MS,
+  catatGagalMse,
+  gagalMse,
+  JEDA_COBA_ULANG_MS,
+  jadwalCobaLagiMse,
   kotakKeLayar,
   LacakMacet,
+  MAKS_COBA_ULANG,
+  mulaiCobaLagiMse,
   pilihKameraMse,
   skalaContain,
   teksAlasanFallback,
@@ -13,31 +20,73 @@ describe('pilihKameraMse', () => {
   const kaki = [
     { kameraId: 'a', video: 'jpeg' as const },
     { kameraId: 'b', video: 'mse' as const },
-    { kameraId: 'c' },
+    { kameraId: 'c', video: 'mse' as const },
+    { kameraId: 'd' },
   ];
-  test('desktop: kamera yang ditetapkan server dan sedang dialirkan', () => {
-    expect(
-      pilihKameraMse(kaki, { seluler: false, terpilih: null, dialirkan: ['a', 'b', 'c'] }),
-    ).toBe('b');
+  test('semua kamera mse yang dialirkan (bukan hanya satu)', () => {
+    expect(pilihKameraMse(kaki, { dialirkan: ['a', 'b', 'c', 'd'] })).toEqual(['b', 'c']);
   });
-  test('tanpa kamera mse (mode rgb / status belum ada) = null', () => {
+  test('tanpa kamera mse (mode rgb / status belum ada) = kosong', () => {
     expect(
       pilihKameraMse([{ kameraId: 'a' }, { kameraId: 'b', video: 'jpeg' }], {
-        seluler: false,
-        terpilih: null,
         dialirkan: ['a', 'b'],
       }),
-    ).toBeNull();
+    ).toEqual([]);
   });
-  test('kamera mse yang tidak dialirkan (tanpa sesi / tidak digambar) = null', () => {
-    expect(pilihKameraMse(kaki, { seluler: false, terpilih: null, dialirkan: ['a', 'c'] })).toBe(
-      null,
-    );
+  test('kamera mse yang tidak dialirkan (ponsel: tile lain tidak digambar) tidak dipilih', () => {
+    expect(pilihKameraMse(kaki, { dialirkan: ['b'] })).toEqual(['b']);
+    expect(pilihKameraMse(kaki, { dialirkan: ['a', 'd'] })).toEqual([]);
   });
-  test('ponsel: hanya bila kamera mse juga yang terpilih; kamera lain tetap JPEG', () => {
-    expect(pilihKameraMse(kaki, { seluler: true, terpilih: 'b', dialirkan: ['b'] })).toBe('b');
-    expect(pilihKameraMse(kaki, { seluler: true, terpilih: 'a', dialirkan: ['a'] })).toBeNull();
-    expect(pilihKameraMse(kaki, { seluler: true, terpilih: null, dialirkan: ['b'] })).toBe('b');
+});
+
+describe('fallback MSE per tile dan coba ulang', () => {
+  const T0 = 1_000_000;
+  test('kegagalan satu kamera tidak memengaruhi kamera lain', () => {
+    const m = catatGagalMse({}, 'a', 'buffer-macet', T0);
+    expect(gagalMse(m, 'a')?.alasan).toBe('buffer-macet');
+    expect(gagalMse(m, 'b')).toBeNull();
+    const m2 = catatGagalMse(m, 'b', 'pemutar-galat', T0);
+    expect(gagalMse(m2, 'a')).toEqual(gagalMse(m, 'a'));
+  });
+  test('alasan sementara dijadwalkan ulang 45 dtk; permanen tidak', () => {
+    const m = catatGagalMse({}, 'a', 'buffer-macet', T0);
+    expect(m.a?.ulangMs).toBe(T0 + JEDA_COBA_ULANG_MS);
+    expect(jadwalCobaLagiMse(m, T0 + 5000)).toEqual([['a', JEDA_COBA_ULANG_MS - 5000]]);
+    for (const a of ['tak-didukung', 'server-jpeg'] as const) {
+      const p = catatGagalMse({}, 'a', a, T0);
+      expect(p.a?.ulangMs).toBeNull();
+      expect(jadwalCobaLagiMse(p, T0)).toEqual([]);
+      expect(mulaiCobaLagiMse(p, 'a')).toBe(p);
+    }
+    expect(alasanSementara('pemutar-galat')).toBe(true);
+    expect(alasanSementara('tak-didukung')).toBe(false);
+  });
+  test('panggilan ganda saat sudah gagal diabaikan', () => {
+    const m = catatGagalMse({}, 'a', 'buffer-macet', T0);
+    expect(catatGagalMse(m, 'a', 'pemutar-galat', T0 + 1)).toBe(m);
+  });
+  test('coba lagi: tile kembali ke video, jeda berlipat, maks lalu menetap JPEG', () => {
+    let m = catatGagalMse({}, 'a', 'buffer-macet', T0);
+    let t = T0;
+    const jeda: number[] = [];
+    for (let i = 0; i < MAKS_COBA_ULANG; i++) {
+      jeda.push((m.a?.ulangMs ?? 0) - t);
+      t = m.a?.ulangMs ?? t;
+      m = mulaiCobaLagiMse(m, 'a');
+      expect(gagalMse(m, 'a')).toBeNull(); // sedang mencoba MSE lagi
+      expect(jadwalCobaLagiMse(m, t)).toEqual([]);
+      m = catatGagalMse(m, 'a', 'buffer-macet', t);
+    }
+    expect(jeda).toEqual([45_000, 90_000, 180_000]);
+    expect(gagalMse(m, 'a')?.gagalKali).toBe(MAKS_COBA_ULANG + 1);
+    expect(m.a?.ulangMs).toBeNull(); // menetap JPEG sampai live ulang (peta direset)
+  });
+  test('mulaiCobaLagi hanya memengaruhi kamera itu', () => {
+    let m = catatGagalMse({}, 'a', 'buffer-macet', T0);
+    m = catatGagalMse(m, 'b', 'buffer-macet', T0);
+    m = mulaiCobaLagiMse(m, 'a');
+    expect(gagalMse(m, 'a')).toBeNull();
+    expect(gagalMse(m, 'b')).not.toBeNull();
   });
 });
 

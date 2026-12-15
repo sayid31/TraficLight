@@ -46,7 +46,7 @@ export class SumberPalsu implements SumberVideo {
     tertinggalMs: 0,
     galatTerakhir: null,
   };
-  private ditutup = false;
+  ditutup = false;
   private readonly antrean = new AntreanBingkai(1, 'terbaru');
   constructor(readonly fpsMaks: number) {}
   async buka() {
@@ -112,6 +112,13 @@ export class SumberMsePalsu extends SumberPalsu implements SumberMse {
       new Uint8Array([1, 2, 3]),
     );
     await super.buka();
+  }
+}
+
+/** Sumber mse yang gagal dibuka (meniru ffmpeg/aliran yang galat). */
+export class SumberMseGagal extends SumberMsePalsu {
+  override async buka(): Promise<void> {
+    throw new Error('sumber mse gagal');
   }
 }
 
@@ -226,6 +233,8 @@ export function rakit(
     /** Kamera bermode mse memakai sumber mse palsu (privasi/kodek memaksa encode ulang bila true). */
     encodeUlangMse?: boolean;
     batasPenontonMse?: number;
+    /** Kamera mse yang sumber mse-nya gagal dibuka. */
+    mseGagal?: string[];
   } = {},
 ): Rakitan {
   const provider = o.provider ?? 'dml';
@@ -245,7 +254,9 @@ export function rakit(
     ...(mse
       ? {
           buatSumberMse: () => {
-            const s = new SumberMsePalsu(8);
+            const s = o.mseGagal?.includes(kameraId)
+              ? new SumberMseGagal(8)
+              : new SumberMsePalsu(8);
             s.encodeUlang = o.encodeUlangMse === true;
             sumberMse.set(kameraId, [...(sumberMse.get(kameraId) ?? []), s]);
             return { sumber: s, fpsEfektif: () => 8, rahasia: [] };
