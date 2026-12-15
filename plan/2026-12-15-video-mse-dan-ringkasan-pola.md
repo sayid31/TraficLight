@@ -215,6 +215,23 @@ Usaha total ±9-11 hari kerja worker, belum termasuk jeda titik berhenti dan 1-2
   `kameraBersesi` hanya muncul di sesi simpang. Pengukuran pemilik (Denpasar, Puputan, Kenyeri, 4 kamera) belum dijalankan.
 - Cara pemilik: lihat `dashboard/README.md` bagian "Pengukuran kinerja deteksi".
 
+### Tahap 0b - Ukur lanjutan (16 Des 2026) - status: dikerjakan (kode dan tes selesai; pengukuran ulang oleh pemilik belum dilakukan)
+- Latar: ukur nyata pemilik (4 kamera Denpasar, DML): `fpsSumber` 7-8, tahap terukur ~100 ms, tetapi `deteksi/s` 0,5-1, CPU 1,7%, lag loop 1,7 ms,
+  dibuang 66-70 per 10 dtk. Hipotesis: H1 frame HLS tiba berombongan per segmen dan antrean `terbaru` (kapasitas 1) membuang hampir semuanya;
+  H2 latensi `postMessage` Worker di luar infer; H3 `it.next()` kosong lama.
+- Berkas: `server/deteksi/ukur.ts` (selang, gelombang, ringkasan, kolom baru), `sumber.ts` (`AntreanBingkai.pantauMasuk`, `SumberVideo.pasangPantauMasuk?`
+  opsional), `ffmpeg.ts` dan `aliran-mse.ts` (meneruskan kait ke antrean), `pengelola.ts` (tungguFrame/tidur/putaran/semuaDeteksi/rttWorker/umurFrame),
+  `detektor.ts` (`kirimMs`, hanya bila `ukurAktif()`), `detektor-bersama.ts` (`antreMs` ke hasil), `tests/deteksi/ukur.test.ts`, `dashboard/README.md`, `CHANGELOG.md`.
+- Keputusan: selang diukur di `AntreanBingkai.push` (sebelum membuang); kait `null` bila mati (satu pemeriksaan null per frame, tanpa alokasi). `gelombang` =
+  >= 2 frame berturut-turut dengan selang < 50 ms. `rttWorker` memakai waktu janji `detektor.deteksi` (bukan `Promise.all`) dikurangi antre+kirim+pra+infer+pasca,
+  agar encode JPEG tidak mengotori; `semuaDeteksi` tetap `Promise.all` penuh. Perilaku deteksi/pacing/anggaran/sumber tidak diubah.
+- Perintah dan hasil: tsc 0 galat; biome bersih pada berkas yang diubah; `bun test tests/deteksi` 232 lulus, 2 dilewati, 0 gagal; `bun test tests` penuh sekali
+  sendirian 1856 lulus, 23 dilewati, 0 gagal. Uji nyata klip lokal (live-nyata, `DETEKSI_UKUR=1`, 35 dtk, tanpa CCTV): mis. `selang<10ms=0 selang>500ms=0
+  selangMax=163ms selangMed=126ms gelombang=0(rata 0,maks 0) tungguFrame=0.1ms(p95 0.2) tidur=6.3ms putaran=127.1ms(p95 135.2) semuaDeteksi=117.4ms kirim=0.3ms
+  rttWorker=0.8ms umurFrame=371.4ms(p95 384)` (aliran rata, jadi bukan H1; `umurFrame` tinggi karena adapter berkas memakai antrean berurutan).
+- Belum diuji: HLS/CCTV nyata, DML, kolam bersama nyata (di klip lokal `antreKolam=-`), MSE.
+- Cara pemilik: lihat `dashboard/README.md` bagian "Pengukuran kinerja deteksi" (kolom Tahap 0b dan cara membaca).
+
 ### Tahap 1 - Layout (15 Des 2026) - status: dikerjakan (kode dan tes selesai; uji visual oleh pemilik belum dilakukan)
 - Berkas: baru `dashboard/app/components/simpang/DrawerKaki.tsx` (Drawer kanan; ponsel penuh lebar; isi `IsiDrawerKaki` = lampu simulasi
   per kaki + status kamera per kaki, tanpa KPI) dan `PolaSegera.tsx` (placeholder "Pola per jam segera hadir"); ubah `pantau-simpang.tsx`

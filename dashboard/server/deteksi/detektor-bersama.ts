@@ -313,11 +313,14 @@ export class KolamDetektor {
   private async jalankan(p: Pekerja, t: Tugas): Promise<void> {
     try {
       const u = t.masukMs === undefined ? null : ukurKamera(t.kameraId);
+      let antreMs: number | undefined;
       if (u && t.masukMs !== undefined) {
-        u.catatDurasi('antre', performance.now() - t.masukMs);
+        antreMs = performance.now() - t.masukMs;
+        u.catatDurasi('antre', antreMs);
         u.setel('provider', this._provider ?? '-');
       }
       const h = await p.d.deteksi(t.rgb, t.lebar, t.tinggi);
+      if (antreMs !== undefined) h.antreMs = antreMs;
       u?.tambah('dilayani');
       this.dilayani.set(t.kameraId, (this.dilayani.get(t.kameraId) ?? 0) + 1);
       t.resolve(h);

@@ -35,6 +35,8 @@ export interface SumberVideo {
   buka(): Promise<void>;
   bingkai(): AsyncIterable<FrameMentah>;
   tutup(): Promise<void>;
+  /** Hanya pengukuran (DETEKSI_UKUR): panggil `cb(diterimaMs)` tiap frame masuk antrean, SEBELUM antrean membuang. */
+  pasangPantauMasuk?(cb: ((diterimaMs: number) => void) | null): void;
 }
 
 // ---------- logika murni ----------
@@ -196,6 +198,8 @@ export class AntreanBingkai {
   private penungguRuang: (() => void) | null = null;
   private tertutup = false;
   dibuang = 0;
+  /** Hanya pengukuran: dipanggil untuk SETIAP frame yang masuk (termasuk yang nanti dibuang). null = mati. */
+  pantauMasuk: ((diterimaMs: number) => void) | null = null;
   constructor(
     private readonly kapasitas: number,
     private readonly kebijakan: 'terbaru' | 'berurutan',
@@ -212,6 +216,7 @@ export class AntreanBingkai {
 
   push(f: FrameMentah): void {
     if (this.tertutup) return;
+    this.pantauMasuk?.(f.diterimaMs);
     if (this.penunggu) {
       const p = this.penunggu;
       this.penunggu = null;
