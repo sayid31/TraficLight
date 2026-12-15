@@ -78,6 +78,8 @@ export interface PendengarFrame {
 }
 
 export const ID_REKAMAN = 'klip-uji';
+/** Encode malas: encode ulang dimatikan setelah selama ini tanpa penonton `mse`. */
+export const TUNDA_MATI_VIDEO_MS = 5000;
 export const AMBANG_PERINGATAN_FPS = 3;
 /**
  * Mode tile (Layar pantau simpang, S6): JPEG kecil dari frame yang SUDAH didekode untuk deteksi (tanpa sambungan
@@ -191,6 +193,7 @@ export interface DepPengelola {
     sumber: SumberLive,
     fpsMaks: number,
     filterPrivasi: string | null,
+    opsi?: { enkodeMalas?: boolean },
   ): SumberMseDibuat;
   fabrikDetektor: FabrikDetektor;
   fabrikPengode: FabrikPengode;
@@ -238,6 +241,17 @@ export interface OpsiPengelola {
    * dibatasi `fpsMaks` dan minimal 0,5. Tidak ada = `fpsMaks` tetap (mode satu kamera, perilaku lama).
    */
   fpsMaksDinamis?: () => number;
+  /**
+   * Video simpang (tahap 2): sesi ini memakai sumber `mse` walau penonton pertamanya (jangkar) tanpa video, supaya
+   * penonton TILE yang meminta `mse` bisa diizinkan. Bawaan mati (perilaku lama: mode ditentukan penonton pertama).
+   */
+  sesiMse?: boolean;
+  /** Encode ulang (privasi/kodek) hanya jalan selagi ada penonton `mse` (lihat `SumberMse.perluVideo`). */
+  enkodeMalas?: boolean;
+  /** Batas penonton `mse` per kamera (hanya untuk penonton tile); bawaan 3. */
+  batasPenontonMse?: number;
+  /** Encode malas: ms tanpa penonton `mse` sebelum encode dimatikan (bawaan `TUNDA_MATI_VIDEO_MS`). */
+  tundaMatiVideoMs?: number;
 }
 
 /** Hitungan masuk/keluar kumulatif per kelas (satu mesin, atau dasar dari mesin-mesin sebelumnya dalam sesi). */
@@ -332,6 +346,8 @@ interface Sesi {
   bingkaiFps: number;
   /** Penyedia inferensi aktual (dari detektor setelah dimuat); hanya dikirim ke super-admin. */
   provider?: 'cpu' | 'dml';
+  /** Sejak kapan tidak ada penonton `mse` (hanya untuk mode encode malas); null = ada atau belum dihitung. */
+  tanpaMseSejakMs?: number | null;
   bangun: (() => void) | null;
   timer: ReturnType<typeof setInterval> | null;
   selesai: Promise<void>;
@@ -383,6 +399,10 @@ export class PengelolaLive {
   private readonly pemilikKunci: string;
   private readonly grupKunci: string | null;
   private readonly fpsMaksDinamis: (() => number) | null;
+  private readonly sesiMse: boolean;
+  private readonly enkodeMalas: boolean;
+  private readonly batasPenontonMse: number;
+  private readonly tundaMatiVideoMs: number;
 
   constructor(
     private readonly dep: DepPengelola,
@@ -400,6 +420,10 @@ export class PengelolaLive {
     this.pemilikKunci = o.kunci?.pemilik ?? PEMILIK_LIVE;
     this.grupKunci = o.kunci?.grup ?? null;
     this.fpsMaksDinamis = o.fpsMaksDinamis ?? null;
+    this.sesiMse = o.sesiMse === true;
+    this.enkodeMalas = o.enkodeMalas === true;
+    this.batasPenontonMse = Math.max(1, Math.floor(o.batasPenontonMse ?? 3));
+    this.tundaMatiVideoMs = o.tundaMatiVideoMs ?? TUNDA_MATI_VIDEO_MS;
   }
 
   /** Batas FPS saat ini: `fpsMaks`, atau anggaran dinamis (dibatasi `fpsMaks`, minimal 0,5). */
@@ -423,11 +447,49 @@ export class PengelolaLive {
    * Tambahkan penonton ke sesi yang SEDANG berjalan (tidak pernah memulai sesi baru). false bila tidak ada sesi atau
    * sesi sedang berhenti. Dipakai koleksi simpang untuk memasang lagi penonton jangkar setelah sewa diperpanjang.
    */
-  tambahPenonton(klien: KlienLive, konteks: KonteksLive, opsi: { tile?: boolean } = {}): boolean {
+  tambahPenonton(
+    klien: KlienLive,
+    konteks: KonteksLive,
+    opsi: { tile?: boolean; mse?: boolean } = {},
+  ): boolean {
     const s = this.sesi;
     if (!s || s.dihentikan) return false;
-    if (!s.penonton.has(klien)) this.gabung(s, klien, konteks, false, opsi.tile === true);
+    if (!s.penonton.has(klien))
+      this.gabung(
+        s,
+        klien,
+        konteks,
+        opsi.mse === true && typeof klien.kirimBiner === 'function',
+        opsi.tile === true,
+      );
     return true;
+  }
+
+  /**
+   * Keadaan video sesi untuk status koleksi/super-admin: mode (`mse` bila sesi memakai sumber `mse`), jumlah penonton
+   * `mse`, dan statistik aliran (fps sumber, kbps ke klien, encode ulang). null bila tidak ada sesi.
+   */
+  get infoVideo(): {
+    mode: 'mse' | 'jpeg';
+    penontonMse: number;
+    fpsSumber: number | null;
+    kbpsKlien: number | null;
+    encodeUlang: boolean | null;
+    encodeAktif: boolean | null;
+  } | null {
+    const s = this.sesi;
+    if (!s) return null;
+    let penontonMse = 0;
+    for (const p of s.penonton.values()) if (p.mse) penontonMse++;
+    const st = s.mse ? (s.sumberAktif as Partial<SumberMse> | null)?.statistik?.() : undefined;
+    return {
+      mode: s.mse ? 'mse' : 'jpeg',
+      penontonMse,
+      fpsSumber: st?.fpsSumber ?? null,
+      kbpsKlien: st?.kbpsKlien ?? null,
+      encodeUlang: st?.encodeUlang ?? null,
+      encodeAktif: st?.encodeAktif ?? null,
+    };
   }
 
   /** Penyedia inferensi aktual sesi (setelah model dimuat), atau undefined. */
@@ -545,7 +607,7 @@ export class PengelolaLive {
       kameraId,
       sumber,
       kameraNama: nama ? nama.slice(0, 200) : null,
-      mse: mintaMse && Boolean(this.dep.buatSumberMse),
+      mse: (mintaMse || this.sesiMse) && Boolean(this.dep.buatSumberMse),
       fragmenDibuang: 0,
       penonton: new Map(),
       penontonMaks: 0,
@@ -726,11 +788,19 @@ export class PengelolaLive {
     mintaMse: boolean,
     tile = false,
   ): void {
+    // Penonton tile boleh `mse` hanya bila sesi bermode mse DAN slot penonton masih ada; selain itu dijawab mode
+    // `jpeg` (klien jatuh ke tile JPEG). Penonton satu kamera (bukan tile) tidak dibatasi (perilaku lama).
+    let bolehMse = mintaMse && s.mse;
+    if (bolehMse && tile) {
+      let n = 0;
+      for (const q of s.penonton.values()) if (q.mse) n++;
+      bolehMse = n < this.batasPenontonMse;
+    }
     const p: Penonton = {
       klien,
       konteks,
-      mintaMse: mintaMse && !tile,
-      mse: mintaMse && !tile && s.mse,
+      mintaMse,
+      mse: bolehMse,
       videoSiap: false,
       jpegDiumumkan: false,
       fragmenDibuang: 0,
@@ -742,8 +812,38 @@ export class PengelolaLive {
     this.kirimStatus(s);
     if (s.penanda !== undefined)
       this.kirimKe(klien, { t: 'penanda', kameraId: s.kameraId, penanda: s.penanda });
-    if (p.mse) this.kirimAwalVideo(s, p);
-    else this.umumkanJpeg(s, p);
+    if (p.mse) {
+      this.kirimAwalVideo(s, p);
+      this.selaraskanVideo(s);
+    } else this.umumkanJpeg(s, p);
+  }
+
+  /**
+   * Encode malas: nyalakan encode ulang selagi ada penonton `mse`; matikan setelah `TUNDA_MATI_VIDEO_MS` tanpa
+   * penonton (menghindari bolak-balik saat halaman dimuat ulang) dan lupakan init/GOP lama (init baru dikirim
+   * saat encode menyala lagi). Tanpa efek bila `enkodeMalas` mati.
+   */
+  private selaraskanVideo(s: Sesi): void {
+    if (!this.enkodeMalas || !s.mse) return;
+    const sm = s.sumberAktif as Partial<SumberMse> | null;
+    if (!sm?.perluVideo) return;
+    let ada = false;
+    for (const p of s.penonton.values()) if (p.mse) ada = true;
+    if (ada) {
+      s.tanpaMseSejakMs = null;
+      sm.perluVideo(true);
+      return;
+    }
+    const now = this.sekarang();
+    s.tanpaMseSejakMs ??= now;
+    if (now - s.tanpaMseSejakMs < this.tundaMatiVideoMs) return;
+    sm.perluVideo(false);
+    if (sm.statistik?.().encodeUlang) {
+      s.video = null;
+      s.gop = [];
+      s.gopByte = 0;
+      s.gopSah = false;
+    }
   }
 
   /** Penonton `mse` yang datang belakangan: pesan `video` + init + GOP tersimpan (bila ada). */
@@ -939,6 +1039,7 @@ export class PengelolaLive {
       }
     }
     this.kirimStatus(s);
+    this.selaraskanVideo(s);
     if (s.penonton.size > 0) s.terakhirAdaPenontonMs = now;
     else if (now - s.terakhirAdaPenontonMs >= this.batasTanpaKlienMs)
       this.berhenti(s, 'tanpa-klien');
@@ -1008,7 +1109,14 @@ export class PengelolaLive {
           if (buatMse) {
             // Sumber dibuka pada batas `fpsMaks` (bukan anggaran dinamis): anggaran bisa naik selama sesi, dan
             // laju sebenarnya diatur pacing tiap frame (frame berlebih dibuang antrean 'terbaru').
-            dibuat = buatMse.call(this.dep, s.kameraId, s.sumber, this.fpsMaks, filter);
+            dibuat = buatMse.call(
+              this.dep,
+              s.kameraId,
+              s.sumber,
+              this.fpsMaks,
+              filter,
+              this.enkodeMalas ? { enkodeMalas: true } : undefined,
+            );
             sumber = dibuat.sumber;
             s.sumberAktif = sumber;
             s.rahasia = dibuat.rahasia;
@@ -1017,6 +1125,7 @@ export class PengelolaLive {
               video: (info, init) => this.kirimVideo(s, info, init),
               fragmen: (d) => this.kirimFragmen(s, d),
             });
+            this.selaraskanVideo(s);
           } else {
             dibuat = this.dep.buatSumber(s.kameraId, s.sumber, this.fpsMaks);
             sumber = dibuat.sumber;
@@ -1028,7 +1137,7 @@ export class PengelolaLive {
           if (s.dihentikan) break;
           const { lebar, tinggi } = sumber.info;
           s.ukuran = { lebar, tinggi };
-          if (!buatMse) for (const p of s.penonton.values()) this.umumkanJpeg(s, p);
+          for (const p of s.penonton.values()) if (!p.mse) this.umumkanJpeg(s, p);
           jpeg.buat = () => this.dep.fabrikPengode({ lebar, tinggi, filter });
           const ut = ukuranTile(lebar, tinggi);
           jpeg.ukuranTile = ut;
@@ -1205,8 +1314,9 @@ export class PengelolaLive {
       let adaTile = false;
       const waktuTile = this.sekarang() - jpeg.tileTerakhirMs >= JARAK_TILE_MS;
       for (const p of s.penonton.values()) {
-        if (p.tile) adaTile = true;
+        if (p.tile && !p.mse) adaTile = true;
         if (this.sibuk(p)) continue;
+        if (p.mse) continue;
         if (p.tile) butuhTile ||= waktuTile;
         else if (!p.mse) butuhJpeg = true;
       }
@@ -1398,7 +1508,7 @@ export class PengelolaLive {
             fps: this.ukurFps(s).fps,
             latensiMs: Math.max(0, this.sekarang() - f.diterimaMs),
           },
-          (p) => p.tile && siap(p),
+          (p) => p.tile && !p.mse && siap(p),
         );
       }
       if (s.mse) {
@@ -1414,9 +1524,15 @@ export class PengelolaLive {
             fps: this.ukurFps(s).fps,
             latensiMs: Math.max(0, this.sekarang() - f.diterimaMs),
           },
-          (p) => p.mse && !p.tile && siap(p),
+          (p) => p.mse && siap(p),
         );
         const st = (sumber as Partial<SumberMse>).statistik?.();
+        // Pengukuran (DETEKSI_UKUR=1): statistik video ikut baris `[ukur]` kamera (label terakhir saat ringkasan).
+        if (u && st && s.seq % 20 === 0) {
+          u.setel('mseFps', String(st.fpsSumber));
+          u.setel('mseKbps', String(st.kbpsKlien));
+          u.setel('mseEnkode', st.encodeAktif ? 'ya' : st.encodeUlang ? 'mati' : 'salin');
+        }
         if (st && s.seq > 0 && s.seq % 100 === 0)
           this.dep.log?.('live: ukuran aliran video', {
             kameraId: s.kameraId,

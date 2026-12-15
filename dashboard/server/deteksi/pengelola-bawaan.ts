@@ -229,7 +229,7 @@ export function buatDepBawaan(): DepPengelola {
     buatSumberMse:
       env('DETEKSI_VIDEO').toLowerCase() === 'jpeg'
         ? undefined
-        : (kameraId, sumber, fpsMaks, filterPrivasi) => {
+        : (kameraId, sumber, fpsMaks, filterPrivasi, opsi) => {
             if (sumber === 'rekaman') {
               return {
                 sumber: new SumberFfmpegMse({
@@ -239,6 +239,7 @@ export function buatDepBawaan(): DepPengelola {
                   fpsMaks,
                   filterPrivasi,
                   sambungUlang: false,
+                  enkodeMalas: opsi?.enkodeMalas === true,
                 }),
                 fpsEfektif: () => fpsMaks,
                 rahasia: [],
@@ -256,6 +257,7 @@ export function buatDepBawaan(): DepPengelola {
                 filterPrivasi,
                 sambung: SAMBUNG_LIVE,
                 sambungUlang: true,
+                enkodeMalas: opsi?.enkodeMalas === true,
               }),
               fpsEfektif: () => fpsMaks,
               rahasia: turunanRahasia(url),

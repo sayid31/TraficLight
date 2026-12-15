@@ -13,6 +13,7 @@
  */
 import { jalurFfmpeg, probeSumber } from './ffmpeg';
 import {
+  fragmenKunci,
   type HasilPisah,
   hitungSampel,
   type KodekVideo,
@@ -57,12 +58,19 @@ export interface StatistikAliran {
   kbpsKlien: number;
   kodek: KodekVideo | null;
   encodeUlang: boolean;
+  /** ffmpeg C (encode ulang) sedang berjalan (mode malas: hanya bila ada penonton video). */
+  encodeAktif?: boolean;
   fragmenKlien: number;
 }
 
 export interface SumberMse extends SumberVideo {
   pasangPenerima(p: PenerimaMse): void;
   statistik(): StatistikAliran;
+  /**
+   * Ada penonton yang butuh video? Hanya berarti untuk sumber `enkodeMalas`: ffmpeg C dinyalakan saat true dan
+   * dimatikan saat false (deteksi tetap jalan). Tanpa `enkodeMalas` tidak berpengaruh.
+   */
+  perluVideo?(b: boolean): void;
 }
 
 // ------------------------------------------------------------------------------------------------ argumen ffmpeg
@@ -317,6 +325,11 @@ export interface OpsiSumberMse {
   sambungUlang: boolean;
   timeoutDetik?: number;
   sekarang?: () => number;
+  /**
+   * Encode ulang (privasi/kodek) malas: ffmpeg C hanya jalan selagi `perluVideo(true)`. Selama mati, video TIDAK
+   * dikirim ke klien (tidak pernah mengirim aliran asli tanpa penutup privasi). Bawaan mati (C jalan terus).
+   */
+  enkodeMalas?: boolean;
 }
 
 export class SumberFfmpegMse implements SumberMse {
@@ -327,6 +340,9 @@ export class SumberFfmpegMse implements SumberMse {
   private fps: number | null = null;
   private kodek: KodekVideo | null = null;
   private encodeUlang = false;
+  private encodeJalan = false;
+  private perluVideoFlag = false;
+  private kendaliEnkode: ((nyala: boolean) => void) | null = null;
   private sambungUlangKe = 0;
   private tertinggalMs = 0;
   private galat: string | null = null;
@@ -364,6 +380,12 @@ export class SumberFfmpegMse implements SumberMse {
     this.penerima = p;
   }
 
+  perluVideo(b: boolean): void {
+    if (this.perluVideoFlag === b) return;
+    this.perluVideoFlag = b;
+    this.kendaliEnkode?.(b);
+  }
+
   statistik(): StatistikAliran {
     const now = (this.o.sekarang ?? Date.now)();
     const laju = (j: { t: number; n: number }[]) => {
@@ -380,6 +402,7 @@ export class SumberFfmpegMse implements SumberMse {
       kbpsKlien: Math.round((laju(this.jendelaByte) * 8) / 1000),
       kodek: this.kodek,
       encodeUlang: this.encodeUlang,
+      encodeAktif: this.encodeJalan,
       fragmenKlien: this.fragmenKlien,
     };
   }
@@ -481,17 +504,88 @@ export class SumberFfmpegMse implements SumberMse {
       try {
         const hulu = spawnPipa(biner, argsHulu(opsiArgs), false);
         const deteksi = spawnPipa(biner, argsDeteksi(opsiArgs), true);
-        const enkode = this.encodeUlang ? spawnPipa(biner, argsEncode(opsiArgs), true) : null;
+        const malas = this.encodeUlang && this.o.enkodeMalas === true;
+        const enkode =
+          this.encodeUlang && !malas ? spawnPipa(biner, argsEncode(opsiArgs), true) : null;
         const proses = enkode ? [hulu, deteksi, enkode] : [hulu, deteksi];
         this.proses = proses;
         // hanya proses PUTARAN INI (pewaktu lama tidak boleh membunuh putaran berikutnya)
         const bunuh = () => {
-          for (const p of proses) p.kill();
+          for (const p of [...proses]) p.kill();
         };
         const penulis = [
           new Penulis(deteksi.stdin),
           ...(enkode ? [new Penulis(enkode.stdin)] : []),
         ];
+        if (enkode) this.encodeJalan = true;
+        // Mode malas: ffmpeg C dinyalakan/dimatikan sesuai `perluVideo`; dimulai dari init + keyframe berikutnya.
+        let initHulu: Uint8Array | null = null;
+        let enkodeMalas: ProsesMse | null = null;
+        let penulisMalas: Penulis | null = null;
+        let tungguKunci = false;
+        const sengaja = new Set<ProsesMse>();
+        const matikanMalas = () => {
+          const e = enkodeMalas;
+          if (!e) return;
+          sengaja.add(e);
+          enkodeMalas = null;
+          penulisMalas?.tutup();
+          penulisMalas = null;
+          this.encodeJalan = false;
+          e.kill();
+          const i = proses.indexOf(e);
+          if (i >= 0) proses.splice(i, 1);
+        };
+        const nyalakanMalas = () => {
+          if (!malas || enkodeMalas || !initHulu || this.ditutup) return;
+          let e: ProsesMse;
+          try {
+            e = spawnPipa(biner, argsEncode(opsiArgs), true);
+          } catch (err) {
+            // gagal-nyala: dicatat tanpa URL; deteksi dan penonton lain tidak terganggu (dicoba lagi saat diminta).
+            this.galat = sembunyikanKredensial(
+              `encode video gagal dinyalakan: ${err instanceof Error ? err.message : String(err)}`.slice(
+                0,
+                300,
+              ),
+              [this.o.sumber],
+            );
+            this.encodeJalan = false;
+            return;
+          }
+          enkodeMalas = e;
+          proses.push(e);
+          const w = new Penulis(e.stdin);
+          penulisMalas = w;
+          w.tulis(initHulu);
+          tungguKunci = true;
+          this.encodeJalan = true;
+          void e.exited.then(() => {
+            if (enkodeMalas === e) {
+              enkodeMalas = null;
+              penulisMalas = null;
+              this.encodeJalan = false;
+            }
+            // C mati sendiri (bukan dimatikan karena tanpa penonton) = putaran gagal, seperti mode biasa.
+            if (!this.ditutup && !sengaja.has(e)) bunuh();
+          });
+          const pisah = new PemisahFmp4();
+          const status = { siap: false };
+          void (async () => {
+            try {
+              for await (const c of e.stdout) {
+                if (this.ditutup || enkodeMalas !== e) break;
+                this.alirKeKlien(pisah.push(c), status);
+              }
+            } catch {
+              /* proses dibunuh */
+            }
+          })();
+          void bacaBaris(e.stderr, (b) => stderrTail.push(b));
+        };
+        if (malas) {
+          this.kendaliEnkode = (nyala) => (nyala ? nyalakanMalas() : matikanMalas());
+        }
         const siapKlien = { siap: false };
         let nFrame = 0;
         const ptsTunggu = new Map<number, number>();
@@ -516,10 +610,26 @@ export class SumberFfmpegMse implements SumberMse {
                 for (const w of penulis) w.tulis(c);
                 const h = pisahHulu.push(c);
                 for (const f of h.fragmen) this.catat(this.jendelaSampel, hitungSampel(f));
-                if (!enkode) this.alirKeKlien(h, siapKlien);
+                // Mode malas: aliran asli (tanpa penutup privasi) TIDAK PERNAH diteruskan ke klien.
+                if (malas) {
+                  if (h.init) {
+                    initHulu = h.init;
+                    if (this.perluVideoFlag) nyalakanMalas();
+                  }
+                  if (penulisMalas) {
+                    for (const f of h.fragmen) {
+                      if (tungguKunci) {
+                        if (fragmenKunci(f) === false) continue;
+                        tungguKunci = false;
+                      }
+                      penulisMalas.tulis(f);
+                    }
+                  }
+                } else if (!enkode) this.alirKeKlien(h, siapKlien);
               }
             } finally {
               for (const w of penulis) w.tutup();
+              (penulisMalas as Penulis | null)?.tutup();
               // hilir diberi waktu menyelesaikan sisa data, lalu dihentikan
               setTimeout(bunuh, 3000).unref?.();
             }
@@ -597,6 +707,8 @@ export class SumberFfmpegMse implements SumberMse {
           this.o.sumber,
         ]);
       } finally {
+        this.kendaliEnkode = null;
+        this.encodeJalan = false;
         this.bunuhSemua(); // this.proses = proses putaran ini
       }
       if (this.ditutup) break;

@@ -15,7 +15,10 @@ export type ModeVideo = 'mse' | 'jpeg';
 /**
  * `simpangId` (Layar pantau simpang, S6) = penonton TILE untuk kamera `kameraId` di live simpang yang SEDANG
  * berjalan: tidak pernah memulai sesi, hanya bergabung; menerima pesan `frame` JPEG kecil (lebar <= 480 px, ±2 FPS,
- * koordinat kotak sudah diskalakan ke ukuran tile) dan `status`. `sumber` harus 'cctv'; `mse`/`ganti` diabaikan.
+ * koordinat kotak sudah diskalakan ke ukuran tile) dan `status`. `sumber` harus 'cctv'; `ganti` diabaikan. `mse: true`
+ * (tahap 2) = tile ingin video langsung: dikabulkan hanya untuk kamera bermode mse dan selama slot penonton ada
+ * (server mengirim pesan `video` mode `mse` + biner + `deteksi`); selain itu server menjawab `video` mode `jpeg` dan tile
+ * tetap menerima `frame` JPEG.
  * Ditolak `SIMPANG_TIDAK_AKTIF` / `KAMERA_BUKAN_SIMPANG` / `KAMERA_BERHENTI`.
  */
 export type PesanKlien =

@@ -28,7 +28,9 @@ import { PanelLampuBayangan } from '~/components/simpang/PanelLampuBayangan';
 import { FooterCatatan } from '~/components/simpang/PanelRingkasan';
 import { PolaSegera } from '~/components/simpang/PolaSegera';
 import { TileKamera } from '~/components/simpang/TileKamera';
-import { usePakaiSimpang } from '~/lib/live/pakai-simpang';
+import { STATUS_AWAL, type StatusKlien } from '~/lib/live/klien-live';
+import { type KeadaanTile, usePakaiSimpang } from '~/lib/live/pakai-simpang';
+import { type AlasanFallback, pilihKameraMse } from '~/lib/live/video-simpang';
 import { apiSimpang, GalatApp, type RingkasanPantau } from '~/lib/simpang/api';
 import {
   buatApiLiveSimpang,
@@ -150,8 +152,51 @@ export default function LayarPantauSimpang({ loaderData }: Route.ComponentProps)
     seluler: Boolean(seluler),
     terpilih: terpilih?.kameraId ?? null,
   });
-  const { tile } = usePakaiSimpang(id, idsTile, aktif);
+  // Video langsung (MSE, tahap 2): kamera yang ditetapkan server (`video: 'mse'`); ponsel hanya bila terpilih.
+  const modeVideo = new Map((live?.kamera ?? []).map((k) => [k.kameraId, k.video]));
+  const kameraMse = pilihKameraMse(
+    kaki.map((k) => ({ kameraId: k.kameraId, video: modeVideo.get(k.kameraId) })),
+    { seluler: Boolean(seluler), terpilih: terpilih?.kameraId ?? null, dialirkan: idsTile },
+  );
+  const [mseGagal, setMseGagal] = useState<Record<string, AlasanFallback>>({});
+  const [statusMse, setStatusMse] = useState<Record<string, StatusKlien>>({});
+  const saatFallback = useCallback((kameraId: string, alasan: AlasanFallback) => {
+    setMseGagal((m) => (m[kameraId] ? m : { ...m, [kameraId]: alasan }));
+  }, []);
+  const saatStatusMse = useCallback((kameraId: string, st: StatusKlien) => {
+    setStatusMse((m) => ({ ...m, [kameraId]: st }));
+  }, []);
+  useEffect(() => {
+    if (!aktif) {
+      setMseGagal({});
+      setStatusMse({});
+    }
+  }, [aktif]);
+  const pakaiMse = kameraMse && !mseGagal[kameraMse] ? kameraMse : null;
+  // Kamera yang memakai video langsung tidak membuka soket JPEG; jatuh ke JPEG = soket tile dibuka.
+  const { tile } = usePakaiSimpang(
+    id,
+    idsTile.filter((k) => k !== pakaiMse),
+    aktif,
+  );
   const ringkasPer = new Map(kaki.map((k) => [k.kameraId, k]));
+  const opsiVideoMse = { simpangId: id, onStatus: saatStatusMse, onFallback: saatFallback };
+  /** Properti video tiap tile: MSE, atau JPEG (dengan lencana bila kamera MSE yang jatuh ke JPEG). */
+  const videoTile = (kameraId: string) => {
+    if (kameraId === pakaiMse) {
+      const kt: KeadaanTile = {
+        status: statusMse[kameraId] ?? STATUS_AWAL,
+        frame: null,
+        terakhirMs: null,
+      };
+      return { t: kt, mse: opsiVideoMse, alasanJpeg: null };
+    }
+    return {
+      t: tile[kameraId],
+      mse: undefined,
+      alasanJpeg: kameraId === kameraMse ? (mseGagal[kameraId] ?? null) : null,
+    };
+  };
 
   const mulai = async (ganti: boolean) => {
     setSibuk('mulai');
@@ -239,7 +284,7 @@ export default function LayarPantauSimpang({ loaderData }: Route.ComponentProps)
         {terpilih && (
           <TileKamera
             kaki={terpilih}
-            t={tile[terpilih.kameraId]}
+            {...videoTile(terpilih.kameraId)}
             ringkas={ringkasPer.get(terpilih.kameraId)}
             kotak={kotak}
             liveAktif={aktif}
@@ -263,7 +308,7 @@ export default function LayarPantauSimpang({ loaderData }: Route.ComponentProps)
           <div key={s.arah} style={{ gridRow: s.baris, gridColumn: s.kolom, minWidth: 0 }}>
             <TileKamera
               kaki={s.kaki}
-              t={tile[s.kaki.kameraId]}
+              {...videoTile(s.kaki.kameraId)}
               ringkas={ringkasPer.get(s.kaki.kameraId)}
               kotak={kotak}
               liveAktif={aktif}

@@ -310,7 +310,7 @@ describe('KoleksiLive.tonton', () => {
 });
 
 describe('gerbang WebSocket: penonton tile', () => {
-  test('parsePesanKlien: simpangId hanya untuk cctv, panjang dibatasi, mse/ganti dibuang', () => {
+  test('parsePesanKlien: simpangId hanya untuk cctv, panjang dibatasi, ganti dibuang, mse diteruskan', () => {
     expect(
       parsePesanKlien(
         JSON.stringify({
@@ -321,6 +321,11 @@ describe('gerbang WebSocket: penonton tile', () => {
           mse: true,
           ganti: true,
         }),
+      ),
+    ).toEqual({ t: 'mulai', kameraId: 'a', sumber: 'cctv', simpangId: 's1', mse: true });
+    expect(
+      parsePesanKlien(
+        JSON.stringify({ t: 'mulai', kameraId: 'a', sumber: 'cctv', simpangId: 's1', mse: 'ya' }),
       ),
     ).toEqual({ t: 'mulai', kameraId: 'a', sumber: 'cctv', simpangId: 's1' });
     expect(

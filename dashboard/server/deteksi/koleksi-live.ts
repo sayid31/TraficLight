@@ -71,12 +71,32 @@ export interface KonfigKoleksi {
   fpsTotal: number | null;
   /** DETEKSI_FPS_MAKS (batas per kamera). */
   fpsMaks: number;
+  /** DETEKSI_SIMPANG_VIDEO: `mse` = satu kamera (kamera pertama) simpang memakai video langsung; bawaan `rgb`. */
+  videoSimpang?: 'rgb' | 'mse';
+  /** DETEKSI_SIMPANG_MSE_MAKS dibaca apa adanya; dibatasi `MSE_MAKS_TAHAP` oleh `mseMaksEfektif`. */
+  mseMaks?: number;
+}
+
+/** Tahap 2: hanya satu kamera per sesi simpang boleh MSE (2 dan 4 kamera menyusul di tahap 3-4). */
+export const MSE_MAKS_TAHAP = 1;
+
+/** Jumlah kamera MSE yang diizinkan: 0 bila mode rgb; selain itu `mseMaks` dibatasi 1..`MSE_MAKS_TAHAP`. */
+export function mseMaksEfektif(k: Pick<KonfigKoleksi, 'videoSimpang' | 'mseMaks'>): number {
+  if (k.videoSimpang !== 'mse') return 0;
+  const n = Number.isFinite(k.mseMaks) ? Math.floor(k.mseMaks as number) : 1;
+  return Math.max(1, Math.min(MSE_MAKS_TAHAP, n));
 }
 
 export interface DepKoleksi {
   ambilSimpang(id: string): SimpangKoleksi | null;
   /** Pengelola baru untuk satu kamera simpang (kunci bergrup, detektor bersama, `fpsMaksDinamis`). */
-  buatPengelola(kameraId: string, simpangId: string, fpsMaksDinamis: () => number): PengelolaLive;
+  buatPengelola(
+    kameraId: string,
+    simpangId: string,
+    fpsMaksDinamis: () => number,
+    /** `mse` = kamera ini memakai video langsung (sesi bermode mse; penonton tile boleh meminta mse). */
+    opsi?: { mse?: boolean },
+  ): PengelolaLive;
   /** Validasi ulang alamat kamera (SSRF). Melempar bila tidak diizinkan. */
   validasiAlamat(kameraId: string): Promise<void>;
   /** Penyedia aktual kolam bila sudah dimuat; selain itu penyedia yang diminta (env). */
@@ -119,15 +139,17 @@ class KlienJangkar implements KlienLive {
 /**
  * Pembungkus penonton tile (Layar pantau, S6): meneruskan pesan ke sambungan WebSocket asli, tetapi dianggap
  * putus begitu sewa simpang habis atau simpang berganti. Jadi penonton tile TIDAK memperpanjang hidup live simpang:
- * sewa tetap hanya diperpanjang `GET /live-simpang`. Tanpa `kirimBiner` (tidak pernah mode mse).
+ * sewa tetap hanya diperpanjang `GET /live-simpang`. `kirimBiner` hanya ada bila sambungan asli punya (mode mse).
  */
 class KlienTile implements KlienLive {
   readonly kirimTeks?: (teks: string) => void;
+  readonly kirimBiner?: (data: Uint8Array) => void;
   constructor(
     private readonly asli: KlienLive,
     private readonly hidup: () => boolean,
   ) {
     if (asli.kirimTeks) this.kirimTeks = (t) => asli.kirimTeks?.(t);
+    if (asli.kirimBiner) this.kirimBiner = (d) => asli.kirimBiner?.(d);
   }
   kirim(p: PesanServer): void {
     this.asli.kirim(p);
@@ -154,6 +176,8 @@ interface KameraKoleksi {
   arah: string | null;
   pengelola: PengelolaLive;
   jangkar: KlienJangkar;
+  /** Kamera ini ditetapkan memakai video langsung (mse); selain itu tile JPEG. */
+  mse: boolean;
 }
 
 interface Aktif {
@@ -177,6 +201,16 @@ export interface StatusKameraKoleksi {
   fps: number;
   peringatanFps: boolean;
   percobaanSambung: number;
+  /** Mode video kamera ini: `mse` (video langsung; tile boleh meminta) atau `jpeg` (tile JPEG kecil; tidak ada = jpeg). */
+  video?: 'mse' | 'jpeg';
+  /** HANYA super-admin: statistik aliran video (kamera bermode mse). */
+  statistikVideo?: {
+    penontonMse: number;
+    fpsSumber: number | null;
+    kbpsKlien: number | null;
+    encodeUlang: boolean | null;
+    encodeAktif: boolean | null;
+  };
   /** Penonton nyata (tanpa jangkar internal). */
   penonton: number;
   pesan?: string;
@@ -197,6 +231,18 @@ export interface StatusKoleksi {
   dilewati: Array<{ kameraId: string; arah: string | null; alasan: string }>;
   /** HANYA untuk super-admin. */
   provider?: ProviderOrt;
+}
+
+function statistikVideoDari(
+  v: NonNullable<PengelolaLive['infoVideo']>,
+): NonNullable<StatusKameraKoleksi['statistikVideo']> {
+  return {
+    penontonMse: v.penontonMse,
+    fpsSumber: v.fpsSumber,
+    kbpsKlien: v.kbpsKlien,
+    encodeUlang: v.encodeUlang,
+    encodeAktif: v.encodeAktif,
+  };
 }
 
 const angkaSah = (v: number | null, min: number, maks: number): v is number =>
@@ -292,6 +338,7 @@ export class KoleksiLive {
     kameraId: string,
     klien: KlienLive,
     konteks: KonteksLive,
+    opsi: { mse?: boolean } = {},
   ): TontonSimpang {
     const a = this.rapikan();
     // Sewa sudah habis (ekor sebelum sesi berhenti sendiri): jangan terima penonton tile baru.
@@ -307,7 +354,9 @@ export class KoleksiLive {
         'Kamera ini tidak sedang dipantau di simpang ini.',
       );
     const tile = new KlienTile(klien, () => this._aktif === a && this.sekarang() < a.sewaSampai);
-    if (!k.pengelola.tambahPenonton(tile, konteks, { tile: true }))
+    // Tahap 2: permintaan mse hanya dikabulkan pengelola bila sesi kamera bermode mse dan slot penonton ada;
+    // selain itu klien dijawab `video` mode jpeg dan memakai tile JPEG.
+    if (!k.pengelola.tambahPenonton(tile, konteks, { tile: true, mse: opsi.mse === true }))
       throw new GalatLive('KAMERA_BERHENTI', 'Sesi kamera ini sudah berhenti.');
     return { pengelola: k.pengelola, klien: tile };
   }
@@ -401,6 +450,10 @@ export class KoleksiLive {
         fps: jalan ? (st?.fps ?? 0) : 0,
         peringatanFps: jalan ? (st?.peringatanFps ?? false) : false,
         percobaanSambung: jalan ? (st?.percobaanSambung ?? 0) : 0,
+        video: k.mse && (!jalan || k.pengelola.infoVideo?.mode !== 'jpeg') ? 'mse' : 'jpeg',
+        ...(superAdmin && k.mse && jalan && k.pengelola.infoVideo
+          ? { statistikVideo: statistikVideoDari(k.pengelola.infoVideo) }
+          : {}),
         penonton: Math.max(
           0,
           k.pengelola.jumlahPenonton - (k.pengelola.punyaPenonton(k.jangkar) ? 1 : 0),
@@ -599,6 +652,8 @@ export class KoleksiLive {
     };
     this._aktif = baru;
     const nRencana = dipilih.length;
+    // Kamera MSE = `mseMaksEfektif` kamera pertama menurut urutan pilihan (tahap 2: satu kamera).
+    let sisaMse = mseMaksEfektif(this.dep.konfig());
     const fpsFn = () => {
       const v = this._aktif === baru ? this.fpsPerKamera() : this.fpsPerKamera(nRencana);
       // Pengukuran (DETEKSI_UKUR=1): jumlah kamera bersesi; tidak berbiaya bila mati.
@@ -608,9 +663,17 @@ export class KoleksiLive {
     try {
       for (const k of dipilih) {
         if (token.batal || this._aktif !== baru) throw dibatalkan();
-        const pengelola = this.dep.buatPengelola(k.kameraId, simpangId, fpsFn);
+        const mse = sisaMse > 0;
+        if (mse) sisaMse--;
+        const pengelola = this.dep.buatPengelola(k.kameraId, simpangId, fpsFn, { mse });
         const jangkar = new KlienJangkar(() => this.sekarang() < baru.sewaSampai);
-        baru.kamera.set(k.kameraId, { kameraId: k.kameraId, arah: k.arah, pengelola, jangkar });
+        baru.kamera.set(k.kameraId, {
+          kameraId: k.kameraId,
+          arah: k.arah,
+          pengelola,
+          jangkar,
+          mse,
+        });
         await pengelola.mulai(jangkar, { kameraId: k.kameraId, sumber: 'cctv' }, konteks);
       }
       if (token.batal || this._aktif !== baru) throw dibatalkan();

@@ -75,6 +75,98 @@ describe.skipIf(!ada)('SumberFfmpegMse pada klip uji', () => {
     expect(s.info.status).toBe('ditutup');
   }, 30_000);
 
+  test('encode malas: tanpa perluVideo tidak ada video ke klien (deteksi jalan); nyala saat diminta, mati saat dilepas', async () => {
+    const s = new SumberFfmpegMse({
+      sumber: klip,
+      jenis: 'berkas',
+      label: 'uji',
+      fpsMaks: 5,
+      filterPrivasi: 'drawbox=x=0:y=0:w=100:h=100:color=black:t=fill',
+      ffmpeg,
+      sambungUlang: false,
+      enkodeMalas: true,
+    });
+    let video = 0;
+    let fragmen = 0;
+    s.pasangPenerima({
+      video() {
+        video++;
+      },
+      fragmen() {
+        fragmen++;
+      },
+    });
+    try {
+      await s.buka();
+      const it = s.bingkai()[Symbol.asyncIterator]();
+      const ambil = async (n: number) => {
+        for (let i = 0; i < n; i++) {
+          const r = await Promise.race([
+            it.next(),
+            new Promise<{ done: true }>((res) => setTimeout(() => res({ done: true }), 15_000)),
+          ]);
+          if (r.done) throw new Error('frame deteksi tidak datang');
+        }
+      };
+      await ambil(4); // deteksi jalan tanpa penonton video
+      expect(video).toBe(0);
+      expect(fragmen).toBe(0); // aliran asli (tanpa penutup privasi) tidak pernah diteruskan
+      expect(s.statistik().encodeAktif).toBe(false);
+      s.perluVideo(true);
+      const batas = Date.now() + 15_000;
+      while ((video < 1 || fragmen < 3) && Date.now() < batas) await ambil(1);
+      expect(video).toBe(1);
+      expect(fragmen).toBeGreaterThanOrEqual(3);
+      expect(s.statistik().encodeAktif).toBe(true);
+      s.perluVideo(false);
+      expect(s.statistik().encodeAktif).toBe(false);
+      await ambil(2); // deteksi tetap jalan setelah encode dimatikan
+      const sebelum = fragmen;
+      await ambil(3);
+      expect(fragmen - sebelum).toBeLessThanOrEqual(2); // sisa yang sudah di pipa saja
+    } finally {
+      await s.tutup();
+    }
+  }, 60_000);
+
+  test('encode malas: perluVideo(true) sebelum init tiba (sebelum buka) tetap menyalakan encode begitu init datang', async () => {
+    const s = new SumberFfmpegMse({
+      sumber: klip,
+      jenis: 'berkas',
+      label: 'uji',
+      fpsMaks: 5,
+      filterPrivasi: 'drawbox=x=0:y=0:w=100:h=100:color=black:t=fill',
+      ffmpeg,
+      sambungUlang: false,
+      enkodeMalas: true,
+    });
+    let video = 0;
+    let fragmen = 0;
+    s.pasangPenerima({
+      video() {
+        video++;
+      },
+      fragmen() {
+        fragmen++;
+      },
+    });
+    s.perluVideo(true);
+    try {
+      await s.buka();
+      const it = s.bingkai()[Symbol.asyncIterator]();
+      const batas = Date.now() + 20_000;
+      while ((video < 1 || fragmen < 2) && Date.now() < batas) {
+        const r = await it.next();
+        if (r.done) break;
+      }
+      expect(video).toBe(1);
+      expect(fragmen).toBeGreaterThanOrEqual(2);
+      expect(s.statistik().encodeAktif).toBe(true);
+    } finally {
+      await s.tutup();
+    }
+  }, 60_000);
+
   test('alamat sintetis yang tak terjangkau: galat tidak memuat URL/kunci setelah disamarkan', async () => {
     const url = 'https://kamera-uji-7c1e90.invalid/hidup/kunci-4455.m3u8?token=qq7788';
     const s = new SumberFfmpegMse({

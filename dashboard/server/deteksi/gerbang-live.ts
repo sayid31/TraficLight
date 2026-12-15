@@ -91,7 +91,14 @@ export function parsePesanKlien(teks: string): PesanKlien | null {
       // Penonton tile simpang: hanya CCTV, id simpang pendek (divalidasi lagi di koleksi).
       if (typeof o.simpangId !== 'string' || !o.simpangId || o.simpangId.length > 64) return null;
       if (o.sumber !== 'cctv') return null;
-      return { t: 'mulai', kameraId: o.kameraId, sumber: 'cctv', simpangId: o.simpangId };
+      // `mse: true` = tile ini ingin video langsung; server menjawab mode (mse atau jpeg) lewat pesan `video`.
+      return {
+        t: 'mulai',
+        kameraId: o.kameraId,
+        sumber: 'cctv',
+        simpangId: o.simpangId,
+        ...(o.mse === true ? { mse: true } : {}),
+      };
     }
     return {
       t: 'mulai',
@@ -111,6 +118,7 @@ export interface PenontonSimpang {
     kameraId: string,
     klien: KlienLive,
     konteks: KonteksLive,
+    opsi?: { mse?: boolean },
   ): TontonSimpang;
 }
 
@@ -166,7 +174,9 @@ export class SambunganLive {
       this.pengelola.lepas(this.klien);
       if (!this.koleksi) return this.galat('SIMPANG_TIDAK_AKTIF', 'Live simpang tidak tersedia.');
       try {
-        this.tile = this.koleksi().tonton(p.simpangId, p.kameraId, this.klien, this.konteks);
+        this.tile = this.koleksi().tonton(p.simpangId, p.kameraId, this.klien, this.konteks, {
+          mse: p.mse === true,
+        });
       } catch (e) {
         if (e instanceof GalatLive) return this.galat(e.kode, e.message);
         this.galat('LIVE_GALAT', 'Tampilan kamera simpang tidak bisa dimulai. Coba lagi.');

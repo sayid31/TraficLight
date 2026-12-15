@@ -2,6 +2,7 @@
  * Rakitan palsu koleksi live simpang untuk tes (PengelolaLive ASLI, sumber/detektor/simpang PALSU; tanpa ffmpeg,
  * ONNX, GPU, CCTV). Dipakai `tests/deteksi/koleksi-live.test.ts` dan `tests/live-simpang-api.test.ts`.
  */
+import type { PenerimaMse, SumberMse } from '../../server/deteksi/aliran-mse';
 import type { Detektor } from '../../server/deteksi/detektor';
 import { KolamDetektor } from '../../server/deteksi/detektor-bersama';
 import {
@@ -78,6 +79,42 @@ export class SumberPalsu implements SumberVideo {
   }
 }
 
+/** Sumber mse palsu: pesan video + init, fragmen biner, frame rgb; mencatat panggilan `perluVideo` (encode malas). */
+export class SumberMsePalsu extends SumberPalsu implements SumberMse {
+  penerima: PenerimaMse | null = null;
+  perlu: boolean[] = [];
+  encodeUlang = false;
+  pasangPenerima(p: PenerimaMse) {
+    this.penerima = p;
+  }
+  perluVideo(b: boolean) {
+    this.perlu.push(b);
+  }
+  statistik() {
+    return {
+      fpsSumber: 25,
+      kbpsKlien: 900,
+      kodek: 'h264' as const,
+      encodeUlang: this.encodeUlang,
+      encodeAktif: this.encodeUlang && this.perlu[this.perlu.length - 1] === true,
+      fragmenKlien: 0,
+    };
+  }
+  override async buka() {
+    this.penerima?.video(
+      {
+        mime: 'video/mp4; codecs="avc1.42c01f"',
+        lebar: W,
+        tinggi: H,
+        kodek: 'h264',
+        encodeUlang: this.encodeUlang,
+      },
+      new Uint8Array([1, 2, 3]),
+    );
+    await super.buka();
+  }
+}
+
 export class WorkerPalsu implements Detektor {
   provider: ProviderOrt | undefined;
   constructor(private readonly diminta: ProviderOrt) {}
@@ -146,6 +183,7 @@ export interface Rakitan {
   paksa: string[];
   pengelola: Map<string, PengelolaLive>;
   sumber: Map<string, SumberPalsu[]>;
+  sumberMse: Map<string, SumberMsePalsu[]>;
   konfig: KonfigKoleksi;
   jam: { t: number | null };
   satu: { aktif: { kameraId: string; nama: string | null } | null };
@@ -185,6 +223,9 @@ export function rakit(
     tahanValidasi?: { kameraId: string; janji: Promise<void> };
     batasOperasiMs?: number;
     batasHentiMs?: number;
+    /** Kamera bermode mse memakai sumber mse palsu (privasi/kodek memaksa encode ulang bila true). */
+    encodeUlangMse?: boolean;
+    batasPenontonMse?: number;
   } = {},
 ): Rakitan {
   const provider = o.provider ?? 'dml';
@@ -196,10 +237,21 @@ export function rakit(
   const paksa: string[] = [];
   const pengelola = new Map<string, PengelolaLive>();
   const sumber = new Map<string, SumberPalsu[]>();
+  const sumberMse = new Map<string, SumberMsePalsu[]>();
   const konfig: KonfigKoleksi = { kameraMaks: null, fpsTotal: null, fpsMaks: 8, ...o.konfig };
   const jam = { t: null as number | null };
   const satu = { aktif: null as { kameraId: string; nama: string | null } | null };
-  const depPengelola = (kameraId: string): DepPengelola => ({
+  const depPengelola = (kameraId: string, mse = false): DepPengelola => ({
+    ...(mse
+      ? {
+          buatSumberMse: () => {
+            const s = new SumberMsePalsu(8);
+            s.encodeUlang = o.encodeUlangMse === true;
+            sumberMse.set(kameraId, [...(sumberMse.get(kameraId) ?? []), s]);
+            return { sumber: s, fpsEfektif: () => 8, rahasia: [] };
+          },
+        }
+      : {}),
     periksa() {},
     buatSumber: (_id, _s, fpsMaks) => {
       const s = new SumberPalsu(fpsMaks);
@@ -217,9 +269,18 @@ export function rakit(
   });
   const dep: DepKoleksi = {
     ambilSimpang: (id) => SIMPANG[id] ?? null,
-    buatPengelola(kameraId, simpangId, fpsMaksDinamis) {
+    buatPengelola(kameraId, simpangId, fpsMaksDinamis, opsi) {
       const P = o.tutupMacet?.includes(kameraId) ? PengelolaMacet : PengelolaLive;
-      const p = new P(depPengelola(kameraId), {
+      const mse = opsi?.mse === true;
+      const p = new P(depPengelola(kameraId, mse), {
+        ...(mse
+          ? {
+              sesiMse: true,
+              enkodeMalas: true,
+              batasPenontonMse: o.batasPenontonMse,
+              tundaMatiVideoMs: 40,
+            }
+          : {}),
         fpsMaks: konfig.fpsMaks,
         jedaStatusMs: 10,
         batasTanpaKlienMs: o.batasTanpaKlienMs ?? 30_000,
@@ -249,7 +310,19 @@ export function rakit(
   };
   const koleksi = new KoleksiLive(dep);
   dibuat.push(koleksi);
-  return { koleksi, kolam, validasi, paksa, pengelola, sumber, konfig, jam, satu, depPengelola };
+  return {
+    koleksi,
+    kolam,
+    validasi,
+    paksa,
+    pengelola,
+    sumber,
+    sumberMse,
+    konfig,
+    jam,
+    satu,
+    depPengelola,
+  };
 }
 
 export async function galat(p: Promise<unknown>): Promise<GalatLive> {

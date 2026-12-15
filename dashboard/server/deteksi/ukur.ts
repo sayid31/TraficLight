@@ -239,6 +239,14 @@ export function formatBarisKamera(r: RingkasKamera): string {
     `provider=${bersih(r.label.provider)}`,
     `anggaran=${bersih(r.label.anggaran)}`,
     ...teksKedatangan(r),
+    // Tahap 2 (video simpang): hanya bila kamera memakai sumber mse.
+    ...(r.label.mseKbps !== undefined
+      ? [
+          `mseFps=${bersih(r.label.mseFps)}`,
+          `mseKbps=${bersih(r.label.mseKbps)}`,
+          `mseEnkode=${bersih(r.label.mseEnkode)}`,
+        ]
+      : []),
   ].join(' ');
 }
 
