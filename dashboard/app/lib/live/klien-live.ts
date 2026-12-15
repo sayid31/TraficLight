@@ -108,13 +108,14 @@ export class KlienLive {
    * `mse` = browser sanggup memutar fMP4 H.264 (MediaSource); server lalu boleh mengirim video langsung.
    * `ganti` = super-admin mengganti kamera yang sedang ditayangkan untuk SEMUA penonton (server menolak peran lain).
    * `simpangId` = penonton TILE kamera live simpang yang sedang berjalan (Layar pantau): JPEG kecil ±2 FPS, tidak
-   * pernah memulai sesi; `mse`/`ganti` diabaikan.
+   * pernah memulai sesi; `ganti` diabaikan. `mse` pada tile = minta video langsung (server menjawab pesan `video`
+   * mode `mse` atau `jpeg`; bila `jpeg`, tile menerima `frame` JPEG seperti biasa).
    */
   mulai(kameraId: string, sumber: SumberLive, mse = false, ganti = false, simpangId?: string) {
     if (this.mati) return;
     this.tutupSoket();
     this.ingin = simpangId
-      ? { kameraId, sumber: 'cctv', mse: false, ganti: false, simpangId }
+      ? { kameraId, sumber: 'cctv', mse, ganti: false, simpangId }
       : { kameraId, sumber, mse, ganti };
     this.percobaan = 0;
     this.set({

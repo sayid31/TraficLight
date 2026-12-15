@@ -312,7 +312,7 @@ describe('klien HTTP live simpang', () => {
 });
 
 describe('KlienLive mode tile', () => {
-  test('pesan mulai memuat simpangId, sumber cctv, tanpa mse/ganti', () => {
+  test('pesan mulai memuat simpangId, sumber cctv, tanpa ganti (mse diteruskan)', () => {
     const terkirim: string[] = [];
     const soket = {
       readyState: 1,
@@ -329,12 +329,14 @@ describe('KlienLive mode tile', () => {
       onFrame: () => {},
       buatSoket: () => soket,
     });
+    // `ganti` dan sumber rekaman diabaikan; `mse` diteruskan (tahap 2: tile minta video langsung).
     k.mulai('cac-timur', 'rekaman', true, true, 'cacaban');
     soket.onopen?.({});
     expect(JSON.parse(terkirim[0] as string)).toEqual({
       t: 'mulai',
       kameraId: 'cac-timur',
       sumber: 'cctv',
+      mse: true,
       simpangId: 'cacaban',
     });
     k.putus();

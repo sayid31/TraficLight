@@ -325,6 +325,51 @@ describe('KlienLive terhadap server tiruan', () => {
     ]);
   });
 
+  test('tile simpang: mulai membawa simpangId dan mse:true (tahap 2); tanpa mse tidak membawa mse', async () => {
+    const diterima: unknown[] = [];
+    const s = Bun.serve({
+      port: 0,
+      fetch(req, srv) {
+        return srv.upgrade(req) ? undefined : new Response('x', { status: 400 });
+      },
+      websocket: {
+        message(_ws, m) {
+          diterima.push(JSON.parse(String(m)));
+        },
+      },
+    });
+    servers.push(s);
+    const buat = () => {
+      const k = new KlienLive({
+        url: `ws://localhost:${s.port}/`,
+        onStatus: () => {},
+        onFrame: () => {},
+        jeda: () => 20,
+      });
+      klienAktif.push(k);
+      return k;
+    };
+    buat().mulai('cam-1', 'cctv', true, true, 'simpang-a');
+    buat().mulai('cam-2', 'cctv', false, false, 'simpang-a');
+    await tunggu(() => diterima.length >= 2);
+    const peta = new Map(
+      (diterima as Array<{ kameraId: string }>).map((d): [string, unknown] => [d.kameraId, d]),
+    );
+    expect(peta.get('cam-1')).toEqual({
+      t: 'mulai',
+      kameraId: 'cam-1',
+      sumber: 'cctv',
+      mse: true,
+      simpangId: 'simpang-a',
+    });
+    expect(peta.get('cam-2')).toEqual({
+      t: 'mulai',
+      kameraId: 'cam-2',
+      sumber: 'cctv',
+      simpangId: 'simpang-a',
+    });
+  });
+
   test('pesan rusak diabaikan', async () => {
     const s = Bun.serve({
       port: 0,

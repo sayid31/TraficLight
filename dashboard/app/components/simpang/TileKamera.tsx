@@ -1,15 +1,25 @@
 import { Badge, Box, Group, Paper, Stack, Text, Tooltip } from '@mantine/core';
 import { useEffect, useRef } from 'react';
 import { teksFps, teksStatus } from '~/lib/live/format';
+import type { StatusKlien } from '~/lib/live/klien-live';
 import type { KeadaanTile } from '~/lib/live/pakai-simpang';
+import {
+  type AlasanFallback,
+  teksAlasanFallback,
+  WARNA_KOTAK_TILE,
+} from '~/lib/live/video-simpang';
 import type { RingkasanKakiPantau } from '~/lib/simpang/api';
 import { type KakiTile, labelTile, teksGalatLive, tileBasi } from '~/lib/simpang/layar';
+import { TileVideoMse } from './TileVideoMse';
 
-const WARNA_KOTAK: Record<string, string> = {
-  luar: '#fab005',
-  antrean: '#228be6',
-  keluar: '#40c057',
-};
+const WARNA_KOTAK = WARNA_KOTAK_TILE;
+
+/** Video langsung (MSE) untuk tile ini: induk mengirim callback stabil (useCallback). */
+export interface OpsiVideoMse {
+  simpangId: string;
+  onStatus: (kameraId: string, st: StatusKlien) => void;
+  onFallback: (kameraId: string, alasan: AlasanFallback) => void;
+}
 
 /** Kanvas tile: gambar JPEG kecil + (opsional) kotak deteksi. Gambar hanya di memori, tidak disimpan. */
 function KanvasTile({ t, kotak, label }: { t: KeadaanTile; kotak: boolean; label: string }) {
@@ -70,12 +80,18 @@ export function TileKamera({
   ringkas,
   kotak,
   liveAktif,
+  mse,
+  alasanJpeg,
 }: {
   kaki: KakiTile;
   t: KeadaanTile | undefined;
   ringkas: RingkasanKakiPantau | undefined;
   kotak: boolean;
   liveAktif: boolean;
+  /** Ada = tile ini memakai video langsung (MSE) dan menggantikan kanvas JPEG. */
+  mse?: OpsiVideoMse;
+  /** Tile ini seharusnya MSE tetapi jatuh ke JPEG: lencana kecil "JPEG" dengan alasannya. */
+  alasanJpeg?: AlasanFallback | null;
 }) {
   const label = labelTile(kaki);
   const st = t?.status;
@@ -95,7 +111,16 @@ export function TileKamera({
           {label}
         </Text>
         <Box pos="relative">
-          {ada ? (
+          {mse && liveAktif ? (
+            <TileVideoMse
+              simpangId={mse.simpangId}
+              kameraId={kaki.kameraId}
+              label={label}
+              kotak={kotak}
+              onStatus={mse.onStatus}
+              onFallback={mse.onFallback}
+            />
+          ) : ada ? (
             <KanvasTile t={t as KeadaanTile} kotak={kotak} label={label} />
           ) : (
             <Box
@@ -145,6 +170,13 @@ export function TileKamera({
               >
                 <Badge size="sm" color="orange" variant="filled">
                   Basi
+                </Badge>
+              </Tooltip>
+            )}
+            {alasanJpeg && (
+              <Tooltip label={teksAlasanFallback(alasanJpeg)} multiline w={240}>
+                <Badge size="sm" color="gray" variant="filled">
+                  JPEG
                 </Badge>
               </Tooltip>
             )}
