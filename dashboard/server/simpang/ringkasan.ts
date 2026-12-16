@@ -64,7 +64,7 @@ export const RENTANG_ARUS_MIN_MS = 60_000;
 /** Sampel terakhir lebih tua dari ini = data basi. */
 export const AMBANG_BASI_MS = 30_000;
 /** Celah antar menit berurutan yang memutus episode macet. */
-const CELAH_MENIT_MS = 2 * 60_000;
+export const CELAH_MENIT_MS = 2 * 60_000;
 /** Selang sampel `sampel_detik` yang diharapkan, dan selang terbesar yang masih dianggap tanpa celah. */
 export const INTERVAL_SAMPEL_MS = 1000;
 export const CELAH_DETIK_MS = 5000;
@@ -132,6 +132,18 @@ function persenSampel(s: { antreanKotak: number | null; antreanPersen: number | 
   return null;
 }
 
+/**
+ * Indeks (persen pita) sebuah baris menit: rata-rata kotak, cadangan latar; null bila tidak ada angka sah.
+ * Dipakai bersama oleh ringkasan pantau (`lamaMacetMenit`) dan analisis pola (`server/analisis/pola.ts`).
+ */
+export function indeksMenit(m: {
+  antreanKotakRata: number | null;
+  antreanRata: number | null;
+}): number | null {
+  const p = m.antreanKotakRata ?? m.antreanRata;
+  return p !== null && Number.isFinite(p) ? p : null;
+}
+
 export function tingkatSesaat(indeks: number, a: Ambang): Tingkat {
   if (indeks >= a.macet) return indeks >= a.parah ? 'macet-parah' : 'macet';
   return indeks >= a.padat ? 'padat' : 'lancar';
@@ -153,8 +165,8 @@ export function lamaMacetMenit(
   if (sekarang !== undefined && akhir && sekarang - akhir.waktu > CELAH_MENIT_MS + 60_000) return 0;
   for (let i = menit.length - 1; i >= 0; i--) {
     const m = menit[i] as SampelMenitMin;
-    const p = m.antreanKotakRata ?? m.antreanRata;
-    if (p === null || !Number.isFinite(p) || p < ambangMacet) break;
+    const p = indeksMenit(m);
+    if (p === null || p < ambangMacet) break;
     if (sebelum !== null && sebelum - m.waktu > CELAH_MENIT_MS) break;
     n++;
     sebelum = m.waktu;

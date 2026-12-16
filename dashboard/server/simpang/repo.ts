@@ -25,6 +25,8 @@ export interface SimpangLengkap {
   id: string;
   nama: string;
   daerah: string;
+  /** Zona waktu IANA untuk jam lokal analisis pola. */
+  zonaWaktu: string;
   dibuatPada: string;
   kaki: Kaki[];
 }
@@ -48,6 +50,7 @@ function gabung(s: Baris, semuaKaki: BarisKaki[]): SimpangLengkap {
     id: s.id,
     nama: s.nama,
     daerah: s.daerah,
+    zonaWaktu: s.zonaWaktu,
     dibuatPada: s.dibuatPada.toISOString(),
     kaki: semuaKaki
       .filter((k) => k.simpangId === s.id)

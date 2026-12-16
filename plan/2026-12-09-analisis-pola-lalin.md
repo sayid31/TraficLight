@@ -140,3 +140,6 @@ Diasumsikan mengikuti usulan, belum dikonfirmasi.
   DB sementara: 45 baris detik, masuk 11 = jumlah per jenis (motor 8, mobil 3) = kumulatif mesin, keluar 22 = 22, masuk
   sisi 9 = kumulatif sisi; 0 baris detik/menit yang jumlah jenisnya beda dari total. Angka hitungan mesin, bukan akurasi.
 - Belum diuji: live CCTV nyata, browser/ponsel. Data per jenis baru terkumpul setelah `bun run dev` dijalankan ulang.
+
+### Catatan 16 Des 2026 (Tahap 5 plan video-mse/pola)
+- `dashboard/server/analisis/pola.ts` adalah awal A3 (profil arus per jam, jam/episode macet, komposisi per jam, kalimat otomatis, kecukupan data) dan komponen SVG di `dashboard/app/components/analisis/` adalah awal A4. Endpoint versi mini: `GET /api/app/simpang/:id/pola` (semua peran). Versi penuh `/app/analisis` menambah peta panas jam x hari dan daftar episode tanpa menggandakan agregasi; versi mini hanya marginal per jam. Zona waktu: `simpang.zona_waktu` (migrasi 0007). Status: kode siap, menunggu uji pemilik.

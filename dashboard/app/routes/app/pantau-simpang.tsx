@@ -23,10 +23,10 @@ import { ROLES } from '@server/permissions';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FiAlertTriangle, FiArrowLeft, FiPlay, FiRepeat, FiSquare } from 'react-icons/fi';
 import { Link } from 'react-router';
+import { PolaSimpang } from '~/components/analisis/PolaSimpang';
 import { DrawerKaki } from '~/components/simpang/DrawerKaki';
 import { PanelLampuBayangan } from '~/components/simpang/PanelLampuBayangan';
 import { FooterCatatan } from '~/components/simpang/PanelRingkasan';
-import { PolaSegera } from '~/components/simpang/PolaSegera';
 import { TileKamera } from '~/components/simpang/TileKamera';
 import { STATUS_AWAL, type StatusKlien } from '~/lib/live/klien-live';
 import { type KeadaanTile, usePakaiSimpang } from '~/lib/live/pakai-simpang';
@@ -496,7 +496,7 @@ export default function LayarPantauSimpang({ loaderData }: Route.ComponentProps)
           </Grid.Col>
         </Grid>
       )}
-      <PolaSegera />
+      <PolaSimpang simpangId={id} kaki={kaki} />
       <DrawerKaki
         opened={drawer}
         onClose={() => setDrawer(false)}

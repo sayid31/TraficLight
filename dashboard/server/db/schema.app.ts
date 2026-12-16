@@ -195,6 +195,11 @@ export const simpang = sqliteTable('simpang', {
   id: text('id').primaryKey(),
   nama: text('nama').notNull(),
   daerah: text('daerah').notNull(),
+  /**
+   * Zona waktu IANA untuk jam lokal analisis pola (Asia/Jakarta, Asia/Makassar, Asia/Jayapura). Isi awal migrasi 0007:
+   * Denpasar = Asia/Makassar, lainnya Asia/Jakarta.
+   */
+  zonaWaktu: text('zona_waktu').notNull().default('Asia/Jakarta'),
   dibuatOleh: text('dibuat_oleh'),
   dibuatPada: integer('dibuat_pada', { mode: 'timestamp_ms' })
     .$defaultFn(() => new Date())
