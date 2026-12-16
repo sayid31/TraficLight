@@ -9,11 +9,11 @@ import { MantineProvider } from '@mantine/core';
 import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
 import { MemoryRouter } from 'react-router';
+import { PolaSimpang } from '../app/components/analisis/PolaSimpang';
 import { IsiDrawerKaki } from '../app/components/simpang/DrawerKaki';
 import { PanelLampuBayangan } from '../app/components/simpang/PanelLampuBayangan';
 import { FooterCatatan } from '../app/components/simpang/PanelRingkasan';
 import { PilihSimpangPantau } from '../app/components/simpang/PilihSimpangPantau';
-import { PolaSegera } from '../app/components/simpang/PolaSegera';
 import type { RingkasanKakiPantau } from '../app/lib/simpang/api';
 import type { BayanganPantau } from '../app/lib/simpang/bayangan';
 
@@ -109,8 +109,26 @@ describe('SSR komponen Layar pantau Tahap 1', () => {
     expect(html).toContain('belum punya kaki');
   });
 
-  test('PolaSegera dan FooterCatatan: placeholder ada, satu baris, Popover hanya bila ada catatan', () => {
-    expect(bungkus(createElement(PolaSegera))).toContain('Pola per jam segera hadir');
+  test('PolaSimpang: keadaan memuat memuat judul, lencana jujur, dan kontrol; placeholder lama hilang', () => {
+    const html = bungkus(
+      createElement(PolaSimpang, {
+        simpangId: 'x',
+        kaki: [
+          { kameraId: 'a', arah: 'T', nama: 'A' },
+          { kameraId: 'b', arah: 'S', nama: 'B' },
+        ],
+      }),
+    );
+    expect(html).toContain('Pola per jam');
+    expect(html).toContain('hitungan mesin, belum dikoreksi');
+    expect(html).toContain('indeks macet eksperimental');
+    expect(html).toContain('Gabungan');
+    expect(html).toContain('Timur');
+    expect(html).toContain('30 hari');
+    expect(html).not.toContain('segera hadir');
+  });
+
+  test('FooterCatatan: satu baris, Popover hanya bila ada catatan', () => {
     const kosong = bungkus(createElement(FooterCatatan, { data: { catatan: [] } }));
     expect(kosong).toContain('hitungan mesin');
     expect(kosong).not.toContain('<button');

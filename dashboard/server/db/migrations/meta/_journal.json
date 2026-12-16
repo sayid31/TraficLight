@@ -50,6 +50,13 @@
       "when": 1797232868671,
       "tag": "0006_brave_gauntlet",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1797386416175,
+      "tag": "0007_loving_maestro",
+      "breakpoints": true
     }
   ]
 }

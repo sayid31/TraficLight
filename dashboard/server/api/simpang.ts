@@ -4,6 +4,7 @@
  * `simpang.buat|ubah|hapus`. Respons memuat info kamera tanpa alamat. `no-store`. Body `unknown`, validasi manual.
  */
 import { Elysia } from 'elysia';
+import { HARI_POLA_SAH, polaCache } from '../analisis/muat-pola';
 import { AUDIT_ACTIONS, audit } from '../audit';
 import { koordinatorBayangan } from '../bayangan';
 import { type BayanganPantau, bayanganMati } from '../bayangan/kontrak';
@@ -137,6 +138,26 @@ export const simpangApi = new Elysia({ prefix: '/simpang' })
       );
       // S7: lampu bayangan (simulasi), tidak di-cache: potret jam server terbaru tiap permintaan.
       return { ...ringkasan, bayangan: potretBayangan(s.id) };
+    } catch (e) {
+      return keGalat(e, status as Jawab);
+    }
+  })
+  .get('/:id/pola', ({ params, query, status }) => {
+    // Hanya BACA `sampel_menit`; semua peran login. Tanpa URL kamera dan tanpa frame.
+    try {
+      const s = repoSimpang().ambil(idSimpang(params.id));
+      if (!s) throw new GalatSimpang('SIMPANG_TIDAK_ADA');
+      const hariMentah = query.hari === undefined ? '7' : String(query.hari);
+      const hari = /^\d{1,3}$/.test(hariMentah) ? Number(hariMentah) : Number.NaN;
+      if (!HARI_POLA_SAH.includes(hari)) throw new GalatSimpang('DATA_TIDAK_VALID');
+      let kameraId: string | null = null;
+      if (query.kaki !== undefined && query.kaki !== '') {
+        if (typeof query.kaki !== 'string' || !s.kaki.some((k) => k.kameraId === query.kaki))
+          throw new GalatSimpang('DATA_TIDAK_VALID');
+        kameraId = query.kaki;
+      }
+      const { daftar } = layananCctv();
+      return polaCache(s, hari, kameraId, { namaKamera: (id) => daftar.cari(id)?.nama ?? null });
     } catch (e) {
       return keGalat(e, status as Jawab);
     }
