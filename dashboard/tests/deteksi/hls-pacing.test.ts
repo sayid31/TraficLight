@@ -60,9 +60,18 @@ describe('pacing HLS (tahap 0c)', () => {
     expect(pilihModePacing('ffmpeg version 4.4.2 Copyright')).toBe('re');
     expect(pilihModePacing('ffmpeg version N-112345-gabc Copyright')).toBe('re');
     expect(pilihModePacing(null)).toBe('re');
-    expect(pacingHlsAktif({})).toBe(false);
-    expect(pacingHlsAktif({ DETEKSI_HLS_PACING: '0' })).toBe(false);
+  });
+
+  test('saklar env: bawaan aktif, hanya 0/false/off/no mematikan', () => {
+    expect(pacingHlsAktif({})).toBe(true);
+    expect(pacingHlsAktif({ DETEKSI_HLS_PACING: '' })).toBe(true);
     expect(pacingHlsAktif({ DETEKSI_HLS_PACING: '1' })).toBe(true);
+    for (const v of ['true', 'on', 'yes', 'aneh', '2']) {
+      expect(pacingHlsAktif({ DETEKSI_HLS_PACING: v })).toBe(true);
+    }
+    for (const v of ['0', ' 0 ', 'false', 'FALSE', 'Off', 'no', 'NO']) {
+      expect(pacingHlsAktif({ DETEKSI_HLS_PACING: v })).toBe(false);
+    }
   });
 
   test('modePacingHls: deteksi sekali (cache) dan gagal = -re', async () => {
