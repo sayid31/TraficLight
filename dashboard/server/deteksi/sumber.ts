@@ -178,9 +178,13 @@ export interface OpsiArgs {
   pacingHls?: false | 're' | 'readrate';
 }
 
-/** Env `DETEKSI_HLS_PACING=1` menyalakan pacing HLS (bawaan mati). */
+/**
+ * Pacing HLS BAWAAN AKTIF (terbukti di ukur pemilik: deteksi/s 0,6-1,4 -> 4,3-4,5). Hanya
+ * `DETEKSI_HLS_PACING=0` (juga false/off/no, tak peka huruf besar) yang mematikan; nilai lain/kosong = aktif.
+ */
 export function pacingHlsAktif(env: Record<string, string | undefined> = process.env): boolean {
-  return env.DETEKSI_HLS_PACING?.trim() === '1';
+  const v = env.DETEKSI_HLS_PACING?.trim().toLowerCase();
+  return !(v === '0' || v === 'false' || v === 'off' || v === 'no');
 }
 
 /** Pilih flag dari keluaran `ffmpeg -version`: `-readrate` mulai ffmpeg 5.0; gagal deteksi = `-re`. */
