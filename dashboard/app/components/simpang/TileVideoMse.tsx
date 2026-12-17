@@ -1,7 +1,9 @@
 import { Box, Text } from '@mantine/core';
+import type { PenandaLive } from '@server/deteksi/kontrak-live';
 import { useEffect, useRef, useState } from 'react';
 import { urlWsLive } from '~/lib/live/format';
 import { KlienLive, STATUS_AWAL, type StatusKlien } from '~/lib/live/klien-live';
+import { adaptorPenanda, LABEL_FONT_PX, susunLabel } from '~/lib/live/label-kotak';
 import {
   bisaMse,
   type CatatanDeteksi,
@@ -9,6 +11,7 @@ import {
   deteksiUntukTampil,
   PemutarMse,
 } from '~/lib/live/mse';
+import { gambarPenanda } from '~/lib/live/penanda-live';
 import {
   type AlasanFallback,
   BATAS_TUNGGU_INIT_MS,
@@ -31,6 +34,8 @@ export function TileVideoMse({
   kameraId,
   label,
   kotak,
+  marker,
+  labelJenis,
   onStatus,
   onFallback,
 }: {
@@ -38,6 +43,10 @@ export function TileVideoMse({
   kameraId: string;
   label: string;
   kotak: boolean;
+  /** Gambar garis dan zona penanda di atas video (saklar halaman). */
+  marker: boolean;
+  /** Chip jenis kendaraan di atas kotak (hanya bermakna bila `kotak` menyala). */
+  labelJenis: boolean;
   onStatus: (kameraId: string, st: StatusKlien) => void;
   onFallback: (kameraId: string, alasan: AlasanFallback) => void;
 }) {
@@ -46,6 +55,12 @@ export function TileVideoMse({
   const kanvasRef = useRef<HTMLCanvasElement | null>(null);
   const kotakAktif = useRef(kotak);
   kotakAktif.current = kotak;
+  const markerAktif = useRef(marker);
+  markerAktif.current = marker;
+  const labelAktif = useRef(labelJenis);
+  labelAktif.current = labelJenis;
+  // null = belum ada pesan penanda; false = kamera ini belum punya penanda.
+  const [adaPenanda, setAdaPenanda] = useState<boolean | null>(null);
   const [tabTerlihat, setTabTerlihat] = useState(true);
   const [tileTerlihat, setTileTerlihat] = useState(true);
   const [siap, setSiap] = useState(false);
@@ -75,6 +90,8 @@ export function TileVideoMse({
     const kanvas = kanvasRef.current;
     if (!video || !kanvas) return;
     if (!aktif) {
+      // jangan tinggalkan kotak/marker terakhir di atas "Video dijeda"
+      kanvas.getContext('2d')?.clearRect(0, 0, kanvas.width, kanvas.height);
       setSiap(false);
       onStatus(kameraId, STATUS_AWAL); // dijeda: badge tidak boleh tetap "berjalan"
       return; // tersembunyi: tanpa soket dan tanpa pemutar (kembali terlihat = mulai dari tepi live)
@@ -86,6 +103,7 @@ export function TileVideoMse({
     let selesai = false;
     let pemutar: PemutarMse | null = null;
     const riwayat: CatatanDeteksi[] = [];
+    let penanda: PenandaLive | null = null;
     const macet = new LacakMacet();
     let menungguInitSejak: number | null = null;
     let ukuranSumber: { lebar: number; tinggi: number } | null = null;
@@ -115,6 +133,10 @@ export function TileVideoMse({
         }
       },
       onBiner: (d) => pemutar?.tambah(d),
+      onPenanda: (p) => {
+        penanda = p;
+        setAdaPenanda(p !== null);
+      },
       onDeteksi: (d) => {
         catatDeteksi(riwayat, d, video.currentTime);
       },
@@ -141,11 +163,20 @@ export function TileVideoMse({
       if (kanvas.height !== ph) kanvas.height = ph;
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
       g.clearRect(0, 0, ew, eh);
-      if (!kotakAktif.current || video.paused) return;
+      if (video.paused) return;
       const vw = video.videoWidth || ukuranSumber?.lebar || 0;
       const vh = video.videoHeight || ukuranSumber?.tinggi || 0;
       const s = skalaContain(ew, eh, vw, vh);
       if (!s) return;
+      if (markerAktif.current && penanda) {
+        const a = adaptorPenanda(s);
+        g.save();
+        g.translate(a.dx, a.dy);
+        g.scale(a.skala, a.skala);
+        gambarPenanda(g, penanda, { lebar: vw, tinggi: vh }, a.skalaGaris);
+        g.restore();
+      }
+      if (!kotakAktif.current) return;
       const d = deteksiUntukTampil(riwayat, video.currentTime, { lebar: vw, tinggi: vh });
       if (!d) return;
       g.lineWidth = 2;
@@ -157,6 +188,32 @@ export function TileVideoMse({
         g.strokeRect(r.x, r.y, r.w, r.h);
       }
       g.globalAlpha = 1;
+      if (labelAktif.current) {
+        const chip = susunLabel(
+          d.kotak.map((b) => ({
+            r: kotakKeLayar(b, s),
+            kelas: b.kelas,
+            warna: WARNA_KOTAK_TILE[b.status ?? 'luar'] ?? WARNA_KOTAK_TILE.luar ?? '#fab005',
+            tersembunyi: b.tersembunyi,
+            id: b.id,
+            alpha: b.status === 'keluar' ? Math.max(0.2, b.pudar ?? 1) : 1,
+          })),
+          { w: ew, h: eh },
+        );
+        g.font = `600 ${LABEL_FONT_PX}px sans-serif`;
+        g.textBaseline = 'middle';
+        g.lineWidth = 1;
+        for (const c of chip) {
+          g.globalAlpha = c.alpha;
+          g.fillStyle = 'rgba(0, 0, 0, 0.75)';
+          g.fillRect(c.x, c.y, c.w, c.h);
+          g.strokeStyle = c.warna;
+          g.strokeRect(c.x + 0.5, c.y + 0.5, c.w - 1, c.h - 1);
+          g.fillStyle = '#ffffff';
+          g.fillText(c.teks, c.x + 3, c.y + c.h / 2 + 0.5);
+        }
+        g.globalAlpha = 1;
+      }
     };
     rafId = requestAnimationFrame(gambar);
     const penjaga = setInterval(() => {
@@ -210,6 +267,22 @@ export function TileVideoMse({
           pointerEvents: 'none',
         }}
       />
+      {marker && siap && adaPenanda === false && (
+        <Text
+          size="xs"
+          c="gray.3"
+          pos="absolute"
+          style={{
+            left: 6,
+            bottom: 6,
+            background: 'rgba(0, 0, 0, 0.6)',
+            borderRadius: 4,
+            padding: '1px 6px',
+          }}
+        >
+          Belum ada penanda
+        </Text>
+      )}
       {!siap && (
         <Box
           pos="absolute"

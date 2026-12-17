@@ -255,3 +255,15 @@ Server: `dashboard/server/lalin/konfig.ts`, `server/lalin/skala.ts` (baru), `ser
 ## Hasil (diisi setelah selesai)
 
 Belum ada.
+
+### Hasil T1 (17 Des 2026)
+
+Status: kode siap, menunggu uji browser pemilik (keterbacaan marker dan label di tile 4 kamera; agent tidak melihat frame).
+
+- Dua Switch di `pantau-simpang.tsx`, bawaan mati, disimpan lewat `useLocalStorage` Mantine dengan pembaca/penulis murni `uraiSaklar`/`tulisSaklar` (kunci `makuro:pantau-marker`, `makuro:pantau-label`). "Label jenis" nonaktif (dengan tooltip) bila Kotak deteksi mati.
+- `TileVideoMse.tsx`: `onPenanda` disimpan di variabel efek, digambar dengan `gambarPenanda` di bawah `translate/scale` contain; label chip digambar setelah kotak. Petunjuk "Belum ada penanda" bila server mengirim penanda null.
+- Fungsi murni baru `app/lib/live/label-kotak.ts` (+ `tests/label-kotak.test.ts`): transformasi contain, adaptor, singkatan jenis, `susunLabel` (lebar min 20 px, tersembunyi dilewati, anti tabrakan, maks 40).
+- Batasan: jalur JPEG cadangan (`KanvasTile`) belum memakai marker maupun label (butuh `penanda` di `KeadaanTile`); Switch memberi keterangan "Video langsung saja". Lebar chip diperkirakan (5,6 px/huruf), bukan diukur.
+- Perbaikan review: tes adaptor diganti (pillarbox, letterbox, skala null, konteks kanvas palsu yang memeriksa hasil `gambarPenanda`), chip memakai alpha kotak, chip dijepit ke y=0, urutan label stabil (lebar lalu id), kanvas dihapus saat tile dijeda, alasan Switch Label nonaktif juga di `description`, tes SSR `TileKamera`.
+- Verifikasi: tsc 0 galat, biome bersih, `bun test tests` 1974 lulus, 23 dilewati, 0 gagal.
+

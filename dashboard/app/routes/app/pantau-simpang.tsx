@@ -14,7 +14,7 @@ import {
   Title,
   Tooltip,
 } from '@mantine/core';
-import { useMediaQuery } from '@mantine/hooks';
+import { useLocalStorage, useMediaQuery } from '@mantine/hooks';
 import { modals } from '@mantine/modals';
 import { notifications } from '@mantine/notifications';
 import { pageTitle } from '@server/brand';
@@ -29,6 +29,7 @@ import { PanelLampuBayangan } from '~/components/simpang/PanelLampuBayangan';
 import { FooterCatatan } from '~/components/simpang/PanelRingkasan';
 import { TileKamera } from '~/components/simpang/TileKamera';
 import { STATUS_AWAL, type StatusKlien } from '~/lib/live/klien-live';
+import { KUNCI_LABEL, KUNCI_MARKER, tulisSaklar, uraiSaklar } from '~/lib/live/label-kotak';
 import { type KeadaanTile, usePakaiSimpang } from '~/lib/live/pakai-simpang';
 import {
   type AlasanFallback,
@@ -144,6 +145,19 @@ export default function LayarPantauSimpang({ loaderData }: Route.ComponentProps)
   const { data, galat, live, segarkan, setelahMulai } = usePantauSimpang(id);
   const [sibuk, setSibuk] = useState<'mulai' | 'henti' | null>(null);
   const [kotak, setKotak] = useState(true);
+  // Bawaan MATI; dibaca dari localStorage di efek (aman SSR: Mantine membaca setelah hidrasi).
+  const [marker, setMarker] = useLocalStorage<boolean>({
+    key: KUNCI_MARKER,
+    defaultValue: false,
+    serialize: tulisSaklar,
+    deserialize: uraiSaklar,
+  });
+  const [labelJenis, setLabelJenis] = useLocalStorage<boolean>({
+    key: KUNCI_LABEL,
+    defaultValue: false,
+    serialize: tulisSaklar,
+    deserialize: uraiSaklar,
+  });
   // Ponsel = di bawah breakpoint md Mantine (62em): satu tile terpilih, kartu Lampu, Drawer penuh lebar, pola.
   const seluler = useMediaQuery('(max-width: 61.99em)');
   const [drawer, setDrawer] = useState(false);
@@ -308,6 +322,8 @@ export default function LayarPantauSimpang({ loaderData }: Route.ComponentProps)
             {...videoTile(terpilih.kameraId)}
             ringkas={ringkasPer.get(terpilih.kameraId)}
             kotak={kotak}
+            marker={marker}
+            labelJenis={labelJenis}
             liveAktif={aktif}
           />
         )}
@@ -332,6 +348,8 @@ export default function LayarPantauSimpang({ loaderData }: Route.ComponentProps)
               {...videoTile(s.kaki.kameraId)}
               ringkas={ringkasPer.get(s.kaki.kameraId)}
               kotak={kotak}
+              marker={marker}
+              labelJenis={labelJenis}
               liveAktif={aktif}
             />
           </div>
@@ -416,6 +434,23 @@ export default function LayarPantauSimpang({ loaderData }: Route.ComponentProps)
             checked={kotak}
             onChange={(e) => setKotak(e.currentTarget.checked)}
           />
+          <Switch
+            label="Marker zona dan garis"
+            description="Video langsung saja"
+            checked={marker}
+            onChange={(e) => setMarker(e.currentTarget.checked)}
+          />
+          <Tooltip label="Nyalakan Kotak deteksi dulu" disabled={kotak}>
+            <div>
+              <Switch
+                label="Label jenis"
+                description={kotak ? 'Video langsung saja' : 'Nyalakan Kotak deteksi dulu'}
+                checked={labelJenis && kotak}
+                disabled={!kotak}
+                onChange={(e) => setLabelJenis(e.currentTarget.checked)}
+              />
+            </div>
+          </Tooltip>
           {aktif && !live?.bolehHenti ? (
             <Tooltip
               label="Hanya super-admin atau yang memulai yang bisa menghentikan. Live berhenti sendiri bila tak ada yang memantau."
