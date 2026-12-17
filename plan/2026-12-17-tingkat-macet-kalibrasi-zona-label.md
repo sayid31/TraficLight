@@ -256,6 +256,20 @@ Server: `dashboard/server/lalin/konfig.ts`, `server/lalin/skala.ts` (baru), `ser
 
 Belum ada.
 
+### Hasil T2 (17 Des 2026)
+
+Status: kode siap; menunggu pemilik mengisi panjang zona (dan titik tengah) tiap kaki di editor penanda dan memeriksa apakah angka meter masuk akal terhadap benda yang ia kenal. Belum diuji di browser/editor nyata.
+
+- Skema: `KakiSkema.skalaMeter` opsional (`konfig.ts`), aturan ketat di `server/lalin/skala.ts` (`galatSkala`) dan dipanggil `validasiKonfig`. Disimpan dalam JSON versi penanda: tanpa migrasi, versi skema tetap 1, konfigurasi lama sah, tidak diekspor ke Python.
+- `server/lalin/skala.ts`: pita->meter, meter->pita (interpolasi linear per segmen, jepit di ujung), validasi, `ujungAntreanMeter`.
+- Definisi ujung antrean: `HasilAntreanKotak.pita` = deretan pita terisi berturut-turut dari garis berhenti (celah 1 pita ikut, `pitaAntrean`); ujung = tepi jauh pita terakhir, yaitu `pita / 20` lewat skala. Null bila skala tidak ada atau pita 0 (tidak ada antrean; T3 yang memutuskan memperlakukan null ber-skala sebagai 0 m).
+- Live: `LapisAntrean.antreanMeter` (skala per nama zona dari `buatLapis`), `KakiLive.antreanMeter` dibulatkan 1 desimal; tampil di `KartuKaki` (hanya bila lebih dari satu kaki, tempat antrean kaki sudah tampil).
+- Editor: `PanelSkalaMeter.tsx` di tab Penanda, aksi reducer `aturSkala` (undo/redo, validasi, simpan versi baru lewat alur yang ada). Titik tengah lewat input posisi % + meter (klik di kanvas tidak dibuat).
+- Perbaikan review (17 Des): (1) isian panjang dijepit sendiri lewat `bacaPanjangZona` (600 -> 500, 0,3 -> 1, dengan notifikasi). (2) `salinPenanda` membuang `skalaMeter` dan `geometriSkala` (peringatan "Skala meter tidak disalin"). (3) Field opsional `geometriSkala` (tanda tangan zona antrean + garis berhenti saat skala dipasang, disimpan di JSON versi, tanpa migrasi); bila beda, panel menampilkan "mungkin basi" dengan tombol "Skala sudah diperiksa". Skala lama tanpa field tidak ditandai. Batasan: titik tengah/panjang yang diedit menyegarkan tanda tangan; tanda tangan tidak menangkap perubahan gambar acuan atau kamera bergeser. (4) `aturSkala` tanpa perubahan = no-op (tanpa kotor/undo). (5) Pesan galat jumlah titik/rentang dari validator Indonesia (skema TypeBox dilonggarkan). (6) `antreanMeter`: 0 bila skala ada tetapi tidak ada antrean, null bila skala tidak ada.
+- Skala yang diedit baru berlaku pada sesi live berikutnya: `LapisAntrean` dibuat saat sesi mulai (`buatLapis`), tidak dibangun ulang saat versi penanda disimpan.
+- Ditunda: cap waktu/versi acuan skala (`skalaDiisi`) belum ada; hanya peringatan teks di panel. Deteksi pergeseran kamera tidak ada. Titik tengah lewat klik kanvas belum ada. Pita jauh tetap diremehkan oleh deteksi (recall rendah di kejauhan).
+- Verifikasi (setelah perbaikan review): tsc 0 galat, biome bersih, `bun test tests` 2013 lulus, 23 dilewati, 0 gagal.
+
 ### Hasil T1 (17 Des 2026)
 
 Status: kode siap, menunggu uji browser pemilik (keterbacaan marker dan label di tile 4 kamera; agent tidak melihat frame).

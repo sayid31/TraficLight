@@ -67,6 +67,9 @@ function KartuKaki({ k, banyak }: { k: KakiLive; banyak: boolean }) {
           {k.antreanKotakPersen !== undefined
             ? ` · Antrean ${teksAntrean(k.antreanKotakPersen)}`
             : ''}
+          {k.antreanMeter != null
+            ? ` (≈ ${k.antreanMeter.toLocaleString('id-ID', { maximumFractionDigits: 1 })} m, skala belum dikalibrasi)`
+            : ''}
         </Text>
       )}
       {io ? (

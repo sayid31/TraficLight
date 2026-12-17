@@ -7,8 +7,14 @@
  * tidak dicek di reducer: model tidak mengenal kaki setengah jadi, `tambahKaki` selalu membuat zona antrean + garis
  * berhenti awal; kelengkapan hanya dicek penuh saat simpan lewat `validasiKonfig`.
  */
-import { balikArahKaki, type JenisGarisArah, type KonfigKamera } from '@server/lalin/konfig';
 import {
+  balikArahKaki,
+  type JenisGarisArah,
+  type Kaki,
+  type KonfigKamera,
+} from '@server/lalin/konfig';
+import {
+  aturSkalaMeter,
   GalatOperasi,
   geserPenanda,
   geserTitik,
@@ -58,6 +64,7 @@ export type AksiPenanda =
   | { tipe: 'tambahKaki'; nama?: string }
   | { tipe: 'hapusKaki'; kakiId: string }
   /** Ganti seluruh konfigurasi (mis. hasil `salinPenanda`), divalidasi seperti ubahan lain. */
+  | { tipe: 'aturSkala'; kakiId: string; skala: Kaki['skalaMeter'] | null }
   | { tipe: 'balikArah'; kakiId: string; jenis: JenisGarisArah }
   | { tipe: 'gantiKonfig'; konfig: KonfigKamera }
   | { tipe: 'undo' }
@@ -95,6 +102,7 @@ function terapkan(s: StatePenanda, buat: (k: KonfigKamera) => KonfigKamera): Sta
     if (e instanceof GalatOperasi) return { ...s, galat: e.message };
     throw e;
   }
+  if (hasil === s.konfig) return s; // operasi tanpa perubahan: tanpa kotor dan tanpa entri undo
   const baru = galatBaru(s.konfig, hasil);
   if (baru.length > 0) return { ...s, galat: (baru[0] as GalatPenanda).pesan };
   const lalu = [...s.riwayat.lalu, s.konfig].slice(-BATAS_RIWAYAT);
@@ -175,6 +183,8 @@ export function reducerPenanda(s: StatePenanda, a: AksiPenanda): StatePenanda {
     }
     case 'balikArah':
       return terapkan(s, (k) => balikArahKaki(k, a.kakiId, a.jenis));
+    case 'aturSkala':
+      return terapkan(s, (k) => aturSkalaMeter(k, a.kakiId, a.skala));
     case 'gantiKonfig':
       return terapkan(s, () => a.konfig);
   }

@@ -53,6 +53,16 @@ export const KakiSkema = Type.Object({
   garisMasuk: Type.Optional(GarisSkema),
   /** Opsional: zona jalan keluar; hanya digambar, tidak diekspor ke config.json Python. */
   zonaKeluar: Type.Optional(ZonaSkema),
+  /**
+   * Opsional: tangga jarak pita -> meter untuk panjang antrean (`server/lalin/skala.ts`, T2). Aturan ketat
+   * (awal (0,0), akhir pita 1, naik tegas, panjang wajar) dicek `validasiKonfig`. Tidak diekspor ke Python.
+   */
+  skalaMeter: Type.Optional(
+    // Jumlah titik dan rentang sengaja TIDAK dibatasi di sini: `galatSkala` menolaknya dengan pesan Indonesia.
+    Type.Array(Type.Object({ pita: Type.Number(), meter: Type.Number() })),
+  ),
+  /** Tanda tangan geometri (zona antrean + garis berhenti) saat skala dipasang; beda = skala mungkin basi. */
+  geometriSkala: Type.Optional(Type.String({ maxLength: 600 })),
 });
 
 export const ParameterSkema = Type.Object({
