@@ -61,6 +61,7 @@ import {
 } from './geometri';
 import type { KonfigPython } from './konfig';
 import type { GarisMasukPiksel, PeristiwaAntrean } from './mesin';
+import { type TitikSkala, ujungAntreanMeter } from './skala';
 
 export interface OpsiAntreanIo {
   awalDetik: number;
@@ -857,6 +858,8 @@ export interface OpsiLapis {
   aktif?: boolean;
   io?: Partial<OpsiAntreanIo>;
   kunci?: Partial<OpsiKunci>;
+  /** Skala meter per NAMA zona antrean (T2); zona tanpa skala tidak punya `antreanMeter`. */
+  skalaMeter?: Readonly<Record<string, readonly TitikSkala[]>>;
 }
 
 /**
@@ -869,6 +872,7 @@ export class LapisAntrean {
   readonly io: AntreanIo;
   private readonly aktif: boolean;
   private readonly ukurKotak: readonly (readonly [string, PengukurAntreanKotak])[];
+  private readonly skala: Readonly<Record<string, readonly TitikSkala[]>>;
   private nomor = 0;
 
   constructor(
@@ -877,6 +881,7 @@ export class LapisAntrean {
     o: OpsiLapis,
   ) {
     this.aktif = o.aktif ?? true;
+    this.skala = o.skalaMeter ?? {};
     const zona = cfg.zones
       .filter((z) => z.garis_henti !== undefined)
       .map((z) => {
@@ -977,6 +982,16 @@ export class LapisAntrean {
   antreanKotak(tampil: readonly TrackIo[]): Record<string, HasilAntreanKotak> {
     const kotak = tampil.map((t) => t.kotak);
     return Object.fromEntries(this.ukurKotak.map(([nama, u]) => [nama, u.ukur(kotak)] as const));
+  }
+
+  /**
+   * Ujung antrean (meter) zona `nama` dari hasil `antreanKotak`: tepi jauh pita terakhir pada deretan pita terisi
+   * berturut-turut dari garis berhenti (celah 1 pita ikut; definisi `pitaAntrean`) lewat skala meter zona itu.
+   * Null bila zona tanpa skala atau tanpa hasil; 0 bila skala ada tetapi tidak ada antrean (pita 0).
+   */
+  antreanMeter(nama: string, hasil: HasilAntreanKotak | undefined): number | null {
+    if (!hasil) return null;
+    return ujungAntreanMeter(this.skala[nama], hasil.pita, hasil.terisi.length);
   }
 
   sesudahMesin(

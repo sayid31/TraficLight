@@ -23,6 +23,25 @@ export type JenisPenanda =
 export type Rujukan = { jenis: JenisPenanda; kakiId?: string; id?: string };
 
 export const PERINGATAN_SALIN = 'Periksa dan sesuaikan penanda ini untuk kamera baru';
+export const PERINGATAN_SKALA_SALIN = 'Skala meter tidak disalin, isi ulang untuk kamera baru';
+
+/**
+ * Tanda tangan geometri kaki yang menentukan arti skala: titik zona antrean dan garis berhenti (4 desimal).
+ * Disimpan sebagai `geometriSkala` saat skala dipasang; beda = zona/garis digeser setelah skala diisi.
+ */
+export function tandaTanganGeometri(k: Kaki): string {
+  const b = (n: number) => Math.round(n * 1e4) / 1e4;
+  const g = k.garisBerhenti;
+  return JSON.stringify([
+    k.zonaAntrean.titik.map((p) => [b(p[0]), b(p[1])]),
+    [g.a, g.b, g.dari].map((p) => [b(p[0]), b(p[1])]),
+  ]);
+}
+
+/** Skala kaki mungkin basi: zona antrean atau garis berhenti berubah sejak skala dipasang. */
+export function skalaMungkinBasi(k: Kaki): boolean {
+  return !!k.skalaMeter && !!k.geometriSkala && k.geometriSkala !== tandaTanganGeometri(k);
+}
 
 export class GalatOperasi extends Error {
   constructor(pesan: string) {
@@ -168,6 +187,27 @@ export function ubahNamaKaki(konfig: KonfigKamera, kakiId: string, nama: string)
   return { ...konfig, kaki: konfig.kaki.map((k, n) => (n === i ? { ...k, nama } : k)) };
 }
 
+/** Pasang skala meter kaki (`null` = hapus). Kebenaran skala dicek `validasiKonfig` di reducer. */
+export function aturSkalaMeter(
+  konfig: KonfigKamera,
+  kakiId: string,
+  skala: Kaki['skalaMeter'] | null,
+): KonfigKamera {
+  const i = kaki(konfig, { jenis: 'zonaAntrean', kakiId });
+  const lama = konfig.kaki[i] as Kaki;
+  const { skalaMeter: _lama, geometriSkala: _geo, ...sisa } = lama;
+  const baru: Kaki = skala
+    ? {
+        ...sisa,
+        skalaMeter: skala.map((t) => ({ ...t })),
+        geometriSkala: tandaTanganGeometri(lama),
+      }
+    : sisa;
+  // Tanpa perubahan: kembalikan objek yang sama (reducer tidak membuat entri undo).
+  if (JSON.stringify(baru) === JSON.stringify(lama)) return konfig;
+  return { ...konfig, kaki: konfig.kaki.map((k, n) => (n === i ? baru : k)) };
+}
+
 // --- membuat penanda baru ---------------------------------------------------------------------------------
 
 function semuaId(konfig: KonfigKamera): Set<string> {
@@ -308,5 +348,15 @@ export function hapusPenanda(konfig: KonfigKamera, r: Rujukan): KonfigKamera {
  * `versi` tidak diubah di sini; pemanggil menggantinya.
  */
 export function salinPenanda(konfig: KonfigKamera): { konfig: KonfigKamera; peringatan: string } {
-  return { konfig: structuredClone(konfig), peringatan: PERINGATAN_SALIN };
+  const salinan = structuredClone(konfig);
+  // Skala meter khusus gambar acuan kamera asal: tidak ikut disalin (meter salah di kamera lain).
+  const adaSkala = salinan.kaki.some((k) => k.skalaMeter);
+  salinan.kaki = salinan.kaki.map((k) => {
+    const { skalaMeter: _s, geometriSkala: _g, ...sisa } = k;
+    return sisa;
+  });
+  return {
+    konfig: salinan,
+    peringatan: adaSkala ? `${PERINGATAN_SALIN}. ${PERINGATAN_SKALA_SALIN}` : PERINGATAN_SALIN,
+  };
 }

@@ -86,6 +86,7 @@ import { keadaanAwal, reducerPenanda } from '~/lib/penanda/reducer';
 import { useHydrated, useTimeFormat } from '~/lib/time-format';
 import { PanelPenanda } from './PanelPenanda';
 import { PanelRiwayat } from './PanelRiwayat';
+import { PanelSkalaMeter } from './PanelSkalaMeter';
 
 // react-konva butuh `window`: modul kanvas hanya diimpor setelah hidrasi (tidak ikut render server).
 const KanvasPenanda = lazy(() => import('./KanvasPenanda'));
@@ -1012,6 +1013,9 @@ export function EditorPenanda({
                   dispatch={dispatch}
                   onPilih={pilih}
                 />
+                <Box mt="md">
+                  <PanelSkalaMeter konfig={konfigTampil} bolehEdit={edit} dispatch={dispatch} />
+                </Box>
               </Tabs.Panel>
               <Tabs.Panel value="riwayat" pt="sm">
                 <PanelRiwayat

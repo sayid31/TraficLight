@@ -1734,6 +1734,9 @@ export function buatLapis(
       fpsEfektif,
       anchor: konfig.parameter.anchor,
       aktif,
+      skalaMeter: Object.fromEntries(
+        konfig.kaki.flatMap((k) => (k.skalaMeter ? [[k.zonaAntrean.nama, k.skalaMeter]] : [])),
+      ),
       ...(o.io ? { io: o.io } : {}),
       ...(o.kunci ? { kunci: o.kunci } : {}),
     },
@@ -1775,6 +1778,11 @@ export function kumulatifMesin(mesin: MesinLalin): Kumulatif & { adaGarisMasuk: 
   for (const g of Object.values(mesin.ringkasan()))
     k = tambahKumulatif(k, { masuk: g.masuk.perKelas, keluar: g.keluar.perKelas });
   return { adaGarisMasuk: false, ...k };
+}
+
+/** Meter dibulatkan 1 desimal (angka skala diisi manusia; presisi lebih tidak bermakna). */
+function nilaiMeter(m: number | null): number | null {
+  return m === null ? null : round1(m);
 }
 
 export function hitungDari(
@@ -1865,6 +1873,7 @@ export function hitungDari(
         terlihat: { total: z?.n ?? 0, perKelas: { ...(z?.perKelas ?? {}) } },
         antreanPersen: z?.antrean ? round1(z.antrean.persen) : null,
         ...(ak ? { antreanKotakPersen: round1(ak.persen) } : {}),
+        antreanMeter: nilaiMeter(lapis.antreanMeter(nama, ak)),
       });
       if (r) {
         antreanIo ??= { total: 0, perKelas: {} };

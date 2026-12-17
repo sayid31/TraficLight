@@ -105,6 +105,12 @@ export type KakiLive = {
   antreanPersen: number | null;
   /** Antrean % dari KOTAK terdeteksi (utama; 20 pita dari garis berhenti, celah 1 pita). */
   antreanKotakPersen?: number | null;
+  /**
+   * Ujung antrean dalam meter (T2): tepi jauh pita terakhir pada deretan pita terisi berturut-turut dari garis
+   * berhenti (definisi `pitaAntrean`), lewat `skalaMeter` kaki. Null bila skala belum diisi; 0 bila skala ada tetapi tidak ada antrean.
+   * Tidak menggantikan `antreanKotakPersen`. Opsional (klien lama).
+   */
+  antreanMeter?: number | null;
 };
 /**
  * Hitungan per frame. Dengan penanda (26 Nov 2026): `totalDiZona`, `perKelasDiZona`, `menunggu` = zona ANTREAN saja

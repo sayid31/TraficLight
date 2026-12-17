@@ -2,7 +2,9 @@
  * Validasi geometri dan kelengkapan penanda (`KonfigKamera`). Murni, dipakai klien dan server.
  * Jarak dihitung dalam PIKSEL ACUAN (normalisasi x `ukuranAcuan`).
  */
+
 import type { GarisNorm, KonfigKamera, ZonaNorm } from '../konfig';
+import { galatSkala } from '../skala';
 
 export type GalatPenanda = { kode: string; pesan: string; jalur: string };
 
@@ -245,6 +247,9 @@ export function validasiKonfig(
       cekZona(k.zonaKeluar, `${jk}.zonaKeluar`);
       catatNama(namaZona, k.zonaKeluar.nama, `${jk}.zonaKeluar`, 'zona');
     }
+    if (k.skalaMeter)
+      for (const g of galatSkala(k.skalaMeter))
+        tambah(g.kode, g.pesan, `${jk}.skalaMeter${g.jalur}`);
   });
   konfig.garisLain.forEach((g, i) => {
     cekGaris(g, `garisLain[${i}]`);
