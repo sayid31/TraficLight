@@ -14,6 +14,7 @@ import { IsiDrawerKaki } from '../app/components/simpang/DrawerKaki';
 import { PanelLampuBayangan } from '../app/components/simpang/PanelLampuBayangan';
 import { FooterCatatan } from '../app/components/simpang/PanelRingkasan';
 import { PilihSimpangPantau } from '../app/components/simpang/PilihSimpangPantau';
+import { TileKamera } from '../app/components/simpang/TileKamera';
 import type { RingkasanKakiPantau } from '../app/lib/simpang/api';
 import type { BayanganPantau } from '../app/lib/simpang/bayangan';
 
@@ -135,6 +136,41 @@ describe('SSR komponen Layar pantau Tahap 1', () => {
     expect(kosong).not.toContain('PCU');
     const ada = bungkus(createElement(FooterCatatan, { data: { catatan: ['x'] } }));
     expect(ada).toContain('aria-label="Catatan"');
+  });
+
+  test('TileKamera video langsung: kanvas overlay ada; tanpa live tidak ada video (marker/label ikut prop)', () => {
+    const k = { arah: 'U', kameraId: 'cam-1', nama: null } as const;
+    const mse = { simpangId: 's1', onStatus: () => {}, onFallback: () => {} };
+    const hidup = bungkus(
+      createElement(TileKamera, {
+        kaki: k,
+        t: undefined,
+        ringkas: undefined,
+        kotak: true,
+        marker: true,
+        labelJenis: true,
+        liveAktif: true,
+        mse,
+      }),
+    );
+    expect(hidup).toContain('Kotak deteksi kamera');
+    expect(hidup).toContain('Video langsung kamera');
+    // penanda belum diterima di server: petunjuk "Belum ada penanda" hanya muncul setelah pesan di klien
+    expect(hidup).not.toContain('Belum ada penanda');
+    const mati = bungkus(
+      createElement(TileKamera, {
+        kaki: k,
+        t: undefined,
+        ringkas: undefined,
+        kotak: true,
+        marker: true,
+        labelJenis: true,
+        liveAktif: false,
+        mse,
+      }),
+    );
+    expect(mati).toContain('Live belum dimulai');
+    expect(mati).not.toContain('Video langsung kamera');
   });
 
   test('PilihSimpangPantau: tanpa tab, filter daerah tersembunyi saat belum ada data daerah', () => {

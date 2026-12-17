@@ -79,6 +79,8 @@ export function TileKamera({
   t,
   ringkas,
   kotak,
+  marker = false,
+  labelJenis = false,
   liveAktif,
   mse,
   alasanJpeg,
@@ -87,6 +89,9 @@ export function TileKamera({
   t: KeadaanTile | undefined;
   ringkas: RingkasanKakiPantau | undefined;
   kotak: boolean;
+  /** Marker zona dan garis serta label jenis: hanya jalur video langsung (MSE); tile JPEG cadangan belum. */
+  marker?: boolean;
+  labelJenis?: boolean;
   liveAktif: boolean;
   /** Ada = tile ini memakai video langsung (MSE) dan menggantikan kanvas JPEG. */
   mse?: OpsiVideoMse;
@@ -117,6 +122,8 @@ export function TileKamera({
               kameraId={kaki.kameraId}
               label={label}
               kotak={kotak}
+              marker={marker}
+              labelJenis={labelJenis && kotak}
               onStatus={mse.onStatus}
               onFallback={mse.onFallback}
             />
