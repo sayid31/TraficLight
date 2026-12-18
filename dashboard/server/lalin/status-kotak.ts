@@ -27,6 +27,11 @@ export function ringkasPenandaLive(konfig: KonfigKamera): PenandaLive {
       garisBerhenti: garis(k.garisBerhenti),
       ...(k.garisMasuk ? { garisMasuk: garis(k.garisMasuk) } : {}),
       ...(k.zonaKeluar ? { zonaKeluar: k.zonaKeluar.titik.map(t) } : {}),
+      // Hanya angka (T2b): skala pita->meter dan ambang tingkat untuk pita berwarna di video langsung.
+      ...(k.skalaMeter
+        ? { skalaMeter: k.skalaMeter.map((s) => ({ pita: s.pita, meter: s.meter })) }
+        : {}),
+      ...(k.ambangTingkatMeter ? { ambangTingkatMeter: k.ambangTingkatMeter.map(Number) } : {}),
     })),
     areaLain: konfig.zonaLain.map((z) => z.titik.map(t)),
   };

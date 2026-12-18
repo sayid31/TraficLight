@@ -20,11 +20,15 @@ import {
 import { useEffect, useState } from 'react';
 import { FiAlertTriangle, FiPlus, FiTrash2 } from 'react-icons/fi';
 import type { AksiPenanda } from '~/lib/penanda/reducer';
+import { PanelMistar } from './PanelMistar';
 
 interface Props {
   konfig: KonfigKamera;
   bolehEdit: boolean;
   dispatch(aksi: AksiPenanda): void;
+  /** Kaki yang mistarnya aktif (klik kanvas menambah titik acuan), dan pengubahnya. */
+  mistarKakiId?: string | null;
+  onMistar?(kakiId: string | null): void;
 }
 
 const CONTOH_PITA = [0.25, 0.5, 0.75, 1] as const;
@@ -40,21 +44,27 @@ export function barisPratinjau(skala: readonly TitikSkala[] | undefined): string
   );
 }
 
+/** Titik di antara garis berhenti (pita 0) dan tepi zona (pita 1); titik acuan mistar ikut di sini. */
 function tengahDari(skala: Kaki['skalaMeter']): TitikSkala[] {
-  return skala ? skala.slice(1, -1).map((t) => ({ ...t })) : [];
+  return skala ? skala.filter((t) => t.pita > 0 && t.pita < 1).map((t) => ({ ...t })) : [];
 }
 
 function KakiSkala({
   kaki,
   bolehEdit,
   dispatch,
+  mistarKakiId,
+  onMistar,
 }: {
   kaki: Kaki;
   bolehEdit: boolean;
   dispatch(aksi: AksiPenanda): void;
+  mistarKakiId?: string | null;
+  onMistar?(kakiId: string | null): void;
 }) {
   const skala = kaki.skalaMeter;
-  const panjang = skala ? panjangZonaMeter(skala) : null;
+  // Titik terakhir di pita < 1 (mistar): panjang zona = perkiraan dari pemetaan, dibulatkan 1 desimal.
+  const panjang = skala ? Math.round(panjangZonaMeter(skala) * 10) / 10 : null;
   const [drafPanjang, setDrafPanjang] = useState<number | string>(panjang ?? '');
   useEffect(() => setDrafPanjang(panjang ?? ''), [panjang]);
   const [posBaru, setPosBaru] = useState<number | string>('');
@@ -123,6 +133,16 @@ function KakiSkala({
       <Stack gap="xs">
         <Text fw={600} size="sm">
           {kaki.nama}
+        </Text>
+        <PanelMistar
+          kaki={kaki}
+          bolehEdit={bolehEdit}
+          aktif={mistarKakiId === kaki.id}
+          onToggle={() => onMistar?.(mistarKakiId === kaki.id ? null : kaki.id)}
+          dispatch={dispatch}
+        />
+        <Text size="xs" fw={600} mt="xs">
+          Isian manual (cadangan)
         </Text>
         <NumberInput
           size="xs"
@@ -258,7 +278,7 @@ function KakiSkala({
   );
 }
 
-export function PanelSkalaMeter({ konfig, bolehEdit, dispatch }: Props) {
+export function PanelSkalaMeter({ konfig, bolehEdit, dispatch, mistarKakiId, onMistar }: Props) {
   return (
     <Stack gap="xs" data-testid="panel-skala-meter">
       <Text fw={700} size="sm">
@@ -277,7 +297,14 @@ export function PanelSkalaMeter({ konfig, bolehEdit, dispatch }: Props) {
         </Text>
       ) : (
         konfig.kaki.map((k) => (
-          <KakiSkala key={k.id} kaki={k} bolehEdit={bolehEdit} dispatch={dispatch} />
+          <KakiSkala
+            key={k.id}
+            kaki={k}
+            bolehEdit={bolehEdit}
+            dispatch={dispatch}
+            mistarKakiId={mistarKakiId}
+            onMistar={onMistar}
+          />
         ))
       )}
     </Stack>

@@ -63,6 +63,12 @@ export const KakiSkema = Type.Object({
   ),
   /** Tanda tangan geometri (zona antrean + garis berhenti) saat skala dipasang; beda = skala mungkin basi. */
   geometriSkala: Type.Optional(Type.String({ maxLength: 600 })),
+  /**
+   * Opsional: tiga ambang tingkat macet (m) [lancar/padat, padat/macet, macet/macet-parah], bawaan [10, 30, 60]
+   * (`server/lalin/tingkat-meter.ts`, T2b). Aturan (tiga angka, naik tegas, wajar) dicek `validasiKonfig`. Tidak
+   * diekspor ke Python dan tidak ikut `salinPenanda`.
+   */
+  ambangTingkatMeter: Type.Optional(Type.Array(Type.Number())),
 });
 
 export const ParameterSkema = Type.Object({

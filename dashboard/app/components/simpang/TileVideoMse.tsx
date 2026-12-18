@@ -1,4 +1,4 @@
-import { Box, Text } from '@mantine/core';
+import { Box, Group, Text } from '@mantine/core';
 import type { PenandaLive } from '@server/deteksi/kontrak-live';
 import { useEffect, useRef, useState } from 'react';
 import { urlWsLive } from '~/lib/live/format';
@@ -13,6 +13,15 @@ import {
 } from '~/lib/live/mse';
 import { gambarPenanda } from '~/lib/live/penanda-live';
 import {
+  adaSkalaLive,
+  gambarPitaLive,
+  KETERANGAN_AMBANG_BEDA,
+  kakiTanpaSkala,
+  legendaTingkat,
+  rencanaPitaLive,
+  TEKS_SKALA_BELUM,
+} from '~/lib/live/pita-live';
+import {
   type AlasanFallback,
   BATAS_TUNGGU_INIT_MS,
   kotakKeLayar,
@@ -20,6 +29,7 @@ import {
   skalaContain,
   WARNA_KOTAK_TILE,
 } from '~/lib/live/video-simpang';
+import type { RencanaMistar } from '~/lib/penanda/mistar';
 
 /**
  * Tile video langsung (MSE) untuk SATU kamera simpang (tahap 2 plan video MSE): `<video muted playsInline>` yang
@@ -61,6 +71,9 @@ export function TileVideoMse({
   labelAktif.current = labelJenis;
   // null = belum ada pesan penanda; false = kamera ini belum punya penanda.
   const [adaPenanda, setAdaPenanda] = useState<boolean | null>(null);
+  // null = belum ada penanda; false = penanda ada tetapi skala meter belum diisi (T2b).
+  const [tanpaSkala, setTanpaSkala] = useState<string[] | null>(null);
+  const [legenda, setLegenda] = useState<ReturnType<typeof legendaTingkat> | null>(null);
   const [tabTerlihat, setTabTerlihat] = useState(true);
   const [tileTerlihat, setTileTerlihat] = useState(true);
   const [siap, setSiap] = useState(false);
@@ -104,6 +117,7 @@ export function TileVideoMse({
     let pemutar: PemutarMse | null = null;
     const riwayat: CatatanDeteksi[] = [];
     let penanda: PenandaLive | null = null;
+    let rencanaPita: { p: PenandaLive; vw: number; vh: number; r: RencanaMistar[] } | null = null;
     const macet = new LacakMacet();
     let menungguInitSejak: number | null = null;
     let ukuranSumber: { lebar: number; tinggi: number } | null = null;
@@ -136,6 +150,8 @@ export function TileVideoMse({
       onPenanda: (p) => {
         penanda = p;
         setAdaPenanda(p !== null);
+        setTanpaSkala(p ? kakiTanpaSkala(p) : null);
+        setLegenda(p && adaSkalaLive(p) ? legendaTingkat(p) : null);
       },
       onDeteksi: (d) => {
         catatDeteksi(riwayat, d, video.currentTime);
@@ -174,6 +190,14 @@ export function TileVideoMse({
         g.translate(a.dx, a.dy);
         g.scale(a.skala, a.skala);
         gambarPenanda(g, penanda, { lebar: vw, tinggi: vh }, a.skalaGaris);
+        if (rencanaPita?.p !== penanda || rencanaPita.vw !== vw || rencanaPita.vh !== vh)
+          rencanaPita = {
+            p: penanda,
+            vw,
+            vh,
+            r: rencanaPitaLive(penanda, { lebar: vw, tinggi: vh }),
+          };
+        gambarPitaLive(g, rencanaPita.r, { lebar: vw, tinggi: vh }, a.skalaGaris);
         g.restore();
       }
       if (!kotakAktif.current) return;
@@ -282,6 +306,57 @@ export function TileVideoMse({
         >
           Belum ada penanda
         </Text>
+      )}
+      {marker && siap && adaPenanda === true && tanpaSkala && tanpaSkala.length > 0 && (
+        <Text
+          size="xs"
+          c="gray.3"
+          pos="absolute"
+          style={{
+            left: 6,
+            top: 6,
+            background: 'rgba(0, 0, 0, 0.6)',
+            borderRadius: 4,
+            padding: '1px 6px',
+          }}
+        >
+          {legenda ? `${TEKS_SKALA_BELUM}: ${tanpaSkala.join(', ')}` : TEKS_SKALA_BELUM}
+        </Text>
+      )}
+      {marker && siap && legenda && (
+        <Group
+          gap={6}
+          wrap="wrap"
+          pos="absolute"
+          aria-label="Legenda tingkat macet (eksperimental)"
+          style={{
+            left: 6,
+            bottom: 6,
+            right: 6,
+            background: 'rgba(0, 0, 0, 0.6)',
+            borderRadius: 4,
+            padding: '1px 6px',
+            width: 'fit-content',
+            maxWidth: 'calc(100% - 12px)',
+          }}
+        >
+          {legenda.butir.map((l) => (
+            <Group key={l.kode} gap={3} wrap="nowrap">
+              <span
+                aria-hidden="true"
+                style={{ width: 8, height: 8, background: l.warna, display: 'inline-block' }}
+              />
+              <Text size="10px" c="gray.2" style={{ whiteSpace: 'nowrap' }}>
+                {l.label} {l.rentang}
+              </Text>
+            </Group>
+          ))}
+          {!legenda.seragam && (
+            <Text size="10px" c="gray.4">
+              {KETERANGAN_AMBANG_BEDA}
+            </Text>
+          )}
+        </Group>
       )}
       {!siap && (
         <Box

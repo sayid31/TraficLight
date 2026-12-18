@@ -14,6 +14,7 @@ import {
   type KonfigKamera,
 } from '@server/lalin/konfig';
 import {
+  aturAmbangTingkat,
   aturSkalaMeter,
   GalatOperasi,
   geserPenanda,
@@ -65,6 +66,8 @@ export type AksiPenanda =
   | { tipe: 'hapusKaki'; kakiId: string }
   /** Ganti seluruh konfigurasi (mis. hasil `salinPenanda`), divalidasi seperti ubahan lain. */
   | { tipe: 'aturSkala'; kakiId: string; skala: Kaki['skalaMeter'] | null }
+  /** Ambang tingkat macet kaki (tiga angka meter); `null` = kembali ke bawaan. */
+  | { tipe: 'aturAmbang'; kakiId: string; ambang: readonly number[] | null }
   | { tipe: 'balikArah'; kakiId: string; jenis: JenisGarisArah }
   | { tipe: 'gantiKonfig'; konfig: KonfigKamera }
   | { tipe: 'undo' }
@@ -185,6 +188,8 @@ export function reducerPenanda(s: StatePenanda, a: AksiPenanda): StatePenanda {
       return terapkan(s, (k) => balikArahKaki(k, a.kakiId, a.jenis));
     case 'aturSkala':
       return terapkan(s, (k) => aturSkalaMeter(k, a.kakiId, a.skala));
+    case 'aturAmbang':
+      return terapkan(s, (k) => aturAmbangTingkat(k, a.kakiId, a.ambang));
     case 'gantiKonfig':
       return terapkan(s, () => a.konfig);
   }

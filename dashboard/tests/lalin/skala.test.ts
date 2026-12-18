@@ -88,7 +88,7 @@ describe('skala meter: validasi', () => {
     expect(kode(banyak)).toEqual(['skala-kelebihan-titik']);
   });
 
-  test('awal bukan (0,0) dan akhir bukan pita 1', () => {
+  test('awal bukan (0,0); akhir di pita < 1 sah (titik acuan terjauh mistar)', () => {
     expect(
       kode([
         { pita: 0.1, meter: 0 },
@@ -106,7 +106,7 @@ describe('skala meter: validasi', () => {
         { pita: 0, meter: 0 },
         { pita: 0.9, meter: 9 },
       ]),
-    ).toContain('skala-akhir');
+    ).toEqual([]);
   });
 
   test('tidak naik tegas (pita atau meter sama/turun)', () => {

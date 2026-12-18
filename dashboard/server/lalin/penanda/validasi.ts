@@ -5,6 +5,7 @@
 
 import type { GarisNorm, KonfigKamera, ZonaNorm } from '../konfig';
 import { galatSkala } from '../skala';
+import { galatAmbang } from '../tingkat-meter';
 
 export type GalatPenanda = { kode: string; pesan: string; jalur: string };
 
@@ -250,6 +251,9 @@ export function validasiKonfig(
     if (k.skalaMeter)
       for (const g of galatSkala(k.skalaMeter))
         tambah(g.kode, g.pesan, `${jk}.skalaMeter${g.jalur}`);
+    if (k.ambangTingkatMeter)
+      for (const g of galatAmbang(k.ambangTingkatMeter))
+        tambah(g.kode, g.pesan, `${jk}.ambangTingkatMeter`);
   });
   konfig.garisLain.forEach((g, i) => {
     cekGaris(g, `garisLain[${i}]`);
