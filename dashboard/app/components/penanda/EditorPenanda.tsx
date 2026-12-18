@@ -82,6 +82,7 @@ import {
   type Titik2,
   terapkanGambar,
 } from '~/lib/penanda/kanvas';
+import { klikMistar as klikMistarLib } from '~/lib/penanda/mistar';
 import { keadaanAwal, reducerPenanda } from '~/lib/penanda/reducer';
 import { useHydrated, useTimeFormat } from '~/lib/time-format';
 import { PanelPenanda } from './PanelPenanda';
@@ -171,6 +172,12 @@ export function EditorPenanda({
     (versiAwal.konfig.ukuranAcuan.lebar !== ukuranAcuan.lebar ||
       versiAwal.konfig.ukuranAcuan.tinggi !== ukuranAcuan.tinggi);
   const [alat, setAlat] = useState<Alat>('pilih');
+  // Kaki yang mistarnya aktif (T2b): klik kanvas menambah titik acuan skala meter kaki itu.
+  const [mistarKaki, setMistarKaki] = useState<string | null>(null);
+  // Kaki dihapus (atau undo/ganti versi) saat mistarnya aktif: tutup mistar.
+  useEffect(() => {
+    if (mistarKaki && !state.konfig.kaki.some((k) => k.id === mistarKaki)) setMistarKaki(null);
+  }, [mistarKaki, state.konfig.kaki]);
   const [gambar, setGambar] = useState<Titik2[]>([]);
   const [titikTerpilih, setTitikTerpilih] = useState<number | null>(null);
   const [pratinjau, setPratinjau] = useState<VersiPenanda | null>(null);
@@ -288,7 +295,25 @@ export function EditorPenanda({
   const gantiAlat = useCallback((a: Alat) => {
     setAlat(a);
     setGambar([]);
+    if (a !== 'pilih') setMistarKaki(null); // alat gambar dan mistar saling menggantikan
   }, []);
+
+  /** Klik kanvas saat mistar aktif: tambah titik acuan skala kaki (undo seperti ubahan lain). */
+  const klikMistar = (titik: Titik2) => {
+    if (!mistarKaki) return;
+    const h = klikMistarLib(state.konfig, mistarKaki, titik);
+    if ('galat' in h) {
+      notifications.show({
+        color: 'yellow',
+        title: 'Titik mistar tidak ditambah',
+        message: h.galat,
+      });
+      umumkan(h.galat);
+      return;
+    }
+    dispatch({ tipe: 'aturSkala', kakiId: mistarKaki, skala: h.skala });
+    umumkan(`Titik acuan ${h.skala.length - 1} ditambah.`);
+  };
 
   const masukEdit = () => {
     dispatch({ tipe: 'masukModeEdit' });
@@ -299,6 +324,7 @@ export function EditorPenanda({
     const tutup = () => {
       dispatch({ tipe: 'batalEdit' });
       gantiAlat('pilih');
+      setMistarKaki(null);
       setGalatServer(null);
       setBentrok(null);
       umumkan('Mode lihat aktif.');
@@ -392,7 +418,8 @@ export function EditorPenanda({
     }
     if (mengetik || !edit) return;
     if (e.key === 'Escape') {
-      if (alat !== 'pilih') gantiAlat('pilih');
+      if (mistarKaki) setMistarKaki(null);
+      else if (alat !== 'pilih') gantiAlat('pilih');
       else pilih(null);
     } else if (e.key === 'Enter' && alat !== 'pilih' && jenisZona(alat) && gambar.length >= 3) {
       e.preventDefault();
@@ -600,17 +627,19 @@ export function EditorPenanda({
     : null;
   const kosong = state.versiDasar === null && state.konfig.kaki.length === 0 && !edit && !pratinjau;
   const petunjuk =
-    edit && alat !== 'pilih' && jenisZona(alat)
-      ? `${LABEL_JENIS[alat]}: klik untuk menaruh titik zona (${gambar.length} titik).${
-          alat === 'areaLain'
-            ? ' Zona pembanding global, bukan milik satu kaki.'
-            : alat === 'zonaKeluar'
-              ? ' Pilih kaki dulu bila ada lebih dari satu. Hanya disimpan, belum dipakai menghitung.'
-              : ''
-        } Selesai: klik titik pertama, tekan Enter, atau tombol "Selesai gambar". Esc membatalkan.`
-      : edit && alat !== 'pilih'
-        ? `${LABEL_JENIS[alat]}: ${PETUNJUK_GARIS[Math.min(gambar.length, 2)]} Esc membatalkan.`
-        : null;
+    edit && mistarKaki
+      ? 'Mistar: klik di jalan sepanjang zona antrean untuk menambah titik acuan jarak. Esc menutup mistar.'
+      : edit && alat !== 'pilih' && jenisZona(alat)
+        ? `${LABEL_JENIS[alat]}: klik untuk menaruh titik zona (${gambar.length} titik).${
+            alat === 'areaLain'
+              ? ' Zona pembanding global, bukan milik satu kaki.'
+              : alat === 'zonaKeluar'
+                ? ' Pilih kaki dulu bila ada lebih dari satu. Hanya disimpan, belum dipakai menghitung.'
+                : ''
+          } Selesai: klik titik pertama, tekan Enter, atau tombol "Selesai gambar". Esc membatalkan.`
+        : edit && alat !== 'pilih'
+          ? `${LABEL_JENIS[alat]}: ${PETUNJUK_GARIS[Math.min(gambar.length, 2)]} Esc membatalkan.`
+          : null;
   const infoVersi =
     state.versiDasar === null
       ? 'Belum ada versi tersimpan'
@@ -898,6 +927,8 @@ export function EditorPenanda({
                     alat={edit ? alat : 'pilih'}
                     gambar={gambar}
                     onGambar={setGambar}
+                    mistarKakiId={edit ? mistarKaki : null}
+                    onKlikMistar={klikMistar}
                     onSelesaiGambar={selesaiGambar}
                     onPilih={pilih}
                     onGeserTitik={(rujukan, indeks, ke) =>
@@ -1014,7 +1045,16 @@ export function EditorPenanda({
                   onPilih={pilih}
                 />
                 <Box mt="md">
-                  <PanelSkalaMeter konfig={konfigTampil} bolehEdit={edit} dispatch={dispatch} />
+                  <PanelSkalaMeter
+                    konfig={konfigTampil}
+                    bolehEdit={edit}
+                    dispatch={dispatch}
+                    mistarKakiId={edit ? mistarKaki : null}
+                    onMistar={(id) => {
+                      setMistarKaki(id);
+                      if (id) gantiAlat('pilih');
+                    }}
+                  />
                 </Box>
               </Tabs.Panel>
               <Tabs.Panel value="riwayat" pt="sm">

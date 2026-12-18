@@ -23,8 +23,8 @@ export type JenisPenanda =
 export type Rujukan = { jenis: JenisPenanda; kakiId?: string; id?: string };
 
 export const PERINGATAN_SALIN = 'Periksa dan sesuaikan penanda ini untuk kamera baru';
-export const PERINGATAN_SKALA_SALIN = 'Skala meter tidak disalin, isi ulang untuk kamera baru';
-
+export const PERINGATAN_SKALA_SALIN =
+  'Skala meter dan ambang tingkat tidak disalin, isi ulang untuk kamera baru';
 /**
  * Tanda tangan geometri kaki yang menentukan arti skala: titik zona antrean dan garis berhenti (4 desimal).
  * Disimpan sebagai `geometriSkala` saat skala dipasang; beda = zona/garis digeser setelah skala diisi.
@@ -208,6 +208,20 @@ export function aturSkalaMeter(
   return { ...konfig, kaki: konfig.kaki.map((k, n) => (n === i ? baru : k)) };
 }
 
+/** Pasang ambang tingkat macet kaki (`null` = kembali ke bawaan). Kebenaran angka dicek `validasiKonfig` di reducer. */
+export function aturAmbangTingkat(
+  konfig: KonfigKamera,
+  kakiId: string,
+  ambang: readonly number[] | null,
+): KonfigKamera {
+  const i = kaki(konfig, { jenis: 'zonaAntrean', kakiId });
+  const lama = konfig.kaki[i] as Kaki;
+  const { ambangTingkatMeter: _lama, ...sisa } = lama;
+  const baru: Kaki = ambang ? { ...sisa, ambangTingkatMeter: [...ambang] } : sisa;
+  if (JSON.stringify(baru) === JSON.stringify(lama)) return konfig;
+  return { ...konfig, kaki: konfig.kaki.map((k, n) => (n === i ? baru : k)) };
+}
+
 // --- membuat penanda baru ---------------------------------------------------------------------------------
 
 function semuaId(konfig: KonfigKamera): Set<string> {
@@ -350,9 +364,9 @@ export function hapusPenanda(konfig: KonfigKamera, r: Rujukan): KonfigKamera {
 export function salinPenanda(konfig: KonfigKamera): { konfig: KonfigKamera; peringatan: string } {
   const salinan = structuredClone(konfig);
   // Skala meter khusus gambar acuan kamera asal: tidak ikut disalin (meter salah di kamera lain).
-  const adaSkala = salinan.kaki.some((k) => k.skalaMeter);
+  const adaSkala = salinan.kaki.some((k) => k.skalaMeter || k.ambangTingkatMeter);
   salinan.kaki = salinan.kaki.map((k) => {
-    const { skalaMeter: _s, geometriSkala: _g, ...sisa } = k;
+    const { skalaMeter: _s, geometriSkala: _g, ambangTingkatMeter: _a, ...sisa } = k;
     return sisa;
   });
   return {

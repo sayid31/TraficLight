@@ -30,6 +30,7 @@ import {
   titikGambarTetap,
   ukuranLayarDari,
 } from '~/lib/penanda/kanvas';
+import { GambarMistar } from './GambarMistar';
 import { GambarItem } from './GambarPenanda';
 import { KanvasKotak } from './KanvasKotak';
 
@@ -43,6 +44,9 @@ export interface PropsKanvas {
   /** Titik gambar yang sedang dibuat (norm), dikontrol induk. */
   gambar: Titik2[];
   onGambar(titik: Titik2[]): void;
+  /** Mistar (T2b): kaki yang mistarnya aktif; klik kanvas dikirim ke `onKlikMistar` (norm), bukan memilih/menggambar. */
+  mistarKakiId?: string | null;
+  onKlikMistar?(titik: Titik2): void;
   onSelesaiGambar(jenis: JenisGambar, titik: Titik2[]): void;
   onPilih(rujukan: Rujukan | null, indeksTitik: number | null): void;
   onGeserTitik(rujukan: Rujukan, indeks: number, ke: Titik): void;
@@ -154,6 +158,10 @@ export default function KanvasPenanda(props: PropsKanvas) {
   const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     const p = posisi(e);
+    if (bolehEdit && props.mistarKakiId) {
+      props.onKlikMistar?.(dariLayar(p[0], p[1], layar));
+      return;
+    }
     if (menggambar) {
       tanganiGambar(p);
       return;
@@ -218,7 +226,12 @@ export default function KanvasPenanda(props: PropsKanvas) {
 
   const L = (t: Titik) => keLayar(t, layar);
   const datar = (pts: readonly Titik[]) => pts.flatMap((t) => L(t));
-  const cssKursor = menggambar ? 'crosshair' : seret?.bergerak ? 'grabbing' : kursorCss;
+  const cssKursor =
+    menggambar || (bolehEdit && props.mistarKakiId)
+      ? 'crosshair'
+      : seret?.bergerak
+        ? 'grabbing'
+        : kursorCss;
 
   return (
     <Box
@@ -281,6 +294,11 @@ export default function KanvasPenanda(props: PropsKanvas) {
               titikTerpilih={itemTerpilih?.kunci === item.kunci ? titikTerpilih : null}
             />
           ))}
+          <GambarMistar
+            konfig={konfigTampil}
+            L={L}
+            aktifKakiId={bolehEdit ? props.mistarKakiId : null}
+          />
           {menggambar && gambar.length > 0 && (
             <>
               <Line

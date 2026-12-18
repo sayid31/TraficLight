@@ -65,6 +65,10 @@ export type PenandaLive = {
     garisBerhenti: GarisPenandaLive;
     garisMasuk?: GarisPenandaLive;
     zonaKeluar?: TitikLive[];
+    /** Tangga jarak pita -> meter (T2b); hanya angka. Tanpa bidang = skala belum diisi (atau klien lama). */
+    skalaMeter?: { pita: number; meter: number }[];
+    /** Tiga ambang tingkat macet (m); tanpa bidang = bawaan [10, 30, 60]. */
+    ambangTingkatMeter?: number[];
   }[];
   areaLain: TitikLive[][];
 };

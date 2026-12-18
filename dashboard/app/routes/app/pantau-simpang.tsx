@@ -436,7 +436,7 @@ export default function LayarPantauSimpang({ loaderData }: Route.ComponentProps)
           />
           <Switch
             label="Marker zona dan garis"
-            description="Video langsung saja"
+            description="Video langsung saja. Pita 10 m berwarna tingkat macet bila skala meter diisi (eksperimental)"
             checked={marker}
             onChange={(e) => setMarker(e.currentTarget.checked)}
           />
