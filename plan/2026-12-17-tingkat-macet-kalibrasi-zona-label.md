@@ -9,6 +9,7 @@ Berkas dibaca saja, belum ada yang ditulis. Penanda `[BELUM DIVERIFIKASI]` berar
 ## Tujuan
 
 Permintaan pemilik 17 Des 2026 ada empat:
+
 1. Tombol di Layar pantau untuk menampilkan marker zona dan garis di atas video.
 2. Label jenis (motor, mobil, bus, truk) pada kotak deteksi. Bawaan mati, ada tombol.
 3. Empat tingkat kemacetan per kaki: "lancar sekali", "normal", "sedang", "macet banget". Panjang antrean harus jelas dalam meter, supaya hasil deteksi dipakai untuk menentukan lampu (Max Pressure bayangan).
@@ -50,24 +51,28 @@ Alasan: indeks macet yang ada berupa persen pita antrean, tidak punya satuan met
 **Pendekatan yang direkomendasikan:** satu skor utama, **panjang antrean dalam meter**, dengan dua penjaga (rasio diam dan lantai antrean). Alasannya: ukuran luas antrean (ujung terjauh yang terisi berturut-turut dari garis berhenti) lebih tahan terhadap undercount 1/3 daripada hitungan kendaraan. Beberapa kendaraan terdeteksi di ujung antrean sudah cukup menentukan ujungnya, sedangkan jumlah kendaraan kehilangan 2/3 isinya. Kelemahannya: ujung antrean ada di kejauhan, tempat deteksi paling buruk, jadi tetap cenderung meremehkan. Itulah yang dikalibrasi (bagian B dan C).
 
 Tiga ukuran per kaki per detik:
+
 1. `antreanMeter` L = meter dari `pita` (dari `pitaAntrean`) lewat skala kaki (bagian skala di bawah).
 2. `rasioDiam` r = `menunggu` / `totalDiZona`, dirata-rata jendela 10 dtk. Hanya bermakna bila `totalDiZona` ≥ 3 (kalau kurang, null).
 3. Dari L dalam jendela W (usul 120 dtk, kira-kira satu siklus): `puncak` = persentil 90 L, `lantai` = minimum L. Lantai membedakan antrean siklik normal (turun ke nol saat hijau) dari macet (tidak pernah habis). Lampu asli tidak diketahui, jadi lantai adalah pengganti yang jujur.
 
 Aturan tingkat (angka awal adalah **hipotesis tanpa data**, ditala di bagian C):
 
-| Tingkat | Kode | Syarat awal (hipotesis) |
-|---|---|---|
-| Lancar sekali | `lancar-sekali` | puncak < 10 m dan r < 0,2 |
-| Normal | `normal` | puncak < 30 m dan lantai < 5 m |
-| Sedang | `sedang` | puncak 30-60 m atau lantai 5-20 m |
-| Macet banget | `macet-banget` | lantai ≥ 20 m dan r ≥ 0,6, atau puncak ≥ 60 m |
+
+| Tingkat       | Kode            | Syarat awal (hipotesis)                       |
+| ------------- | --------------- | --------------------------------------------- |
+| Lancar sekali | `lancar-sekali` | puncak < 10 m dan r < 0,2                     |
+| Normal        | `normal`        | puncak < 30 m dan lantai < 5 m                |
+| Sedang        | `sedang`        | puncak 30-60 m atau lantai 5-20 m             |
+| Macet banget  | `macet-banget`  | lantai ≥ 20 m dan r ≥ 0,6, atau puncak ≥ 60 m |
+
 
 Bukan tingkat, tetapi status terpisah `tidak-dinilai`, dengan alasan: kamera basi atau putus, skala meter belum diisi, tidak ada penanda, atau data kurang dari W. Jangan memaksa "lancar sekali" dari nol deteksi. Nol deteksi bisa berarti sepi, tetapi juga deteksi mati atau FPS jatuh. Syarat tambahan "lancar sekali": kamera sehat (frame terbaru, memakai `statusKamera` dari `server/bayangan/mesin.ts:278`) dan ada kendaraan lewat dalam 5 menit terakhir, atau diberi label "sepi" bila tidak ada.
 
 Tingkat dipisah dari tipe lama. Tipe `Tingkat = 'lancar'|'padat'|'macet'|'macet-parah'` (`ringkasan.ts:17`) dan `indeksMenit` (`ringkasan.ts:139`) dipakai oleh Layar pantau dan `server/analisis/pola.ts:292`. Jangan ditimpa. Tambah tipe baru `TingkatMacet` dan bagian baru `tingkatMacet` di `RingkasanKaki`. Pola per jam tetap memakai indeks lama sampai kalibrasi lulus.
 
 **Meter dari kamera tanpa kalibrasi tahan lama.** Tiga pilihan:
+
 - (a) Satu jarak acuan: dua titik dengan jarak meter, skala seragam. Mudah, tetapi salah di perspektif (pita jauh mewakili jalan lebih panjang).
 - (b) **Tangga jarak (rekomendasi):** pada kaki, `skalaMeter = [{ pita: 0, meter: 0 }, ..., { pita: 1, meter: panjangZona }]`. Minimal dua entri: nilai wajib "panjang zona antrean (m)" dan satu titik tengah opsional. Titik tengah diklik pada sumbu garis berhenti sampai tepi jauh zona, lalu diisi meternya. Interpolasi linear per segmen. Memperbaiki perspektif satu dimensi dengan dua angka, tanpa homografi.
 - (c) Homografi empat titik pada bidang jalan: paling benar, tetapi butuh empat titik dan dua ukuran meter. Ditunda sampai (b) terbukti kurang.
@@ -87,6 +92,7 @@ Perubahan skema: tambah `skalaMeter` **opsional** pada `KakiSkema` (`konfig.ts:4
 Rekomendasi: **kalibrasi ujung-ke-ujung pada tingkat**, bukan koreksi hitungan. Ambang tingkat ditala langsung terhadap penilaian pemilik (bagian C). Bias deteksi per kamera otomatis terserap karena pemilik menilai apa yang dilihatnya, bukan apa yang dihitung mesin. Koreksi hitungan hanya sekunder, untuk arus yang masuk ke bayangan (bagian E).
 
 Langkah yang jujur:
+
 1. **Ukur recall dulu.** Jalankan detektor yang sama pada frame berlabel kotak (tab Label frame), cocokkan IoU ≥ 0,5, hitung recall dan presisi per kamera, per jenis, per ukuran kotak, dan dekat/jauh dari garis berhenti. Itu mengubah "kira-kira 1/3" menjadi angka per kamera.
 2. **Faktor koreksi per kamera** f = 1 / recall, hanya bila n kotak berlabel memadai (usul ≥ 300 kotak), dibatasi ≤ 3, ditampilkan dengan selang (bootstrap per frame). Disimpan terpisah dari angka mentah, dan UI selalu menampilkan "mesin xN" bila dipakai, mengikuti pola plan bayangan (`mode-bayangan-lampu.md:21-22`: "arus dikoreksi xN").
 3. **Ambang keyakinan per kamera** (`conf`) bisa dituning pada kurva presisi-recall frame berlabel. Tidak ada env `DETEKSI_CONF` di `server/` (pencarian kosong), jadi di mana ambang itu diatur `[BELUM DIVERIFIKASI, cari di server/deteksi/detektor.ts]`. Menurunkan `conf` menaikkan recall dan kotak palsu, dan bobot komputasi NMS/pelacak.
@@ -95,6 +101,7 @@ Langkah yang jujur:
 ### C. Kalibrasi dengan penilaian manusia
 
 **Tab Label frame** diberi mode baru "Nilai macet" (dua mode dalam satu tab: "Kotak" dan "Nilai macet"):
+
 - Per frame, per kaki (zona antrean), satu pilihan dari 4 tingkat, ditambah "tidak yakin / tidak terlihat". Mantine `SegmentedControl` atau radio, pintasan keyboard 1-4 dan 0.
 - Opsional: klik **ujung antrean** pada frame untuk mendapat panjang GT dalam meter lewat skala yang sama. Bila frame sudah punya label kotak, ujung antrean GT bisa dihitung otomatis dari kotak berlabel (kotak terjauh dari garis berhenti di zona). Satu sesi pelabelan menghasilkan dua GT sekaligus.
 - Patokan visual: garis/zona penanda tampil samar hanya-baca (sudah begitu di tab Label frame, plan frame-ui baris 130-131), ditambah tampilan skala meter.
@@ -110,12 +117,14 @@ Langkah yang jujur:
 Ditulis dari TS secara atomik (tulis sementara lalu `rename`, pola yang sudah ada di `galeri.ts`). Tambah `latih/tingkat/` ke `.gitignore` (usul: berisi nama frame dan cap waktu, bukan gambar; keputusan pemilik). `jalur.ts:28` yang menetapkan `berlabel/magelang` perlu diparameterkan bila label kotak Denpasar memakai folder yang sama (bagian F).
 
 **Jumlah frame minimal per kamera** (usulan, belum ada data untuk mengujinya):
+
 - Minimum menilai: 80 frame per kamera, dengan target 20 per tingkat. Kurang dari ini selang kepercayaan kappa terlalu lebar untuk memutuskan lulus.
 - Pengambilan bertingkat: 60% dipilih untuk menjangkau seluruh tingkat (kandidat dari `sampel_menit` per jam dan hari, supaya "macet banget" yang jarang tetap tercakup), 40% acak murni untuk memperkirakan sebaran sebenarnya. Jarak antar-frame ≥ 30 dtk, beda jam dan hari (frame berdekatan hampir sama, jadi tidak independen).
 - Pisah **tala 50% / uji 50%**, dikelompokkan per tanggal-jam seperti pembagian yang sudah ada, supaya ambang tidak dinilai pada frame yang dipakai menalanya.
 - **Uji ulang penilai:** 15% frame dinilai lagi setelah ≥ 1 hari (satu penilai saja, jadi tidak ada kesepakatan antar-penilai; yang diukur adalah konsistensi pemilik sendiri).
 
 **Alat evaluasi.** Dua bagian:
+
 1. `dashboard/tools/evaluasi-tingkat.ts`: menjalankan ONNX lokal pada frame yang dinilai (frame tidak keluar mesin, hanya angka yang disimpan), memakai `PengukurAntreanKotak` dan skala kaki, menyimpan hasil deteksi per frame ke cache JSON supaya penalaan ulang tidak menjalankan ulang model. Detektor frame tunggal tidak punya lacak, jadi **rasio diam dan lantai tidak bisa dievaluasi dari frame diam**. Evaluasi frame hanya menilai tingkat sesaat (L dan kepadatan). Ini jujur diberi label di laporan.
 2. Modul murni `server/analisis/kalibrasi-tingkat.ts` (diuji dengan data sintetis): matriks kebingungan 4×4, **kappa berbobot kuadrat** (data berurutan), akurasi persis dan akurasi ±1 tingkat, korelasi Spearman, MAE meter terhadap GT, dan pencarian tiga titik potong pada L yang memaksimalkan kappa berbobot pada set tala.
 
@@ -143,13 +152,16 @@ Hasil di tab (tabel + kartu di ponsel sesuai aturan `dashboard/CLAUDE.md`), dan 
 
 Rekomendasi: **tidak mengubah keputusan bayangan sekarang.** Alasannya ada pada batas fakta nomor 2. Yang boleh dan tidak boleh:
 
-| Boleh sekarang | Tidak boleh sampai syarat terpenuhi |
-|---|---|
-| Menampilkan tingkat dan meter berlabel "eksperimental" | Mengganti masukan `datang` MP dengan antrean meter |
-| Mencatat tingkat per kaki ke log/telemetri bayangan untuk analisis offline | Memakai tingkat sebagai penentu pindah fase atau menyebutnya "keputusan lampu" |
-| Menampilkan berdampingan "antrean MODEL" (`KakiBayangan.antreanModel`, `kontrak.ts:41`) dan tingkat teramati, tanpa saling memengaruhi | Klaim akurasi, atau klaim "pasti" |
+
+| Boleh sekarang                                                                                                                         | Tidak boleh sampai syarat terpenuhi                                            |
+| -------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| Menampilkan tingkat dan meter berlabel "eksperimental"                                                                                 | Mengganti masukan `datang` MP dengan antrean meter                             |
+| Mencatat tingkat per kaki ke log/telemetri bayangan untuk analisis offline                                                             | Memakai tingkat sebagai penentu pindah fase atau menyebutnya "keputusan lampu" |
+| Menampilkan berdampingan "antrean MODEL" (`KakiBayangan.antreanModel`, `kontrak.ts:41`) dan tingkat teramati, tanpa saling memengaruhi | Klaim akurasi, atau klaim "pasti"                                              |
+
 
 Tiga syarat sebelum antrean teramati boleh jadi masukan keputusan:
+
 1. Status kalibrasi `lulus` untuk kamera itu (bagian C), dan skala meter terisi.
 2. Algoritma berbasis antrean teramati diuji dulu di SUMO (`sumo/`, tempat algoritma lampu dikembangkan menurut `CLAUDE.md` root), termasuk perilaku bila antrean teramati dipengaruhi lampu asli. Konversi meter ke kendaraan butuh asumsi kepadatan jenuh (kendaraan per meter per lajur) `[ASUMSI, belum ada sumber]`.
 3. Persetujuan pemilik, lewat plan terpisah. Bila lolos, tambahkan sebagai mode ketiga di samping `max-pressure` dan `timer` (`ModeBayangan`, `mesin.ts:24`), dengan env `BAYANGAN_MASUKAN=kedatangan|antrean-teramati` bawaan `kedatangan`.
@@ -173,16 +185,19 @@ Satu penggunaan teramati yang saya anggap sah tanpa menabrak keputusan 9 Des: **
 
 ## Langkah implementasi (tahapan kecil, bisa diuji)
 
-| Tahap | Isi | Berkas utama | Tes | Usaha |
-|---|---|---|---|---|
-| T1 | Saklar marker dan label jenis (nomor 1, 2) | `app/routes/app/pantau-simpang.tsx`, `TileKamera.tsx`, `TileVideoMse.tsx`, `app/lib/live/penanda-live.ts`, `app/lib/live/pakai-simpang.ts` | Fungsi murni: transformasi contain untuk titik penanda, pemilihan label dan penempatan tanpa tabrakan, singkatan jenis. `tsc` nol galat, `lint`. | 1-1,5 hari |
-| T2 | Skala meter di editor penanda | `server/lalin/konfig.ts` (`skalaMeter` opsional), `server/lalin/skala.ts` baru, `server/lalin/penanda/validasi.ts`, `EditorPenanda.tsx` + panel kaki, `hitungDari` di `pengelola.ts:1780+` (teruskan `pita` dan `antreanMeter` ke `KakiLive`) | Konversi pita ke meter (monoton, tepi, entri tak sah), kompatibilitas konfigurasi lama, validasi | 1,5-2 hari |
-| T3 | Ukuran dan aturan tingkat di server | `server/simpang/tingkat.ts` baru (murni: EMA, puncak/lantai, rasio diam, histeresis, `tidak-dinilai`), migrasi `sampel_detik.antrean_meter` dan `sampel_menit.antrean_meter_rata/maks` (`schema.app.ts:119-186`, `bun run db:generate`), `ringkasan.ts` (`tingkatMacet`), muat-pantau | Seri sintetis: antrean siklik tetap `normal`, antrean tak habis jadi `macet-banget`, kamera putus tidak jadi `lancar-sekali`, histeresis tidak berkedip | 2-3 hari |
-| T4 | Tingkat di kartu kaki dan Drawer | `PanelLampuBayangan.tsx`, `DrawerKaki.tsx`, `app/lib/simpang/api` | Kontrak, teks, warna disertai label | 1 hari |
-| T5 | Mode "Nilai macet" di tab Label frame | `app/components/label/*`, endpoint baru di `server/api/latih.ts`, penyimpanan `latih/tingkat/`, `.gitignore` | Simpan atomik, validasi nama frame (pola `pastikanNamaFrame`), pengambilan bertingkat | 2-3 hari |
-| T6 | Evaluasi dan penalaan | `server/analisis/kalibrasi-tingkat.ts` (murni), `dashboard/tools/evaluasi-tingkat.ts`, tabel hasil di tab, `storage/kalibrasi/<kameraId>.json` | Matriks kebingungan, kappa berbobot, pencarian titik potong dengan data sintetis yang jawabannya diketahui | 2-3 hari |
-| T7 | Telemetri tingkat di bayangan (hanya catat) | `server/bayangan/koordinator.ts`, `kontrak.ts` | Keputusan MP tidak berubah (tes paritas `tests/bayangan/paritas.test.ts` tetap hijau) | 0,5 hari |
-| T8 | Fine-tune Denpasar | Plan terpisah | | tergantung label |
+
+| Tahap | Isi                                         | Berkas utama                                                                                                                                                                                                                                                                          | Tes                                                                                                                                                     | Usaha            |
+| ----- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| T1    | Saklar marker dan label jenis (nomor 1, 2)  | `app/routes/app/pantau-simpang.tsx`, `TileKamera.tsx`, `TileVideoMse.tsx`, `app/lib/live/penanda-live.ts`, `app/lib/live/pakai-simpang.ts`                                                                                                                                            | Fungsi murni: transformasi contain untuk titik penanda, pemilihan label dan penempatan tanpa tabrakan, singkatan jenis. `tsc` nol galat, `lint`.        | 1-1,5 hari       |
+| T2    | Skala meter di editor penanda               | `server/lalin/konfig.ts` (`skalaMeter` opsional), `server/lalin/skala.ts` baru, `server/lalin/penanda/validasi.ts`, `EditorPenanda.tsx` + panel kaki, `hitungDari` di `pengelola.ts:1780+` (teruskan `pita` dan `antreanMeter` ke `KakiLive`)                                         | Konversi pita ke meter (monoton, tepi, entri tak sah), kompatibilitas konfigurasi lama, validasi                                                        | 1,5-2 hari       |
+| T2b   | Alat mistar skala di editor (cabang `fitur/mistar-skala`, sebelum T3) | Editor penanda: alat mistar, pemetaan perspektif satu dimensi bila titik >= 3, pita 10 m berwarna sesuai ambang tingkat, ambang bisa disetel per kaki | Belum dirinci | Belum diperkirakan |
+| T3    | Ukuran dan aturan tingkat di server         | `server/simpang/tingkat.ts` baru (murni: EMA, puncak/lantai, rasio diam, histeresis, `tidak-dinilai`), migrasi `sampel_detik.antrean_meter` dan `sampel_menit.antrean_meter_rata/maks` (`schema.app.ts:119-186`, `bun run db:generate`), `ringkasan.ts` (`tingkatMacet`), muat-pantau | Seri sintetis: antrean siklik tetap `normal`, antrean tak habis jadi `macet-banget`, kamera putus tidak jadi `lancar-sekali`, histeresis tidak berkedip | 2-3 hari         |
+| T4    | Tingkat di kartu kaki dan Drawer            | `PanelLampuBayangan.tsx`, `DrawerKaki.tsx`, `app/lib/simpang/api`                                                                                                                                                                                                                     | Kontrak, teks, warna disertai label                                                                                                                     | 1 hari           |
+| T5    | Mode "Nilai macet" di tab Label frame       | `app/components/label/*`, endpoint baru di `server/api/latih.ts`, penyimpanan `latih/tingkat/`, `.gitignore`                                                                                                                                                                          | Simpan atomik, validasi nama frame (pola `pastikanNamaFrame`), pengambilan bertingkat                                                                   | 2-3 hari         |
+| T6    | Evaluasi dan penalaan                       | `server/analisis/kalibrasi-tingkat.ts` (murni), `dashboard/tools/evaluasi-tingkat.ts`, tabel hasil di tab, `storage/kalibrasi/<kameraId>.json`                                                                                                                                        | Matriks kebingungan, kappa berbobot, pencarian titik potong dengan data sintetis yang jawabannya diketahui                                              | 2-3 hari         |
+| T7    | Telemetri tingkat di bayangan (hanya catat) | `server/bayangan/koordinator.ts`, `kontrak.ts`                                                                                                                                                                                                                                        | Keputusan MP tidak berubah (tes paritas `tests/bayangan/paritas.test.ts` tetap hijau)                                                                   | 0,5 hari         |
+| T8    | Fine-tune Denpasar                          | Plan terpisah                                                                                                                                                                                                                                                                         |                                                                                                                                                         | tergantung label |
+
 
 **Urutan:** T1 bebas dan bisa paralel. T2 sebelum T3. T3 sebelum T4. T5 bisa paralel dengan T3 (formatnya tidak bergantung). T6 setelah T3 dan T5. Perkiraan total T1-T7: sekitar 10-14 hari kerja worker `[perkiraan kasar]`.
 
@@ -209,16 +224,16 @@ Satu penggunaan teramati yang saya anggap sah tanpa menabrak keputusan 9 Des: **
 
 ## Pertanyaan terbuka (dengan usulan bawaan)
 
-1. Nama kode dan label 4 tingkat final? Usul: `lancar-sekali`, `normal`, `sedang`, `macet-banget`, label mengikuti kalimat pemilik.
-2. Tingkat baru menggantikan tingkat lama (`lancar/padat/macet/macet-parah`) di Pola per jam? Usul: tidak sampai kalibrasi lulus. Berjalan berdampingan.
-3. Satuan "panjang antrean": meter dari pita. Setuju dengan tangga jarak (b) dan bukan homografi? Usul: (b).
-4. Penilaian frame saja, atau ditambah klip 15 dtk? Usul: frame dulu, klip menyusul bila rasio diam perlu diuji.
-5. Kriteria lulus (kappa ≥ 0,6, ±1 ≥ 95%, tanpa galat 3 tingkat)? Usul: dipakai apa adanya sebagai bawaan, direvisi setelah data pertama.
-6. Tingkat di tile, atau hanya di kartu Lampu dan Drawer? Usul: kartu dan Drawer, mengikuti keputusan 14 Des.
-7. Bawaan saklar marker dan label: mati, disimpan di browser. Setuju?
-8. Unggah frame Denpasar ke Colab/Drive? Usul: tunda sampai pemilik memutuskan, dengan kotak privasi terterapkan.
-9. Folder `latih/tingkat/` ikut git atau tidak? Usul: diabaikan.
-10. Rekam frame dari kamera Denpasar sudah didukung alat Latih? `[BELUM DIVERIFIKASI]`, perlu dicek worker di T5 sebelum pemilik diminta menilai.
+1. Nama kode dan label 4 tingkat final? Usul: `lancar-sekali`, `normal`, `sedang`, `macet-banget`, label mengikuti kalimat pemilik. jawaban : pakai `lancar/padat/macet/macet-parah`
+2. Tingkat baru menggantikan tingkat lama (`lancar/padat/macet/macet-parah`) di Pola per jam? Usul: tidak sampai kalibrasi lulus. Berjalan berdampingan. ya
+3. Satuan "panjang antrean": meter dari pita. Setuju dengan tangga jarak (b) dan bukan homografi? Usul: (b). ya
+4. Penilaian frame saja, atau ditambah klip 15 dtk? Usul: frame dulu, klip menyusul bila rasio diam perlu diuji. ya
+5. Kriteria lulus (kappa ≥ 0,6, ±1 ≥ 95%, tanpa galat 3 tingkat)? Usul: dipakai apa adanya sebagai bawaan, direvisi setelah data pertama. ya
+6. Tingkat di tile, atau hanya di kartu Lampu dan Drawer? Usul: kartu dan Drawer, mengikuti keputusan 14 Des. yang mana itu
+7. Bawaan saklar marker dan label: mati, disimpan di browser. Setuju
+8. Unggah frame Denpasar ke Colab/Drive? Usul: tunda sampai pemilik memutuskan, dengan kotak privasi terterapkan. bahas alebih lanjut lagi
+9. Folder `latih/tingkat/` ikut git atau tidak? Usul: diabaikan. ikut usualan
+10. Rekam frame dari kamera Denpasar sudah didukung alat Latih? `[BELUM DIVERIFIKASI]`, perlu dicek worker di T5 sebelum pemilik diminta menilai. langsugn rekam saat servernya la auto rekam
 
 ## Yang tidak bisa diuji agent
 
@@ -242,15 +257,37 @@ Server: `dashboard/server/lalin/konfig.ts`, `server/lalin/skala.ts` (baru), `ser
 ## Keputusan pemilik 17 Des 2026
 
 - Urutan yang disetujui: (1) telusuri lencana "Basi" dan "menunggu kamera Utara"; (2) tombol Zona dan Label (T1);
-  (3) tingkat macet dan kalibrasi (T2-T7); (4) fine-tune (T8) sebagai plan terpisah. T1 boleh dikerjakan tanpa
-  menunggu.
+(3) tingkat macet dan kalibrasi (T2-T7); (4) fine-tune (T8) sebagai plan terpisah. T1 boleh dikerjakan tanpa
+menunggu.
 - Hasil penelusuran lencana: belum ada penyebab pasti. Dugaan JPEG terbantah. Menunggu dari pemilik: JSON
-  `/api/app/simpang/:id/pantau` dan baris log `sampel: gagal menulis batch`.
+`/api/app/simpang/:id/pantau` dan baris log `sampel: gagal menulis batch`.
 - Pemilik siap menilai frame dan melabel motor/mobil Denpasar.
 - Pertanyaan terbuka nomor 1-10 mengikuti usulan bawaan architect, kecuali:
   - (2) unggah frame ke Colab: menunggu jawaban pemilik.
   - (9) folder `latih/tingkat/` ikut git atau tidak: menunggu jawaban pemilik.
 - Status plan: rencana (menunggu persetujuan pemilik sebelum T2).
+
+## Keputusan pemilik 18 Des 2026 (jawaban pertanyaan terbuka)
+
+| No | Pertanyaan | Jawaban pemilik | Status |
+| -- | ---------- | --------------- | ------ |
+| 1 | Nama 4 tingkat | "pakai lancar/padat/macet/macet-parah" | Diputuskan |
+| 2 | Tingkat baru menggantikan indikator lama di Pola per jam, atau berdampingan | "ya" | Ambigu: menunggu konfirmasi pemilik |
+| 3 | Tangga jarak (b) | ya | Diputuskan |
+| 4 | Frame dulu, klip menyusul | ya | Diputuskan |
+| 5 | Kriteria lulus (kappa berbobot >= 0,6; selisih <= 1 tingkat >= 95%; tanpa galat 3 tingkat) | ya | Diputuskan |
+| 6 | Tingkat tampil di tile atau hanya di kartu Lampu dan Drawer | pemilik bertanya "yang mana itu" | Menunggu penjelasan ulang dan jawaban |
+| 7 | Saklar marker/label bawaan mati, disimpan di browser | setuju | Diputuskan |
+| 8 | Unggah frame Denpasar ke Colab/Drive | "bahas lebih lanjut" | Belum diputuskan; jangan unggah apa pun |
+| 9 | Folder `latih/tingkat/` | ikut usulan (diabaikan git) | Diputuskan |
+| 10 | Rekam frame Denpasar | "langsung rekam saat servernya lagi auto rekam" | Menunggu klarifikasi (lihat catatan) |
+
+Catatan:
+
+- (1) Nama ini menggantikan usulan architect (`lancar-sekali`, `normal`, `sedang`, `macet-banget`) di seluruh rencana ini. Kode: `lancar`, `padat`, `macet`, `macet-parah`. Ambang awal meter (hipotesis, bukan data): lancar < 10 m, padat 10-30 m, macet 30-60 m, macet-parah >= 60 m.
+- (2) Nama tingkat kini sama dengan tipe lama di Pola per jam. Perlu diputuskan agar tidak membingungkan.
+- (10) Kemungkinan maksud: frame direkam otomatis saat deteksi latar berjalan. Ini bertentangan dengan aturan saat ini (tanpa video/frame ke disk kecuali aksi Rekam eksplisit pemilik), jadi perlu klarifikasi dan keputusan terpisah.
+- 18 Des 2026: pemilik memilih (a) warna pita mistar = tingkat macet (pilihan B) dan menyetujui T2b: alat mistar di editor, pemetaan perspektif satu dimensi bila >= 3 titik, pita 10 m berwarna sesuai ambang, ambang bisa disetel per kaki. Dikerjakan di cabang `fitur/mistar-skala` sebelum T3.
 
 ## Hasil (diisi setelah selesai)
 
