@@ -3,6 +3,7 @@
  * Jarak dihitung dalam PIKSEL ACUAN (normalisasi x `ukuranAcuan`).
  */
 
+import { galatKalibrasi } from '../kalibrasi';
 import type { GarisNorm, KonfigKamera, ZonaNorm } from '../konfig';
 import { galatSkala } from '../skala';
 import { galatAmbang } from '../tingkat-meter';
@@ -222,6 +223,10 @@ export function validasiKonfig(
       );
     else peta.set(k, jalur);
   };
+
+  if (konfig.kalibrasi)
+    for (const g of galatKalibrasi(konfig.kalibrasi, konfig.ukuranAcuan))
+      tambah(g.kode, g.pesan, g.jalur ? `kalibrasi.${g.jalur}` : 'kalibrasi');
 
   konfig.kaki.forEach((k, i) => {
     const jk = `kaki[${i}]`;

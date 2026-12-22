@@ -71,6 +71,18 @@ export type PenandaLive = {
     ambangTingkatMeter?: number[];
   }[];
   areaLain: TitikLive[][];
+  /**
+   * Kalibrasi kamera (T2c; hanya angka, opsional, klien lama mengabaikan): bila ada dan sah, `antreanMeter` semua kaki
+   * dihitung dengannya dan pita jarak mengikuti perspektif bidang jalan. Titik norm 0..1, urut 1 kiri-dekat,
+   * 2 kanan-dekat, 3 kanan-jauh, 4 kiri-jauh.
+   */
+  kalibrasi?: {
+    titik: [number, number][];
+    lebarM: number;
+    panjangM: number;
+    /** Ukuran frame acuan kalibrasi: klien membandingkan rasio aspeknya dengan frame video (beda > 2% = basi). */
+    ukuranAcuan?: { lebar: number; tinggi: number };
+  };
 };
 export type JumlahJenisLive = { total: number; perKelas: Record<string, number> };
 /**

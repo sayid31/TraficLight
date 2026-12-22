@@ -86,6 +86,22 @@ export const ParameterSkema = Type.Object({
   marginAbuPx: Type.Number({ minimum: 0 }),
 });
 
+/**
+ * Kalibrasi kamera (T2c, `server/lalin/kalibrasi.ts`): satu homografi bidang jalan PER KAMERA yang dipakai semua zona.
+ * `titik` = 4 sudut persegi panjang di jalan (norm, urut: 1 kiri-dekat, 2 kanan-dekat, 3 kanan-jauh, 4 kiri-jauh),
+ * sisi 1-2 = `lebarM`, sisi 2-3 = `panjangM`. Jumlah titik dan rentang sengaja TIDAK dibatasi di sini:
+ * `galatKalibrasi` menolaknya dengan pesan Indonesia.
+ */
+export const KalibrasiSkema = Type.Object({
+  titik: Type.Array(Type.Tuple([Type.Number(), Type.Number()])),
+  lebarM: Type.Number(),
+  panjangM: Type.Number(),
+  /** Ukuran frame acuan saat dikalibrasi (basi bila beda dengan `ukuranAcuan` konfigurasi). */
+  ukuranAcuan: Type.Optional(
+    Type.Object({ lebar: Type.Integer({ minimum: 1 }), tinggi: Type.Integer({ minimum: 1 }) }),
+  ),
+});
+
 export const KonfigKameraSkema = Type.Object({
   versi: Type.Integer({ minimum: 1 }),
   kameraId: Type.String({ minLength: 1 }),
@@ -94,6 +110,11 @@ export const KonfigKameraSkema = Type.Object({
     tinggi: Type.Integer({ minimum: 1 }),
   }),
   kaki: Type.Array(KakiSkema),
+  /**
+   * Opsional: kalibrasi kamera (homografi 4 titik). Bila sah, `antreanMeter` semua kaki memakainya dan `skalaMeter`
+   * kaki diabaikan. Tidak diekspor ke Python dan tidak ikut `salinPenanda`.
+   */
+  kalibrasi: Type.Optional(KalibrasiSkema),
   garisLain: Type.Array(GarisSkema),
   zonaLain: Type.Array(ZonaSkema),
   privasi: Type.Object({
