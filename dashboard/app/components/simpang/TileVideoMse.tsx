@@ -1,6 +1,13 @@
 import { Box, Group, Text } from '@mantine/core';
 import type { PenandaLive } from '@server/deteksi/kontrak-live';
 import { useEffect, useRef, useState } from 'react';
+import {
+  ALFA_CAT,
+  bangunLapisanCat,
+  kunciLapisan,
+  type PoligonCat,
+  rencanaCat,
+} from '~/lib/live/cat-jalan';
 import { urlWsLive } from '~/lib/live/format';
 import { KlienLive, STATUS_AWAL, type StatusKlien } from '~/lib/live/klien-live';
 import { adaptorPenanda, LABEL_FONT_PX, susunLabel } from '~/lib/live/label-kotak';
@@ -49,6 +56,7 @@ export function TileVideoMse({
   label,
   kotak,
   marker,
+  cat = false,
   labelJenis,
   onStatus,
   onFallback,
@@ -59,6 +67,8 @@ export function TileVideoMse({
   kotak: boolean;
   /** Gambar garis dan zona penanda di atas video (saklar halaman). */
   marker: boolean;
+  /** Gaya cat jalan (marka diproyeksikan lewat kalibrasi); hanya bermakna bila `marker` menyala. */
+  cat?: boolean;
   /** Chip jenis kendaraan di atas kotak (hanya bermakna bila `kotak` menyala). */
   labelJenis: boolean;
   onStatus: (kameraId: string, st: StatusKlien) => void;
@@ -71,6 +81,8 @@ export function TileVideoMse({
   kotakAktif.current = kotak;
   const markerAktif = useRef(marker);
   markerAktif.current = marker;
+  const catAktif = useRef(cat);
+  catAktif.current = cat;
   const labelAktif = useRef(labelJenis);
   labelAktif.current = labelJenis;
   // null = belum ada pesan penanda; false = kamera ini belum punya penanda.
@@ -124,6 +136,10 @@ export function TileVideoMse({
     let penanda: PenandaLive | null = null;
     let rencanaPita: { p: PenandaLive; vw: number; vh: number; r: RencanaPitaLive[] } | null = null;
     let isiPita: IsiPitaLive | undefined;
+    // Lapisan cat statis: rencana per (penanda, ukuran video), bitmap per (+ ukuran kanvas, dpr, contain).
+    let rencanaCatCache: { p: PenandaLive; vw: number; vh: number; r: PoligonCat[] | null } | null =
+      null;
+    let bitmapCat: { kunci: string; bitmap: CanvasImageSource | null } | null = null;
     const macet = new LacakMacet();
     let menungguInitSejak: number | null = null;
     let ukuranSumber: { lebar: number; tinggi: number } | null = null;
@@ -206,7 +222,36 @@ export function TileVideoMse({
         g.save();
         g.translate(a.dx, a.dy);
         g.scale(a.skala, a.skala);
-        gambarPenanda(g, penanda, { lebar: vw, tinggi: vh }, a.skalaGaris);
+        let rc: PoligonCat[] | null = null;
+        if (catAktif.current) {
+          if (
+            rencanaCatCache?.p !== penanda ||
+            rencanaCatCache.vw !== vw ||
+            rencanaCatCache.vh !== vh
+          )
+            rencanaCatCache = {
+              p: penanda,
+              vw,
+              vh,
+              r: rencanaCat(penanda, { lebar: vw, tinggi: vh }),
+            };
+          rc = rencanaCatCache.r;
+        }
+        if (rc) {
+          const geo = { pw, ph, dpr, dx: a.dx, dy: a.dy, skala: a.skala };
+          const kunci = kunciLapisan(penanda, geo, vw, vh);
+          if (bitmapCat?.kunci !== kunci)
+            bitmapCat = { kunci, bitmap: bangunLapisanCat(rc, geo) as CanvasImageSource | null };
+          if (bitmapCat.bitmap) {
+            // bitmap sudah dalam piksel perangkat: gambar tanpa translate/scale contain
+            g.save();
+            g.setTransform(1, 0, 0, 1, 0, 0);
+            g.globalAlpha = ALFA_CAT;
+            g.drawImage(bitmapCat.bitmap, 0, 0);
+            g.restore();
+          } else rc = null;
+        }
+        gambarPenanda(g, penanda, { lebar: vw, tinggi: vh }, a.skalaGaris, false, rc !== null);
         if (rencanaPita?.p !== penanda || rencanaPita.vw !== vw || rencanaPita.vh !== vh)
           rencanaPita = {
             p: penanda,
