@@ -15,8 +15,11 @@ import {
   warnaTingkatRgba,
 } from '@server/lalin/tingkat-meter';
 import {
-  labelTanpaTumpang,
+  FONT_LABEL_MAKS_PX,
+  FONT_LABEL_MIN_PX,
+  JARAK_LABEL_MIN_PX,
   type RencanaMistar,
+  rencanaLabelPita,
   rencanaMistar,
   type UkuranFrame,
 } from '~/lib/penanda/mistar';
@@ -31,9 +34,6 @@ import { rencanaKalibrasi } from '~/lib/penanda/pita-kalibrasi';
 
 /** Isian pita yang terisi antrean (T4, keputusan pemilik 22 Des: ±35% supaya kendaraan tetap terlihat). */
 export const ALFA_PITA = 0.35;
-export const FONT_LABEL_PITA_PX = 10;
-/** Jarak vertikal minimum antar label meter di video (piksel video x `skalaGaris`). */
-export const JARAK_LABEL_MIN_PX = 14;
 export const TEKS_SKALA_BELUM = 'Skala belum diisi';
 
 type KakiPenanda = PenandaLive['kaki'][number];
@@ -184,7 +184,14 @@ export function gambarPitaLive(
   g.lineJoin = 'round';
   for (const r of rencana) {
     const meterIsi = isi?.get(r.nama) ?? null;
-    const bolehLabel = labelTanpaTumpang(r.garis, ukuran, JARAK_LABEL_MIN_PX * skalaGaris);
+    const label = rencanaLabelPita(
+      r.garis,
+      ukuran,
+      JARAK_LABEL_MIN_PX * skalaGaris,
+      FONT_LABEL_MIN_PX * skalaGaris,
+      FONT_LABEL_MAKS_PX * skalaGaris,
+    );
+    const labelDi = new Map(label.map((l) => [l.meter, l]));
     for (const b of r.bagian) {
       if (meterIsi === null || !(b.dariM < meterIsi)) continue;
       g.beginPath();
@@ -197,8 +204,8 @@ export function gambarPitaLive(
       g.fillStyle = warnaTingkatRgba(b.tingkat, b.perkiraan ? ALFA_PITA * 0.6 : ALFA_PITA);
       g.fill();
     }
-    g.font = `600 ${FONT_LABEL_PITA_PX * skalaGaris}px sans-serif`;
-    g.textBaseline = 'bottom';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
     for (const j of r.garis) {
       const [ax, ay] = L(j.a);
       const [bx, by] = L(j.b);
@@ -210,14 +217,16 @@ export function gambarPitaLive(
       g.lineWidth = 1 * skalaGaris;
       g.stroke();
       g.setLineDash([]);
-      if (!bolehLabel.has(j.meter)) continue;
-      const kiri = ax <= bx ? [ax, ay] : [bx, by];
+      const l = labelDi.get(j.meter);
+      if (!l) continue;
+      // Label transparan di tengah garis: teks putih bertepi gelap tipis (tanpa kotak), huruf mengikuti perspektif.
+      const teks = j.perkiraan ? `${j.label}*` : j.label;
+      g.font = `600 ${l.font}px sans-serif`;
+      g.lineWidth = 2 * skalaGaris;
+      g.strokeStyle = 'rgba(0, 0, 0, 0.55)';
+      g.strokeText(teks, l.x, l.y);
       g.fillStyle = 'rgba(255, 255, 255, 0.95)';
-      g.fillText(
-        j.perkiraan ? `${j.label}*` : j.label,
-        (kiri[0] as number) + 2 * skalaGaris,
-        kiri[1] as number,
-      );
+      g.fillText(teks, l.x, l.y);
     }
   }
   g.restore();

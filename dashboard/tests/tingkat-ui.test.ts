@@ -1,6 +1,11 @@
 /** Tingkat macet di UI (T4): pemilihan per kamera dari tile, warna, alasan, dan label meter jarang. Murni, tanpa DOM. */
 import { describe, expect, test } from 'bun:test';
-import { labelMeterTampil, labelTanpaTumpang } from '../app/lib/penanda/mistar';
+import {
+  jangkarLabel,
+  labelMeterTampil,
+  rencanaLabelPita,
+  ukuranHurufPerspektif,
+} from '../app/lib/penanda/mistar';
 import { BASI_TILE_MS, tingkatKameraDariTile, WARNA_LENCANA } from '../app/lib/simpang/tingkat-ui';
 import type { HasilTingkat } from '../server/simpang/tingkat';
 
@@ -104,8 +109,29 @@ describe('label meter jarang (T4)', () => {
       b: [0.6, 0.8 - i * 0.01] as [number, number],
     }));
     // tinggi frame 100 px: jarak antar garis 1 px, jarak minimum 3 px => hanya tiap 3 garis
-    const lolos = labelTanpaTumpang(garis, { lebar: 100, tinggi: 100 }, 3);
-    expect([...lolos]).toEqual([10, 40]);
-    expect(labelTanpaTumpang(garis, { lebar: 100, tinggi: 100 }, 0.5).size).toBe(5);
+    const ukuran = { lebar: 100, tinggi: 100 };
+    expect(rencanaLabelPita(garis, ukuran, 3).map((l) => l.meter)).toEqual([10, 40]);
+    expect(rencanaLabelPita(garis, ukuran, 0.5).length).toBe(5);
+  });
+
+  test('jangkar label = titik tengah garis pita, tanpa offset ke atas', () => {
+    const j = { a: [0.2, 0.6] as [number, number], b: [0.6, 0.8] as [number, number] };
+    expect(jangkarLabel(j, { lebar: 1000, tinggi: 500 })).toEqual([400, 350]);
+    const [l] = rencanaLabelPita([{ meter: 10, ...j }], { lebar: 1000, tinggi: 500 }, 14);
+    expect([l?.x, l?.y]).toEqual([400, 350]);
+  });
+
+  test('ukuran huruf mengikuti tinggi band, dijepit 9..14 px', () => {
+    expect(ukuranHurufPerspektif(2)).toBe(9);
+    expect(ukuranHurufPerspektif(100)).toBe(14);
+    expect(ukuranHurufPerspektif(15)).toBeCloseTo(10.5, 9);
+    // frame 100 px: jarak antar garis 30 lalu 15 px (merapat ke jauh)
+    const garis = [10, 20, 30].map((m, i) => ({
+      meter: m,
+      a: [0.3, [0.8, 0.5, 0.35][i] as number] as [number, number],
+      b: [0.7, [0.8, 0.5, 0.35][i] as number] as [number, number],
+    }));
+    const f = rencanaLabelPita(garis, { lebar: 100, tinggi: 100 }, 14).map((l) => l.font);
+    expect(f).toEqual([14, 14, 10.5]);
   });
 });
