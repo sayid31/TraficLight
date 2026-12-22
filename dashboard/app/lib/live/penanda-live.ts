@@ -85,7 +85,9 @@ export function keVideo(p: readonly number[], u: UkuranVideo): Titik {
 
 /**
  * Gambar semua penanda di kanvas berukuran `ukuran` (piksel video). `skala` = pengali tebal garis (>= 1 bila kanvas
- * tampil lebih kecil dari video). `kedip` = garis berhenti sedang menyala (lintasan keluar baru).
+ * tampil lebih kecil dari video). `kedip` = garis berhenti sedang menyala (lintasan keluar baru). `tanpaMarka` = tepi
+ * zona antrean dan garis berhenti/masuk TIDAK digambar (sudah jadi cat di `cat-jalan.ts`); panah arah, area lain, dan
+ * zona keluar tetap.
  */
 export function gambarPenanda(
   g: CanvasRenderingContext2D,
@@ -93,6 +95,7 @@ export function gambarPenanda(
   ukuran: UkuranVideo,
   skala = 1,
   kedip = false,
+  tanpaMarka = false,
 ): void {
   const L = (t: readonly number[]) => keVideo(t, ukuran);
   const zona = (titik: readonly (readonly number[])[], gaya: Gaya) => {
@@ -121,20 +124,22 @@ export function gambarPenanda(
   ) => {
     const a = L(s.a);
     const b = L(s.b);
-    g.beginPath();
-    g.moveTo(a[0], a[1]);
-    g.lineTo(b[0], b[1]);
-    if (sorot) {
-      g.strokeStyle = '#ffffff';
-      g.lineWidth = (gaya.tebal + 6) * skala;
-      g.setLineDash([]);
+    if (!tanpaMarka) {
+      g.beginPath();
+      g.moveTo(a[0], a[1]);
+      g.lineTo(b[0], b[1]);
+      if (sorot) {
+        g.strokeStyle = '#ffffff';
+        g.lineWidth = (gaya.tebal + 6) * skala;
+        g.setLineDash([]);
+        g.stroke();
+      }
+      g.strokeStyle = gaya.warna;
+      g.lineWidth = gaya.tebal * skala;
+      g.setLineDash((gaya.dash ?? []).map((d) => d * skala));
       g.stroke();
+      g.setLineDash([]);
     }
-    g.strokeStyle = gaya.warna;
-    g.lineWidth = gaya.tebal * skala;
-    g.setLineDash((gaya.dash ?? []).map((d) => d * skala));
-    g.stroke();
-    g.setLineDash([]);
     // panah arah lintasan (menjauhi sisi `dari`)
     const pa = panahArah(
       { a: s.a as Titik, b: s.b as Titik, dari: s.dari as Titik },
@@ -163,7 +168,7 @@ export function gambarPenanda(
   g.lineJoin = 'round';
   for (const z of p.areaLain) zona(z, GAYA.areaLain);
   for (const k of p.kaki) if (k.zonaKeluar) zona(k.zonaKeluar, GAYA.zonaKeluar);
-  for (const k of p.kaki) zona(k.zonaAntrean, GAYA.zonaAntrean);
+  if (!tanpaMarka) for (const k of p.kaki) zona(k.zonaAntrean, GAYA.zonaAntrean);
   for (const k of p.kaki) if (k.garisMasuk) garis(k.garisMasuk, GAYA.garisMasuk);
   for (const k of p.kaki) garis(k.garisBerhenti, GAYA.garisBerhenti, kedip);
   g.restore();

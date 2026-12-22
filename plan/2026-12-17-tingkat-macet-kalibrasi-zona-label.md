@@ -391,3 +391,15 @@ Perbaikan review T4 (22 Des 2026):
 
 
 Perbaikan tampilan label pita (22 Des 2026, cabang `fitur/label-pita-menempel`): label berpusat di titik tengah garis pita (`jangkarLabel`), tanpa kotak dan tanpa offset ke atas; huruf 9-14 px menurut jarak layar ke garis tetangga (`ukuranHurufPerspektif`); label < 14 px dari label tampil sebelumnya disembunyikan (`rencanaLabelPita`, menggantikan `labelTanpaTumpang`); aturan label jarang tetap. Berlaku di video langsung (`gambarPitaLive`), editor (`GambarMistar`), dan label ukuran kalibrasi (`GambarKalibrasi`). Garis pita kalibrasi sudah garis di bidang jalan (`bidangKaki.garisPada`/`garisLuar`); tes baru memeriksa semuanya sejajar garis berhenti di meter. Jalur skala tanpa kalibrasi (`rencanaMistar`) tetap sejajar di layar (perkiraan, tidak diubah). Pita > 150 m tidak diubah. Belum dilihat di browser/video nyata. Tes: tingkat-ui, penanda-kalibrasi, live-pita, penanda-*, tests/lalin, SSR pantau 407 lulus; tsc 0 galat; biome bersih.
+
+
+### Hasil fase 1 marka cat jalan (22 Des 2026, cabang `fitur/marka-cat-jalan`)
+
+Status: kode selesai; BELUM dilihat di browser maupun video nyata; perlu penilaian pemilik. Fase 2 (oklusi kendaraan) menyusul, belum dikerjakan.
+
+- `dashboard/app/lib/live/cat-jalan.ts` (murni + gambar lapisan): lebar meter -> persegi di bidang jalan -> piksel lewat `pikselKeMeter`/`meterKePiksel` (kalibrasi), garis masuk dipotong putus-putus dalam meter, grain deterministik sebagai lubang `destination-out`, blur kecil. Lapisan statis di-cache (bitmap per penanda/ukuran video/ukuran kanvas/dpr/contain), kotak dan label tetap dinamis.
+- Saklar "Gaya cat jalan" (localStorage `makuro:pantau-cat`, bawaan mati, aktif hanya bila Marker menyala) di `pantau-simpang.tsx`; `TileKamera` -> `TileVideoMse` menerima `cat`. `gambarPenanda` mendapat parameter `tanpaMarka` (panah, area lain, zona keluar tetap). Editor penanda tidak diubah.
+- ASUMSI (belum dikonfirmasi pemilik): garis berhenti putih 0,30 m; garis masuk putih 0,20 m, segmen 1,0 m celah 1,0 m; tepi zona kuning 0,12 m; alfa 0,7.
+- Cadangan gaya lama bila: tanpa kalibrasi sah, kalibrasi basi, atau SATU titik penanda tanpa meter/piksel (di luar batas andal 150 m dari persegi acuan atau di cakrawala). Semua-atau-tidak: zona yang meluas jauh akan memicu cadangan untuk seluruh video.
+- Pita tingkat macet tetap lapisan terpisah di atas cat. Tidak memakai CSS mix-blend-mode. Blur memakai `ctx.filter` (Safari lama tanpa blur: tepi tajam saja).
+- Belum diuji: tampilan nyata, beban CPU/GPU rebuild bitmap saat ukuran berubah, perilaku Safari.

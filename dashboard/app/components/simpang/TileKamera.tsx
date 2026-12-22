@@ -80,6 +80,7 @@ export function TileKamera({
   ringkas,
   kotak,
   marker = false,
+  cat = false,
   labelJenis = false,
   liveAktif,
   mse,
@@ -91,6 +92,8 @@ export function TileKamera({
   kotak: boolean;
   /** Marker zona dan garis serta label jenis: hanya jalur video langsung (MSE); tile JPEG cadangan belum. */
   marker?: boolean;
+  /** Gaya cat jalan untuk marka (saklar halaman "Gaya cat jalan"). */
+  cat?: boolean;
   labelJenis?: boolean;
   liveAktif: boolean;
   /** Ada = tile ini memakai video langsung (MSE) dan menggantikan kanvas JPEG. */
@@ -123,6 +126,7 @@ export function TileKamera({
               label={label}
               kotak={kotak}
               marker={marker}
+              cat={cat}
               labelJenis={labelJenis && kotak}
               onStatus={mse.onStatus}
               onFallback={mse.onFallback}

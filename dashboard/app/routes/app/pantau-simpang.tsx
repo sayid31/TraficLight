@@ -28,6 +28,7 @@ import { DrawerKaki } from '~/components/simpang/DrawerKaki';
 import { PanelLampuBayangan } from '~/components/simpang/PanelLampuBayangan';
 import { FooterCatatan } from '~/components/simpang/PanelRingkasan';
 import { TileKamera } from '~/components/simpang/TileKamera';
+import { KUNCI_CAT } from '~/lib/live/cat-jalan';
 import { STATUS_AWAL, type StatusKlien } from '~/lib/live/klien-live';
 import { KUNCI_LABEL, KUNCI_MARKER, tulisSaklar, uraiSaklar } from '~/lib/live/label-kotak';
 import { type KeadaanTile, usePakaiSimpang } from '~/lib/live/pakai-simpang';
@@ -148,6 +149,13 @@ export default function LayarPantauSimpang({ loaderData }: Route.ComponentProps)
   // Bawaan MATI; dibaca dari localStorage di efek (aman SSR: Mantine membaca setelah hidrasi).
   const [marker, setMarker] = useLocalStorage<boolean>({
     key: KUNCI_MARKER,
+    defaultValue: false,
+    serialize: tulisSaklar,
+    deserialize: uraiSaklar,
+  });
+  // ASUMSI: bawaan MATI sampai pemilik menilai tampilannya.
+  const [cat, setCat] = useLocalStorage<boolean>({
+    key: KUNCI_CAT,
     defaultValue: false,
     serialize: tulisSaklar,
     deserialize: uraiSaklar,
@@ -323,6 +331,7 @@ export default function LayarPantauSimpang({ loaderData }: Route.ComponentProps)
             ringkas={ringkasPer.get(terpilih.kameraId)}
             kotak={kotak}
             marker={marker}
+            cat={cat}
             labelJenis={labelJenis}
             liveAktif={aktif}
           />
@@ -349,6 +358,7 @@ export default function LayarPantauSimpang({ loaderData }: Route.ComponentProps)
               ringkas={ringkasPer.get(s.kaki.kameraId)}
               kotak={kotak}
               marker={marker}
+              cat={cat}
               labelJenis={labelJenis}
               liveAktif={aktif}
             />
@@ -439,6 +449,13 @@ export default function LayarPantauSimpang({ loaderData }: Route.ComponentProps)
             description="Video langsung saja. Pita 10 m berwarna tingkat macet bila skala meter diisi (eksperimental)"
             checked={marker}
             onChange={(e) => setMarker(e.currentTarget.checked)}
+          />
+          <Switch
+            label="Gaya cat jalan"
+            description="Marka seperti cat di aspal (butuh kalibrasi; eksperimental)"
+            checked={cat && marker}
+            disabled={!marker}
+            onChange={(e) => setCat(e.currentTarget.checked)}
           />
           <Tooltip label="Nyalakan Kotak deteksi dulu" disabled={kotak}>
             <div>
