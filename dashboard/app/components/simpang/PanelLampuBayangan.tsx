@@ -12,7 +12,9 @@ import {
 } from '@mantine/core';
 import { useEffect, useRef, useState } from 'react';
 import { FiAlertTriangle, FiInfo, FiList } from 'react-icons/fi';
+import { LencanaTingkat } from '~/components/simpang/LencanaTingkat';
 import { Lampu, Lencana, TATA, WARNA } from '~/components/simulasi/DiagramSimpang';
+import type { KeadaanTile } from '~/lib/live/pakai-simpang';
 import {
   type BayanganPantau,
   type KakiBayangan,
@@ -26,6 +28,7 @@ import {
   teksParam,
   teksSumber,
 } from '~/lib/simpang/bayangan';
+import { type TingkatTampil, tingkatKameraDariTile } from '~/lib/simpang/tingkat-ui';
 
 const NAMA_ARAH: Record<string, string> = { U: 'Utara', T: 'Timur', S: 'Selatan', B: 'Barat' };
 const LABEL = 'SIMULASI, bukan lampu sebenarnya';
@@ -115,7 +118,16 @@ function DiagramLampu({ b, lewat }: { b: BayanganPantau; lewat: number }) {
   );
 }
 
-export function BarisKaki({ k, lewat }: { k: KakiBayangan; lewat: number }) {
+export function BarisKaki({
+  k,
+  lewat,
+  tingkat,
+}: {
+  k: KakiBayangan;
+  lewat: number;
+  /** Tingkat macet eksperimental (T4); tanpa = tidak ditampilkan. */
+  tingkat?: TingkatTampil;
+}) {
   const s = sisaLokal(k, lewat);
   const sumber = teksSumber(k);
   return (
@@ -151,6 +163,14 @@ export function BarisKaki({ k, lewat }: { k: KakiBayangan; lewat: number }) {
           </Badge>
         </Tooltip>
       </Group>
+      {tingkat && (
+        <Group gap={6} mt={4}>
+          <Text size="xs" c="dimmed">
+            Macet
+          </Text>
+          <LencanaTingkat t={tingkat} />
+        </Group>
+      )}
     </Paper>
   );
 }
@@ -159,8 +179,11 @@ export function BarisKaki({ k, lewat }: { k: KakiBayangan; lewat: number }) {
 export function PanelLampuBayangan({
   b,
   onDetail,
+  tile,
 }: {
   b: BayanganPantau | undefined;
+  /** Keadaan tile per kamera: sumber tingkat macet eksperimental (T4, hanya lewat WS live). */
+  tile?: Readonly<Record<string, KeadaanTile | undefined>>;
   /** Membuka Drawer "Detail per kaki" (di luar kartu supaya tinggi kartu tetap). */
   onDetail?: () => void;
 }) {
@@ -224,6 +247,17 @@ export function PanelLampuBayangan({
             </Alert>
           )}
           <DiagramLampu b={b} lewat={lewat} />
+          {tile && (
+            <Stack gap={2} data-testid="tingkat-kartu">
+              {b.kaki.map((k) => (
+                <LencanaTingkat
+                  key={k.arah}
+                  nama={NAMA_ARAH[k.arah] ?? k.arah}
+                  t={tingkatKameraDariTile(tile[k.kameraId], Date.now())}
+                />
+              ))}
+            </Stack>
+          )}
           <Button
             variant="light"
             size="sm"

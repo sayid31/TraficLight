@@ -38,7 +38,7 @@ import { rencanaMistar } from '../app/lib/penanda/mistar';
 import type { KalibrasiEditor } from '../app/lib/penanda/pakai-kalibrasi';
 import { MAKS_ELEMEN, MAKS_UJUNG_M, rencanaKalibrasi } from '../app/lib/penanda/pita-kalibrasi';
 import type { PenandaLive } from '../server/deteksi/kontrak-live';
-import { homografiKalibrasi } from '../server/lalin/kalibrasi';
+import { BATAS_KALIBRASI, bidangKaki, homografiKalibrasi } from '../server/lalin/kalibrasi';
 import { type KonfigKamera, PARAMETER_BAWAAN } from '../server/lalin/konfig';
 import { AMBANG_BAWAAN } from '../server/lalin/tingkat-meter';
 
@@ -279,7 +279,7 @@ describe('video langsung: skala ada (kalibrasi ATAU skala kaki)', () => {
         return true;
       },
     }) as unknown as CanvasRenderingContext2D;
-    gambarPitaLive(g, r, UKURAN, 1);
+    gambarPitaLive(g, r, UKURAN, 1, new Map([['Timur', 100]]));
     expect(isi.length).toBeGreaterThan(0);
     expect(teks).toContain('10 m');
     // setidaknya satu bagian trapesium: sisi dekat dan jauh tidak sama panjang
@@ -439,6 +439,54 @@ describe('zona di dekat cakrawala tidak membekukan (P1)', () => {
       expect((r?.garis.length ?? 0) <= 25).toBe(true); // 10 m, <= 200 m
     });
   }
+
+  test('T4: pita melewati tepi jauh zona sampai batas ambang/andal, lebar jalan diteruskan', () => {
+    const geom = {
+      ...GEOM,
+      zona: [
+        [0.42, 0.7],
+        [0.58, 0.7],
+        [0.7, 0.9],
+        [0.3, 0.9],
+      ] as [number, number][],
+    };
+    const h = homografiKalibrasi(KAL, UKURAN);
+    const b = h ? bidangKaki(h, geom, UKURAN) : null;
+    expect(b).not.toBeNull();
+    const r = rencanaKalibrasi(KAL, geom, AMBANG_BAWAAN, UKURAN);
+    // ujung = min(ambang tertinggi 200, andal 150), bukan tepi zona
+    expect(r?.ujungM).toBe(Math.min(AMBANG_BAWAAN[2], BATAS_KALIBRASI.andalM));
+    expect(r?.ujungM as number).toBeGreaterThan((b?.jarakMaks ?? 0) + 10);
+    const lewat = (r?.garis ?? []).filter((j) => j.meter > (b?.jarakMaks ?? 0) + 1);
+    expect(lewat.length).toBeGreaterThan(0);
+    // pita di luar zona bukan potongan kosong: ada bagian bersudut empat dengan lebar > 0
+    const bagianLuar = (r?.bagian ?? []).filter((x) => x.dariM > (b?.jarakMaks ?? 0) + 1);
+    expect(bagianLuar.length).toBeGreaterThan(0);
+    for (const x of bagianLuar) expect(Math.abs(x.sudut[0][0] - x.sudut[1][0])).toBeGreaterThan(0);
+    // ambang kaki lebih rendah memangkas ujung pita
+    expect(rencanaKalibrasi(KAL, geom, [10, 20, 40], UKURAN)?.ujungM).toBe(40);
+  });
+
+  test('T4: zona segitiga atau tepi miring tidak membuat pita di luar zona jadi sliver', () => {
+    const lebarRata = (zona: [number, number][]) => {
+      const r = rencanaKalibrasi(KAL, { ...GEOM, zona }, AMBANG_BAWAAN, UKURAN);
+      const luar = (r?.bagian ?? []).filter((x) => x.dariM > 100);
+      expect(luar.length).toBeGreaterThan(0);
+      return luar.map((x) => Math.abs(x.sudut[0][0] - x.sudut[1][0]));
+    };
+    const segitiga = lebarRata([
+      [0.5, 0.5],
+      [0.7, 0.9],
+      [0.3, 0.9],
+    ]);
+    const miring = lebarRata([
+      [0.3, 0.5],
+      [0.45, 0.5],
+      [0.7, 0.9],
+      [0.3, 0.9],
+    ]);
+    for (const w of [...segitiga, ...miring]) expect(w).toBeGreaterThan(1e-4);
+  });
 
   test('batas elemen menahan langkah 1 m pada zona panjang', () => {
     const r = rencanaKalibrasi(KAL, GEOM, AMBANG_BAWAAN, UKURAN, 1);

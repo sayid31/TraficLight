@@ -523,6 +523,12 @@ export interface BidangKaki {
    * memotong zona atau di balik cakrawala.
    */
   garisPada(d: number): [P, P] | null;
+  /**
+   * Sama dengan `garisPada` tetapi untuk jarak DI ATAS tepi jauh zona (T4: pita digambar sampai batas ambang/andal,
+   * bukan berhenti di zona): lebar jalan = lebar potongan zona di tepi jauhnya, diteruskan lurus. Hanya untuk gambar;
+   * tidak dipakai menghitung antrean. Null bila tak bisa diukur atau di balik cakrawala.
+   */
+  garisLuar(d: number): [P, P] | null;
 }
 
 /** Potong garis tak hingga (titik `p0`, arah `q`, piksel) dengan poligon; dua ujung terjauh sepanjang `q`. */
@@ -580,6 +586,12 @@ function ujungSumbuAndal(h: Homografi, s: SumbuPiksel): { f: number; m: [number,
   return m ? { f: lo, m } : null;
 }
 
+/**
+ * Lebar jalan di luar zona (`garisLuar`) diambil dari potongan zona pada pecahan ini dari `jarakMaks`, bukan di ujung
+ * persisnya: zona bertepi miring atau segitiga menyempit jadi sliver di ujung, sedangkan 0,9 masih mewakili lebar jalan.
+ */
+const FRAKSI_LEBAR_TEPI = 0.9;
+
 /** Bidang jalan sebuah kaki untuk garis jarak; null bila geometri atau titik tengah garis berhenti tak punya meter. */
 export function bidangKaki(
   h: Homografi,
@@ -611,17 +623,39 @@ export function bidangKaki(
     jarakMin = Math.min(jarakMin, (m[0] - mw[0]) * ux + (m[1] - mw[1]) * uy);
   }
   const norm = (p: readonly [number, number]): P => [p[0] / ukuran.lebar, p[1] / ukuran.tinggi];
+  const garisPada = (d: number): [P, P] | null => {
+    const pusat = meterKePiksel(h, [mw[0] + ux * d, mw[1] + uy * d]);
+    const samping = meterKePiksel(h, [mw[0] + ux * d + vx * 2, mw[1] + uy * d + vy * 2]);
+    if (!pusat || !samping) return null;
+    const q: P = [samping[0] - pusat[0], samping[1] - pusat[1]];
+    if (!(Math.hypot(q[0], q[1]) > 1e-9)) return null;
+    const c = potongPoligon(s.zona, pusat, q);
+    return c ? [norm(c[0]), norm(c[1])] : null;
+  };
+  // Offset samping (m, relatif sumbu) kedua ujung potongan di tepi jauh zona; dihitung sekali, malas.
+  let sampingTepi: [number, number] | null | undefined;
+  const hitungSampingTepi = (): [number, number] | null => {
+    const c = garisPada(jarakMaks * FRAKSI_LEBAR_TEPI);
+    if (!c) return null;
+    const a = pikselKeMeter(h, [c[0][0] * ukuran.lebar, c[0][1] * ukuran.tinggi]);
+    const b = pikselKeMeter(h, [c[1][0] * ukuran.lebar, c[1][1] * ukuran.tinggi]);
+    if (!a || !b) return null;
+    const l1 = (a[0] - mw[0]) * vx + (a[1] - mw[1]) * vy;
+    const l2 = (b[0] - mw[0]) * vx + (b[1] - mw[1]) * vy;
+    return l1 === l2 ? null : [l1, l2];
+  };
   return {
     jarakMin: Math.min(Math.max(0, jarakMin), jarakMaks),
     jarakMaks,
-    garisPada(d) {
-      const pusat = meterKePiksel(h, [mw[0] + ux * d, mw[1] + uy * d]);
-      const samping = meterKePiksel(h, [mw[0] + ux * d + vx * 2, mw[1] + uy * d + vy * 2]);
-      if (!pusat || !samping) return null;
-      const q: P = [samping[0] - pusat[0], samping[1] - pusat[1]];
-      if (!(Math.hypot(q[0], q[1]) > 1e-9)) return null;
-      const c = potongPoligon(s.zona, pusat, q);
-      return c ? [norm(c[0]), norm(c[1])] : null;
+    garisPada,
+    garisLuar(d) {
+      if (sampingTepi === undefined) sampingTepi = hitungSampingTepi();
+      if (!sampingTepi) return null;
+      const titik = (l: number) =>
+        meterKePiksel(h, [mw[0] + ux * d + vx * l, mw[1] + uy * d + vy * l]);
+      const a = titik(sampingTepi[0]);
+      const b = titik(sampingTepi[1]);
+      return a && b ? [norm(a), norm(b)] : null;
     },
   };
 }

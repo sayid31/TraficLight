@@ -15,10 +15,13 @@ import { gambarPenanda } from '~/lib/live/penanda-live';
 import {
   adaSkalaLive,
   gambarPitaLive,
+  type IsiPitaLive,
+  isiPitaDariKaki,
   KETERANGAN_AMBANG_BEDA,
   kakiTanpaSkala,
   legendaTingkat,
   penandaEfektif,
+  type RencanaPitaLive,
   rencanaPitaLive,
   TEKS_KALIBRASI_BASI,
   teksSkalaBelum,
@@ -31,7 +34,6 @@ import {
   skalaContain,
   WARNA_KOTAK_TILE,
 } from '~/lib/live/video-simpang';
-import type { RencanaMistar } from '~/lib/penanda/mistar';
 
 /**
  * Tile video langsung (MSE) untuk SATU kamera simpang (tahap 2 plan video MSE): `<video muted playsInline>` yang
@@ -120,7 +122,8 @@ export function TileVideoMse({
     let pemutar: PemutarMse | null = null;
     const riwayat: CatatanDeteksi[] = [];
     let penanda: PenandaLive | null = null;
-    let rencanaPita: { p: PenandaLive; vw: number; vh: number; r: RencanaMistar[] } | null = null;
+    let rencanaPita: { p: PenandaLive; vw: number; vh: number; r: RencanaPitaLive[] } | null = null;
+    let isiPita: IsiPitaLive | undefined;
     const macet = new LacakMacet();
     let menungguInitSejak: number | null = null;
     let ukuranSumber: { lebar: number; tinggi: number } | null = null;
@@ -148,6 +151,7 @@ export function TileVideoMse({
         pemutar = null;
         riwayat.length = 0;
         macet.setelEulang();
+        isiPita = undefined;
         setSiap(false);
         if (v.mode !== 'mse') return gagal('server-jpeg');
         ukuranSumber = { lebar: v.lebar, tinggi: v.tinggi };
@@ -167,6 +171,7 @@ export function TileVideoMse({
       },
       onDeteksi: (d) => {
         catatDeteksi(riwayat, d, video.currentTime);
+        isiPita = d.hitungan.kaki ? isiPitaDariKaki(d.hitungan.kaki) : undefined;
       },
       maksPercobaan: 3,
     });
@@ -209,7 +214,7 @@ export function TileVideoMse({
             vh,
             r: rencanaPitaLive(penanda, { lebar: vw, tinggi: vh }),
           };
-        gambarPitaLive(g, rencanaPita.r, { lebar: vw, tinggi: vh }, a.skalaGaris);
+        gambarPitaLive(g, rencanaPita.r, { lebar: vw, tinggi: vh }, a.skalaGaris, isiPita);
         g.restore();
       }
       if (!kotakAktif.current) return;
@@ -257,6 +262,7 @@ export function TileVideoMse({
       // Server belum kirim video / sumber sedang menyambung ulang / dijeda / klien galat: jangan hitung macet.
       if (!pemutar || video.paused || st !== 'berjalan') {
         macet.setelEulang();
+        isiPita = undefined;
       } else if (macet.perbarui(Date.now(), video.currentTime)) gagal('buffer-macet');
       // Init/fragmen tak kunjung membuat video bermain setelah pesan `video` mse.
       if (menungguInitSejak !== null && Date.now() - menungguInitSejak > BATAS_TUNGGU_INIT_MS)

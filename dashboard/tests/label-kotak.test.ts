@@ -124,8 +124,8 @@ describe('gambarPenanda di bawah adaptor contain', () => {
     expect(titik[0]?.[1]).toBeCloseTo(0, 6);
     expect(titik[1]?.[0]).toBeCloseTo(s.dx + s.lebar, 6);
     expect(titik[2]?.[1]).toBeCloseTo(s.tinggi, 6);
-    // stroke zona antrean (tebal dasar 2) tetap 2 px layar, bukan 2 * skala
-    expect(tebalStroke[0]).toBeCloseTo(2, 6);
+    // stroke zona antrean (tebal dasar 1,5 sejak T4: garis tepi tipis) tetap 1,5 px layar, bukan 1,5 * skala
+    expect(tebalStroke[0]).toBeCloseTo(1.5, 6);
   });
   test('letterbox: offset vertikal terpakai', () => {
     const s = skalaContain(640, 480, 1280, 720);

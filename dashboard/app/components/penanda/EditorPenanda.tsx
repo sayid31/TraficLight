@@ -82,6 +82,7 @@ import {
   LABEL_JENIS,
   type Titik2,
   terapkanGambar,
+  WARNA_TEPI_ZONA,
 } from '~/lib/penanda/kanvas';
 import { klikMistar as klikMistarLib } from '~/lib/penanda/mistar';
 import { usePakaiKalibrasi } from '~/lib/penanda/pakai-kalibrasi';
@@ -114,7 +115,7 @@ const PETUNJUK_GARIS = [
 ];
 
 const LEGENDA = [
-  { label: 'Zona antrean', warna: '#1c7ed6', tebal: 2, dash: undefined },
+  { label: 'Zona antrean', warna: WARNA_TEPI_ZONA, tebal: 1.5, dash: undefined },
   { label: 'Garis berhenti', warna: '#e03131', tebal: 4, dash: undefined },
   { label: 'Garis masuk antrean', warna: '#2f9e44', tebal: 3, dash: '6 3' },
   { label: 'Area lain (pembanding)', warna: '#868e96', tebal: 2, dash: '2 3' },

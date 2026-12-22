@@ -521,13 +521,13 @@ export default function LayarPantauSimpang({ loaderData }: Route.ComponentProps)
       {seluler ? (
         <Stack gap="sm">
           {bagianTile}
-          <PanelLampuBayangan b={data.bayangan} onDetail={() => setDrawer(true)} />
+          <PanelLampuBayangan b={data.bayangan} tile={tile} onDetail={() => setDrawer(true)} />
         </Stack>
       ) : (
         <Grid gap="md" align="stretch">
           <Grid.Col span={{ base: 12, lg: 8 }}>{bagianTile}</Grid.Col>
           <Grid.Col span={{ base: 12, lg: 4 }}>
-            <PanelLampuBayangan b={data.bayangan} onDetail={() => setDrawer(true)} />
+            <PanelLampuBayangan b={data.bayangan} tile={tile} onDetail={() => setDrawer(true)} />
           </Grid.Col>
         </Grid>
       )}

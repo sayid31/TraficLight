@@ -1,5 +1,10 @@
 import type { PenandaLive } from '@server/deteksi/kontrak-live';
-import { type DataKalibrasi, kalibrasiAspekBasi, kalibrasiSah } from '@server/lalin/kalibrasi';
+import {
+  BATAS_KALIBRASI,
+  type DataKalibrasi,
+  kalibrasiAspekBasi,
+  kalibrasiSah,
+} from '@server/lalin/kalibrasi';
 import {
   AMBANG_BAWAAN,
   ambangEfektif,
@@ -9,7 +14,12 @@ import {
   WARNA_TINGKAT,
   warnaTingkatRgba,
 } from '@server/lalin/tingkat-meter';
-import { type RencanaMistar, rencanaMistar, type UkuranFrame } from '~/lib/penanda/mistar';
+import {
+  labelTanpaTumpang,
+  type RencanaMistar,
+  rencanaMistar,
+  type UkuranFrame,
+} from '~/lib/penanda/mistar';
 import { rencanaKalibrasi } from '~/lib/penanda/pita-kalibrasi';
 
 /**
@@ -19,8 +29,11 @@ import { rencanaKalibrasi } from '~/lib/penanda/pita-kalibrasi';
  * hipotesis, belum dikalibrasi.
  */
 
-export const ALFA_PITA = 0.3;
+/** Isian pita yang terisi antrean (T4, keputusan pemilik 22 Des: ±35% supaya kendaraan tetap terlihat). */
+export const ALFA_PITA = 0.35;
 export const FONT_LABEL_PITA_PX = 10;
+/** Jarak vertikal minimum antar label meter di video (piksel video x `skalaGaris`). */
+export const JARAK_LABEL_MIN_PX = 14;
 export const TEKS_SKALA_BELUM = 'Skala belum diisi';
 
 type KakiPenanda = PenandaLive['kaki'][number];
@@ -71,8 +84,8 @@ export function adaSkalaLive(p: PenandaLive | null | undefined): boolean {
 export function rencanaPitaLive(
   p: PenandaLive | null | undefined,
   ukuran: UkuranFrame,
-): RencanaMistar[] {
-  const hasil: RencanaMistar[] = [];
+): RencanaPitaLive[] {
+  const hasil: RencanaPitaLive[] = [];
   const kal = kalibrasiLive(p);
   for (const k of kakiBerSkala(p)) {
     const geom = {
@@ -82,9 +95,34 @@ export function rencanaPitaLive(
     const r = kal
       ? rencanaKalibrasi(kal, geom, ambangEfektif(k), ukuran)
       : rencanaMistar(geom, k.skalaMeter, ambangEfektif(k), ukuran);
-    if (r) hasil.push(r);
+    if (r) hasil.push({ ...r, nama: k.nama });
   }
   return hasil;
+}
+
+/** Rencana pita satu kaki, bernama kaki supaya isiannya bisa dicocokkan dengan `antreanMeter` live. */
+export type RencanaPitaLive = RencanaMistar & { nama: string };
+
+/** Panjang antrean (m) yang mengisi pita satu kaki: nama kaki -> meter; null/tanpa entri = tidak ada isian. */
+export type IsiPitaLive = ReadonlyMap<string, number | null>;
+
+/**
+ * Meter isian pita tiap kaki dari hitungan live. `antreanMeter` bila ada; bila null tetapi antrean memenuhi seluruh zona
+ * (`penuhTanpaMeter`, meter di luar batas andal) isian sampai batas andal kalibrasi (batas bawah, bukan taksiran).
+ */
+export function isiPitaDariKaki(
+  kaki: readonly {
+    nama: string;
+    antreanMeter?: number | null;
+    tingkatMacet?: { penuhTanpaMeter: boolean };
+  }[],
+): IsiPitaLive {
+  return new Map(
+    kaki.map((k) => [
+      k.nama,
+      k.antreanMeter ?? (k.tingkatMacet?.penuhTanpaMeter ? BATAS_KALIBRASI.andalM : null),
+    ]),
+  );
 }
 
 /** Nama kaki yang belum punya skala (petunjuk "Skala belum diisi" per kaki). Kosong bila semua terisi. */
@@ -126,12 +164,17 @@ export function legendaTingkat(p: PenandaLive | null | undefined): {
   };
 }
 
-/** Gambar pita, garis jarak, dan label meter. `skalaGaris` = pengali tebal/huruf (1 / skala contain). */
+/**
+ * Gambar garis pembagi tiap pita, label meter jarang, dan isian pita. Hanya pita yang TERISI antrean (dari garis
+ * berhenti sampai ujung antrean, `isi` per kaki) diberi warna, sesuai tingkat JARAK pita itu; pita kosong hanya garis.
+ * `skalaGaris` = pengali tebal/huruf (1 / skala contain).
+ */
 export function gambarPitaLive(
   g: CanvasRenderingContext2D,
-  rencana: readonly RencanaMistar[],
+  rencana: readonly RencanaPitaLive[],
   ukuran: UkuranFrame,
   skalaGaris = 1,
+  isi?: IsiPitaLive,
 ): void {
   const L = (p: readonly [number, number]): [number, number] => [
     p[0] * ukuran.lebar,
@@ -140,7 +183,10 @@ export function gambarPitaLive(
   g.save();
   g.lineJoin = 'round';
   for (const r of rencana) {
+    const meterIsi = isi?.get(r.nama) ?? null;
+    const bolehLabel = labelTanpaTumpang(r.garis, ukuran, JARAK_LABEL_MIN_PX * skalaGaris);
     for (const b of r.bagian) {
+      if (meterIsi === null || !(b.dariM < meterIsi)) continue;
       g.beginPath();
       b.sudut.forEach((s, i) => {
         const [x, y] = L(s);
@@ -164,6 +210,7 @@ export function gambarPitaLive(
       g.lineWidth = 1 * skalaGaris;
       g.stroke();
       g.setLineDash([]);
+      if (!bolehLabel.has(j.meter)) continue;
       const kiri = ax <= bx ? [ax, ay] : [bx, by];
       g.fillStyle = 'rgba(255, 255, 255, 0.95)';
       g.fillText(
