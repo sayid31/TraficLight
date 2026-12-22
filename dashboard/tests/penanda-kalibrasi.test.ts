@@ -38,7 +38,12 @@ import { rencanaMistar } from '../app/lib/penanda/mistar';
 import type { KalibrasiEditor } from '../app/lib/penanda/pakai-kalibrasi';
 import { MAKS_ELEMEN, MAKS_UJUNG_M, rencanaKalibrasi } from '../app/lib/penanda/pita-kalibrasi';
 import type { PenandaLive } from '../server/deteksi/kontrak-live';
-import { BATAS_KALIBRASI, bidangKaki, homografiKalibrasi } from '../server/lalin/kalibrasi';
+import {
+  BATAS_KALIBRASI,
+  bidangKaki,
+  homografiKalibrasi,
+  pikselKeMeter,
+} from '../server/lalin/kalibrasi';
 import { type KonfigKamera, PARAMETER_BAWAAN } from '../server/lalin/konfig';
 import { AMBANG_BAWAAN } from '../server/lalin/tingkat-meter';
 
@@ -583,5 +588,30 @@ describe('PanelSkalaMeter: keterangan bila kalibrasi aktif', () => {
     expect(KETERANGAN_KALIBRASI_AKTIF).toContain('skala kamera');
     expect(panel(konfigUji(undefined, true))).not.toContain('skala-tak-dipakai');
     expect(panel(konfigUji({ ...KAL, lebarM: 0 }, true))).not.toContain('skala-tak-dipakai');
+  });
+});
+
+describe('garis pita menempel di bidang jalan', () => {
+  test('semua garis pita sejajar satu sama lain dan sejajar garis berhenti di meter (bukan garis miring di bidang)', () => {
+    const h = homografiKalibrasi(KAL, UKURAN);
+    const r = rencanaKalibrasi(KAL, GEOM, AMBANG_BAWAAN, UKURAN);
+    expect(h).not.toBeNull();
+    expect(r?.garis.length).toBeGreaterThan(2);
+    const m = (p: readonly [number, number]) =>
+      pikselKeMeter(h as NonNullable<typeof h>, [p[0] * UKURAN.lebar, p[1] * UKURAN.tinggi]);
+    const arah = (g: { a: readonly [number, number]; b: readonly [number, number] }) => {
+      const a = m(g.a) as [number, number];
+      const b = m(g.b) as [number, number];
+      const d = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      return [(b[0] - a[0]) / d, (b[1] - a[1]) / d];
+    };
+    const garisBerhenti = arah({ a: GEOM.garis.a, b: GEOM.garis.b });
+    for (const g of r?.garis ?? []) {
+      const d = arah(g);
+      const silang =
+        (d[0] as number) * (garisBerhenti[1] as number) -
+        (d[1] as number) * (garisBerhenti[0] as number);
+      expect(Math.abs(silang)).toBeLessThan(0.02);
+    }
   });
 });

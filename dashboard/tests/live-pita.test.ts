@@ -162,7 +162,9 @@ describe('pita live: gambar di bawah transformasi contain', () => {
     expect(isi.map((i) => i.warna)).toContain(warnaTingkatRgba('macet', ALFA_PITA));
     expect(isi.length).toBe(4);
     expect(teks.map((t) => t.t)).toEqual(['10 m', '20 m', '30 m', '40 m']);
-    expect(teks[0]?.x).toBeCloseTo(0.4 * 1280 + 2, 6);
+    // label berpusat di titik tengah garis 10 m (tengah antara x 0,4 dan 0,6; y garisnya), tanpa offset ke atas
+    expect(teks[0]?.x).toBeCloseTo(0.5 * 1280, 6);
+    expect(teks[0]?.y).toBeCloseTo(0.65 * 720, 6);
   });
 
   test('bagian perkiraan lebih pudar dan garisnya putus-putus, label bertanda *', () => {

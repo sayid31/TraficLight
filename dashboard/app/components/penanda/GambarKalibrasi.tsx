@@ -14,6 +14,7 @@ import {
   type P,
   teksJarak,
 } from '~/lib/penanda/kalibrasi-editor';
+import { TeksTempel } from './GambarMistar';
 
 export function GambarKalibrasi({
   konfig,
@@ -148,10 +149,5 @@ export function GambarKalibrasi({
 }
 
 function SisiTeks({ a, b, teks }: { a: [number, number]; b: [number, number]; teks: string }) {
-  return (
-    <Label x={(a[0] + b[0]) / 2} y={(a[1] + b[1]) / 2} listening={false}>
-      <Tag fill="rgba(0, 0, 0, 0.7)" cornerRadius={3} />
-      <TeksKonva text={teks} fontSize={11} fill="#ffffff" padding={3} />
-    </Label>
-  );
+  return <TeksTempel x={(a[0] + b[0]) / 2} y={(a[1] + b[1]) / 2} teks={teks} font={12} />;
 }

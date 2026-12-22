@@ -171,26 +171,62 @@ export function labelMeterTampil(meter: number): boolean {
   return m <= 50 ? m % 10 === 0 : m % 50 === 0;
 }
 
+/** Ukuran huruf label pita (piksel layar): mengecil mengikuti perspektif, dijepit ke rentang ini. */
+export const FONT_LABEL_MIN_PX = 9;
+export const FONT_LABEL_MAKS_PX = 14;
+/** Jarak minimum antar label di layar (piksel); lebih dekat dari ini label yang lebih jauh disembunyikan. */
+export const JARAK_LABEL_MIN_PX = 14;
+
+export interface LabelPita {
+  meter: number;
+  /** Titik tengah garis pita di layar (satuan `ukuran`); teks berpusat di sini. */
+  x: number;
+  y: number;
+  /** Ukuran huruf (satuan `ukuran`), mengikuti tinggi band di layar. */
+  font: number;
+}
+
+/** Titik tengah garis pita (tengah antara tepi kiri dan kanan zona), dalam piksel `ukuran`. */
+export function jangkarLabel(j: { a: P; b: P }, ukuran: UkuranFrame): [number, number] {
+  return [((j.a[0] + j.b[0]) / 2) * ukuran.lebar, ((j.a[1] + j.b[1]) / 2) * ukuran.tinggi];
+}
+
+/** Ukuran huruf dari tinggi band di layar (dua garis bertetangga): 0,7 x tinggi, dijepit `min`..`maks`. */
+export function ukuranHurufPerspektif(
+  tinggiBand: number,
+  min: number = FONT_LABEL_MIN_PX,
+  maks: number = FONT_LABEL_MAKS_PX,
+): number {
+  const f = Number.isFinite(tinggiBand) ? tinggiBand * 0.7 : min;
+  return Math.min(maks, Math.max(min, f));
+}
+
 /**
- * Meter garis yang labelnya boleh digambar: lolos `labelMeterTampil` dan tidak berdekatan dengan label sebelumnya
- * (jarak vertikal layar < `minPx`, dekat cakrawala garis merapat). `ukuran` mengubah norm ke piksel; `garis`
- * diurut dari dekat ke jauh.
+ * Label yang boleh digambar: lolos `labelMeterTampil`, berpusat di titik tengah garisnya, ukuran huruf menurut tinggi
+ * band, dan tidak berdekatan dengan label terakhir yang tampil (jarak layar < `minPx`; dekat cakrawala garis
+ * merapat). `garis` diurut dari dekat ke jauh; `ukuran` mengubah norm ke piksel layar; `min`/`maks` menjepit huruf.
  */
-export function labelTanpaTumpang(
+export function rencanaLabelPita(
   garis: readonly { meter: number; a: P; b: P }[],
   ukuran: UkuranFrame,
   minPx: number,
-): Set<number> {
-  const lolos = new Set<number>();
-  let terakhirY: number | null = null;
-  for (const j of garis) {
+  min: number = FONT_LABEL_MIN_PX,
+  maks: number = FONT_LABEL_MAKS_PX,
+): LabelPita[] {
+  const pusat = garis.map((j) => jangkarLabel(j, ukuran));
+  const hasil: LabelPita[] = [];
+  let terakhir: [number, number] | null = null;
+  for (let i = 0; i < garis.length; i++) {
+    const j = garis[i] as (typeof garis)[number];
     if (!labelMeterTampil(j.meter)) continue;
-    const y = Math.min(j.a[1], j.b[1]) * ukuran.tinggi;
-    if (terakhirY !== null && Math.abs(y - terakhirY) < minPx) continue;
-    lolos.add(j.meter);
-    terakhirY = y;
+    const [x, y] = pusat[i] as [number, number];
+    if (terakhir && Math.hypot(x - terakhir[0], y - terakhir[1]) < minPx) continue;
+    const t = pusat[i > 0 ? i - 1 : i + 1];
+    const tinggiBand = t ? Math.hypot(x - t[0], y - t[1]) : min;
+    hasil.push({ meter: j.meter, x, y, font: ukuranHurufPerspektif(tinggiBand, min, maks) });
+    terakhir = [x, y];
   }
-  return lolos;
+  return hasil;
 }
 
 /**

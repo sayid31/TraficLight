@@ -8,14 +8,52 @@ import { kalibrasiSah } from '@server/lalin/kalibrasi';
 import type { KonfigKamera } from '@server/lalin/konfig';
 import { ambangEfektif, WARNA_TINGKAT, warnaTingkatRgba } from '@server/lalin/tingkat-meter';
 import { Fragment as Fragmen, useMemo } from 'react';
-import { Circle, Label, Line, Tag, Text as TeksKonva } from 'react-konva';
-import { geometriDariKaki, labelTanpaTumpang, rencanaMistar } from '~/lib/penanda/mistar';
+import { Circle, Line, Text as TeksKonva } from 'react-konva';
+import {
+  geometriDariKaki,
+  JARAK_LABEL_MIN_PX,
+  type LabelPita,
+  rencanaLabelPita,
+  rencanaMistar,
+} from '~/lib/penanda/mistar';
 import { rencanaKalibrasi } from '~/lib/penanda/pita-kalibrasi';
 
 type P = readonly [number, number];
 
-/** Jarak vertikal minimum antar label meter di kanvas editor (piksel layar). */
-const JARAK_LABEL_EDITOR_PX = 14;
+/** Teks transparan berpusat di (x, y): putih bertepi gelap tipis, tanpa kotak, supaya garis di bawahnya tetap tampak. */
+export function TeksTempel({
+  x,
+  y,
+  teks,
+  font,
+}: {
+  x: number;
+  y: number;
+  teks: string;
+  font: number;
+}) {
+  const lebar = 120;
+  return (
+    <TeksKonva
+      x={x}
+      y={y}
+      offsetX={lebar / 2}
+      offsetY={font / 2}
+      width={lebar}
+      height={font}
+      align="center"
+      verticalAlign="middle"
+      text={teks}
+      fontSize={font}
+      fontStyle="bold"
+      fill="rgba(255,255,255,0.95)"
+      stroke="rgba(0,0,0,0.55)"
+      strokeWidth={2}
+      fillAfterStrokeEnabled
+      listening={false}
+    />
+  );
+}
 
 export function GambarMistar({
   konfig,
@@ -43,12 +81,21 @@ export function GambarMistar({
     [konfig.kaki, konfig.ukuranAcuan, konfig.kalibrasi],
   );
   const flat = (pts: readonly P[]) => pts.flatMap((t) => L(t));
-  // Tinggi layar kanvas (piksel) untuk menyaring label meter yang bertumpuk.
-  const ukuranLayar = { lebar: 1, tinggi: L([0, 1])[1] - L([0, 0])[1] };
+  // Ukuran layar kanvas (piksel): label dipusatkan di tengah garis, disaring bila bertumpuk, huruf mengikuti perspektif.
+  const ukuranLayar = {
+    lebar: L([1, 0])[0] - L([0, 0])[0],
+    tinggi: L([0, 1])[1] - L([0, 0])[1],
+  };
   return (
     <>
       {rencana.map(({ kaki, r }) => {
-        const bolehLabel = labelTanpaTumpang(r.garis, ukuranLayar, JARAK_LABEL_EDITOR_PX);
+        const o = L([0, 0]);
+        const label = rencanaLabelPita(r.garis, ukuranLayar, JARAK_LABEL_MIN_PX).map((l) => ({
+          ...l,
+          x: l.x + o[0],
+          y: l.y + o[1],
+        }));
+        const labelDi = new Map(label.map((l) => [l.meter, l]));
         return (
           <Fragmen key={kaki.id}>
             {r.bagian.map((b) => (
@@ -64,7 +111,6 @@ export function GambarMistar({
               />
             ))}
             {r.garis.map((j) => {
-              const [x, y] = L(j.a);
               return (
                 <Fragmen key={`j${j.meter}`}>
                   <Line
@@ -74,16 +120,13 @@ export function GambarMistar({
                     dash={j.perkiraan ? [5, 4] : undefined}
                     listening={false}
                   />
-                  {bolehLabel.has(j.meter) && (
-                    <Label x={x + 2} y={y - 14} listening={false}>
-                      <Tag fill="rgba(0,0,0,0.6)" cornerRadius={2} />
-                      <TeksKonva
-                        text={j.perkiraan ? `${j.label}*` : j.label}
-                        fill="#ffffff"
-                        fontSize={11}
-                        padding={2}
-                      />
-                    </Label>
+                  {labelDi.get(j.meter) && (
+                    <TeksTempel
+                      x={(labelDi.get(j.meter) as LabelPita).x}
+                      y={(labelDi.get(j.meter) as LabelPita).y}
+                      teks={j.perkiraan ? `${j.label}*` : j.label}
+                      font={(labelDi.get(j.meter) as LabelPita).font}
+                    />
                   )}
                 </Fragmen>
               );
