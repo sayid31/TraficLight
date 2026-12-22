@@ -65,16 +65,16 @@ function konfigUji(ambang?: number[], skala?: { pita: number; meter: number }[])
 }
 
 describe('tingkatDariMeter', () => {
-  test('ambang bawaan 10/30/60: batas bawah termasuk tingkat di atasnya', () => {
-    expect(AMBANG_BAWAAN).toEqual([10, 30, 60]);
+  test('ambang bawaan 50/150/200: batas bawah termasuk tingkat di atasnya', () => {
+    expect(AMBANG_BAWAAN).toEqual([50, 150, 200]);
     const kasus: [number, string][] = [
       [0, 'lancar'],
-      [9.99, 'lancar'],
-      [10, 'padat'],
-      [29.9, 'padat'],
-      [30, 'macet'],
-      [59.9, 'macet'],
-      [60, 'macet-parah'],
+      [49.9, 'lancar'],
+      [50, 'padat'],
+      [149.9, 'padat'],
+      [150, 'macet'],
+      [199.9, 'macet'],
+      [200, 'macet-parah'],
       [400, 'macet-parah'],
     ];
     for (const [m, k] of kasus) expect(tingkatDariMeter(m)).toBe(k as never);
@@ -123,9 +123,9 @@ describe('ambang tingkat: validasi', () => {
     expect(kode([40, 30, 60])).toEqual(['ambang-tidak-naik']);
   });
   test('ambangEfektif: milik kaki bila sah, selain itu bawaan', () => {
-    expect(ambangEfektif({})).toEqual([10, 30, 60]);
+    expect(ambangEfektif({})).toEqual([50, 150, 200]);
     expect(ambangEfektif({ ambangTingkatMeter: [5, 15, 40] })).toEqual([5, 15, 40]);
-    expect(ambangEfektif({ ambangTingkatMeter: [50, 15, 40] })).toEqual([10, 30, 60]);
+    expect(ambangEfektif({ ambangTingkatMeter: [50, 15, 40] })).toEqual([50, 150, 200]);
   });
 });
 

@@ -3,7 +3,7 @@
  * klien dan server; dipakai editor penanda (pita mistar), video langsung, dan nanti T3.
  *
  * Empat tingkat (keputusan pemilik 18 Des 2026): `lancar`, `padat`, `macet`, `macet-parah`. Ambang awal
- * [10, 30, 60] m adalah HIPOTESIS, belum dikalibrasi: tampilan selalu berlabel "eksperimental". Ambang bisa disetel
+ * [50, 150, 200] m (keputusan pemilik 22 Des 2026) adalah HIPOTESIS, belum dikalibrasi: tampilan selalu berlabel "eksperimental". Ambang bisa disetel
  * per kaki (`ambangTingkatMeter` pada kaki; tidak diekspor ke Python).
  *
  * Batas bawah termasuk tingkat di atasnya: meter < a lancar; a <= meter < b padat; b <= meter < c macet; >= c macet-parah.
@@ -17,7 +17,7 @@ export const URUT_TINGKAT: readonly TingkatKode[] = ['lancar', 'padat', 'macet',
 /** Tiga ambang naik ketat (meter): batas lancar/padat, padat/macet, macet/macet-parah. */
 export type AmbangTingkat = readonly [number, number, number];
 
-export const AMBANG_BAWAAN: AmbangTingkat = [10, 30, 60];
+export const AMBANG_BAWAAN: AmbangTingkat = [50, 150, 200];
 
 export const BATAS_AMBANG = {
   /** Ambang terkecil dan terbesar yang wajar (m). */
