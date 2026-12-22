@@ -1,6 +1,6 @@
 import type { KotakLive, PenandaLive } from '@server/deteksi/kontrak-live';
 import { arahGaris } from '@server/lalin/konfig';
-import { panahArah } from '~/lib/penanda/kanvas';
+import { panahArah, WARNA_TEPI_ZONA } from '~/lib/penanda/kanvas';
 
 /**
  * Penanda dan warna kotak di video live (30 Nov 2026). Logika murni (diuji `bun test`) + satu fungsi gambar kanvas.
@@ -67,7 +67,8 @@ export function adaGarisMasukPenanda(p: PenandaLive | null | undefined): boolean
 
 type Gaya = { warna: string; isi?: string; dash?: number[]; tebal: number };
 const GAYA = {
-  zonaAntrean: { warna: '#1c7ed6', isi: 'rgba(28,126,214,0.22)', tebal: 2 },
+  // T4: hanya garis tepi tipis (tanpa isian biru); pita jarak yang terisi antrean diwarnai terpisah (pita-live.ts).
+  zonaAntrean: { warna: WARNA_TEPI_ZONA, tebal: 1.5 },
   garisBerhenti: { warna: '#e03131', tebal: 4 },
   garisMasuk: { warna: '#2f9e44', dash: [10, 6], tebal: 3 },
   areaLain: { warna: '#adb5bd', isi: 'rgba(173,181,189,0.15)', dash: [3, 5], tebal: 2 },

@@ -5,6 +5,7 @@ import {
   ALFA_PITA,
   adaSkalaLive,
   gambarPitaLive,
+  isiPitaDariKaki,
   kakiBerSkala,
   kakiTanpaSkala,
   legendaTingkat,
@@ -151,7 +152,7 @@ describe('pita live: gambar di bawah transformasi contain', () => {
   test('sudut pita dalam piksel video, warna tingkat translusen, label meter', () => {
     const rencana = rencanaPitaLive(penanda({ skalaMeter: SKALA }), UKURAN);
     const { g, isi, teks } = kanvasPalsu();
-    gambarPitaLive(g, rencana, UKURAN, 1);
+    gambarPitaLive(g, rencana, UKURAN, 1, new Map([['Timur', 100]]));
     // bagian pertama (0-10 m = pita 0 - 0,25): y 0,8 -> 0,65 pada frame 720 piksel; x 0,4..0,6 x 1280
     const b0 = isi[0];
     expect(b0?.warna).toBe(warnaTingkatRgba('lancar', ALFA_PITA));
@@ -176,16 +177,11 @@ describe('pita live: gambar di bawah transformasi contain', () => {
       UKURAN,
     );
     const { g, isi, teks, garisPutus } = kanvasPalsu();
-    gambarPitaLive(g, rencana, UKURAN, 1);
+    gambarPitaLive(g, rencana, UKURAN, 1, new Map([['Timur', 100]]));
     expect(isi.some((i) => i.warna === warnaTingkatRgba('macet-parah', ALFA_PITA * 0.6))).toBe(
       true,
     );
-    expect(teks.filter((t) => t.t.endsWith('*')).map((t) => t.t)).toEqual([
-      '40 m*',
-      '50 m*',
-      '60 m*',
-      '70 m*',
-    ]);
+    expect(teks.filter((t) => t.t.endsWith('*')).map((t) => t.t)).toEqual(['40 m*', '50 m*']);
     expect(garisPutus.some((d) => d.length > 0)).toBe(true);
   });
 
@@ -196,12 +192,70 @@ describe('pita live: gambar di bawah transformasi contain', () => {
     const rencana = rencanaPitaLive(penanda({ skalaMeter: SKALA }), UKURAN);
     const { g, isi } = kanvasPalsu();
     // kanvas palsu tidak menerapkan transformasi: terapkan manual pada titik yang direkam
-    gambarPitaLive(g, rencana, UKURAN, a.skalaGaris);
+    gambarPitaLive(g, rencana, UKURAN, a.skalaGaris, new Map([['Timur', 100]]));
     const p = isi[0]?.titik[0] as [number, number];
     const layarX = a.dx + p[0] * a.skala;
     const layarY = a.dy + p[1] * a.skala;
     expect(layarX).toBeCloseTo(s.dx + 0.4 * s.lebar, 6);
     expect(layarY).toBeCloseTo(s.dy + 0.8 * s.tinggi, 6);
+  });
+
+  test('T4: hanya pita terisi antrean yang berwarna (warna per jarak pita), pita kosong hanya garis', () => {
+    const rencana = rencanaPitaLive(penanda({ skalaMeter: SKALA }), UKURAN);
+    // antrean 15 m: pita 0-10 dan 10-20 terisi (dariM < 15); 20-30 dst tetap garis
+    const sebagian = kanvasPalsu();
+    gambarPitaLive(sebagian.g, rencana, UKURAN, 1, new Map([['Timur', 15]]));
+    expect(sebagian.isi.length).toBe(2);
+    expect(sebagian.isi.map((i) => i.warna)).toEqual([
+      warnaTingkatRgba('lancar', ALFA_PITA),
+      warnaTingkatRgba('padat', ALFA_PITA),
+    ]);
+    expect(sebagian.teks.length).toBe(4); // semua label tetap
+    // tanpa isi, antrean 0 m, atau meter tak diketahui (null): tidak ada isian
+    for (const isi of [undefined, new Map([['Timur', 0]]), new Map([['Timur', null]])]) {
+      const k = kanvasPalsu();
+      gambarPitaLive(k.g, rencana, UKURAN, 1, isi);
+      expect(k.isi.length).toBe(0);
+      expect(k.teks.length).toBe(4);
+    }
+    // kaki lain tidak ikut terisi
+    const lain = kanvasPalsu();
+    gambarPitaLive(lain.g, rencana, UKURAN, 1, new Map([['Barat', 40]]));
+    expect(lain.isi.length).toBe(0);
+  });
+
+  test('T4: label meter jarang, tiap 10 m sampai 50 m lalu tiap 50 m', () => {
+    const luas = penanda({
+      skalaMeter: [
+        { pita: 0, meter: 0 },
+        { pita: 1, meter: 160 },
+      ],
+    });
+    const rencana = rencanaPitaLive(luas, UKURAN);
+    const { g, teks } = kanvasPalsu();
+    gambarPitaLive(g, rencana, UKURAN, 1);
+    expect(teks.map((t) => t.t)).toEqual([
+      '10 m',
+      '20 m',
+      '30 m',
+      '40 m',
+      '50 m',
+      '100 m',
+      '150 m',
+    ]);
+  });
+
+  test('isiPitaDariKaki: antreanMeter, penuh tanpa meter = batas andal, selain itu null', () => {
+    const peta = isiPitaDariKaki([
+      { nama: 'A', antreanMeter: 12 },
+      { nama: 'B', antreanMeter: null, tingkatMacet: { penuhTanpaMeter: true } },
+      { nama: 'C', antreanMeter: null, tingkatMacet: { penuhTanpaMeter: false } },
+      { nama: 'D' },
+    ]);
+    expect(peta.get('A')).toBe(12);
+    expect(peta.get('B')).toBe(150);
+    expect(peta.get('C')).toBeNull();
+    expect(peta.get('D')).toBeNull();
   });
 
   test('tanpa rencana tidak menggambar apa pun', () => {

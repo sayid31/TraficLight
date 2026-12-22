@@ -364,3 +364,27 @@ Status: kode siap, menunggu uji browser pemilik (keterbacaan marker dan label di
 - Perbaikan review: tes adaptor diganti (pillarbox, letterbox, skala null, konteks kanvas palsu yang memeriksa hasil `gambarPenanda`), chip memakai alpha kotak, chip dijepit ke y=0, urutan label stabil (lebar lalu id), kanvas dihapus saat tile dijeda, alasan Switch Label nonaktif juga di `description`, tes SSR `TileKamera`.
 - Verifikasi: tsc 0 galat, biome bersih, `bun test tests` 1974 lulus, 23 dilewati, 0 gagal.
 
+
+### Hasil T4 (22 Des 2026)
+
+Status: selesai (kode); belum dilihat di browser maupun video nyata. Cabang `fitur/tingkat-macet-ui`.
+
+A. Lencana tingkat
+- `app/lib/simpang/tingkat-ui.ts` (murni): tingkat per kamera dari tile (`frame.hitungan.kaki[].tingkatMacet`, hanya WS live, tanpa DB/migrasi): kaki terberat yang dinilai; frame tile lebih tua dari 10 dtk atau belum ada = `tidak-dinilai` (data basi); alasan Indonesia dari `ALASAN_TIDAK_DINILAI`. Warna: hijau/kuning/oranye/merah, abu untuk tidak dinilai.
+- `LencanaTingkat.tsx`: teks + warna + "eksperimental" + alasan. Dipakai di kartu Lampu (`PanelLampuBayangan`, prop `tile`, satu baris per kaki) dan Drawer (`BarisKaki`). Tidak ada di tile.
+- Tidak ada indikator macet lama di kartu Lampu/Drawer (sudah dihapus 15 Des), jadi tidak ada yang digantikan. "Pola per jam" (`NAMA_TINGKAT` lama di `api.ts`, butuh data DB) TIDAK diubah: dicatat, menunggu migrasi `antreanMeter` ke DB (lihat Hasil T3).
+- Teks panel Mistar diperbaiki menjadi 50 / 150 / 200 m.
+
+B. Pita/zona
+- Zona antrean tanpa isian biru: garis tepi tipis `WARNA_TEPI_ZONA` (`kanvas.ts`) di video live, editor, dan legenda. Di editor isian hampir transparan (2%) dipertahankan agar zona tetap bisa diklik/diseret.
+- Video live: garis pembagi tiap pita; hanya pita terisi (`dariM < antreanMeter`; `penuhTanpaMeter` = sampai batas andal 150 m, `isiPitaDariKaki`) diwarnai menurut jarak pita (ambang kaki bila ada), alfa 0,35; pita kosong hanya garis. Isian dibuang saat sesi tersambung ulang/putus.
+- Kalibrasi: pita digambar sampai min(ambang tertinggi, 150 m andal, 200 m) melewati tepi zona (`garisLuar` di `bidangKaki`, `server/lalin/kalibrasi.ts`: lebar jalan tepi jauh zona diteruskan; hanya gambar, perhitungan antrean tidak berubah). Batas ≤400 garis/≤200 m tetap.
+- Label meter jarang: tiap 10 m sampai 50 m lalu tiap 50 m, label yang berdekatan di layar (<14 px) dibuang (`labelMeterTampil`, `labelTanpaTumpang` di `mistar.ts`), di video dan editor.
+- Batasan: jalur skala per kaki tanpa kalibrasi (`rencanaMistar`) TIDAK diperpanjang melewati zona (tidak ada perspektif untuk ekstrapolasi); pita editor tetap berwarna per jarak (alfa lebih ringan) sebagai pratinjau ambang karena tidak ada data antrean di editor. Jalur JPEG cadangan tidak memakai pita.
+- Verifikasi: tes terarah 97 lulus (`tingkat-ui`, `live-pita`, `penanda-kalibrasi`, `penanda-mistar`, `pantau-komponen-ssr`, `penanda-ssr`, `penanda-skala-ssr`, `pantau-simpang-ssr`) dan `tests/lalin` + `penanda-*` 395 lulus; tsc 0 galat; biome bersih berkas diubah. Suite penuh tidak dijalankan.
+
+Perbaikan review T4 (22 Des 2026):
+- Lebar pita di luar zona kini dari potongan zona di 0,9 x `jarakMaks` (`FRAKSI_LEBAR_TEPI`, `server/lalin/kalibrasi.ts`), bukan 0,999, supaya zona segitiga/tepi miring tidak menghasilkan sliver (tes di `tests/penanda-kalibrasi.test.ts`).
+- BATASAN (tidak diubah): jalur skala per kaki tanpa kalibrasi (`rencanaMistar`) tidak diperpanjang melewati tepi zona; pemetaan Mistar hanya memotong garis dengan zona dan tidak punya lebar jalan di luar zona, jadi ekstrapolasi tidak murah/aman.
+- BATASAN: pita dibatasi batas andal 150 m, sehingga tingkat merah (>= 200 m dengan ambang bawaan) tidak pernah tergambar sebagai pita; merah hanya muncul bila ambang kaki disetel di bawah 150 m. Tingkat macet-parah tetap tampil di lencana (tidak bergantung pada pita).
+- Drawer menampilkan bagian "Tingkat macet per kaki" juga saat lampu simulasi tidak aktif; warna tepi zona `#ffd43b`; alfa pita editor dikembalikan ke 0,42/0,22; `dashboard/CLAUDE.md` diperbarui.

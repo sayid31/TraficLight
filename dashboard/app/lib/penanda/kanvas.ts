@@ -21,6 +21,9 @@ import {
 
 // --- konstanta E1 -----------------------------------------------------------------------------------------
 
+/** Warna garis tepi zona antrean (T4: kuning #ffd43b tipis, bukan biru; kontras di editor terang dan video; legenda editor dan video live memakainya). */
+export const WARNA_TEPI_ZONA = '#ffd43b';
+
 export const KAMERA_UJI = 'klip-uji';
 export const UKURAN_ACUAN_KLIP_UJI = { lebar: 1280, tinggi: 574 } as const;
 export const CATATAN_KLIP_UJI =

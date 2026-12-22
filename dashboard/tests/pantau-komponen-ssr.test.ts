@@ -105,6 +105,62 @@ describe('SSR komponen Layar pantau Tahap 1', () => {
       expect(html).not.toContain(kata);
   });
 
+  test('T4: lencana tingkat di Drawer (teks + eksperimental) dan alasan bila tidak dinilai', () => {
+    const frame = (tingkatMacet: unknown) =>
+      ({ lebar: 480, tinggi: 216, hitungan: { kaki: [{ nama: 'Utara', tingkatMacet }] } }) as never;
+    const dinilai = bungkus(
+      createElement(IsiDrawerKaki, {
+        bayangan,
+        kaki: [kaki('U', 'u')],
+        tile: {
+          u: {
+            status: {} as never,
+            terakhirMs: Date.now(),
+            frame: frame({ status: 'dinilai', tingkat: 'macet', alasan: null }),
+          },
+        },
+      }),
+    );
+    expect(dinilai).toContain('data-tingkat="macet"');
+    expect(dinilai).toContain('Macet');
+    expect(dinilai).toContain('eksperimental');
+    const tidak = bungkus(
+      createElement(IsiDrawerKaki, {
+        bayangan,
+        kaki: [kaki('U', 'u')],
+        tile: {
+          u: {
+            status: {} as never,
+            terakhirMs: Date.now(),
+            frame: frame({ status: 'tidak-dinilai', tingkat: null, alasan: 'skala-kosong' }),
+          },
+        },
+      }),
+    );
+    expect(tidak).toContain('data-tingkat="tidak-dinilai"');
+    expect(tidak).toContain('Tidak dinilai');
+    expect(tidak).toContain('Skala meter atau kalibrasi kamera belum diisi.');
+  });
+
+  test('T4: Drawer tanpa lampu simulasi aktif tetap menampilkan lencana tingkat per kaki', () => {
+    const html = bungkus(
+      createElement(IsiDrawerKaki, { bayangan: undefined, kaki: [kaki('U', 'u')], tile: {} }),
+    );
+    expect(html).toContain('Tingkat macet per kaki');
+    expect(html).toContain('data-tingkat="tidak-dinilai"');
+  });
+
+  test('T4: kartu Lampu menampilkan lencana per kaki hanya bila tile diberikan', () => {
+    const tanpa = bungkus(createElement(PanelLampuBayangan, { b: bayangan, onDetail: () => {} }));
+    expect(tanpa).not.toContain('data-tingkat');
+    const dengan = bungkus(
+      createElement(PanelLampuBayangan, { b: bayangan, tile: {}, onDetail: () => {} }),
+    );
+    expect(dengan).toContain('data-tingkat="tidak-dinilai"');
+    expect(dengan).toContain('Utara');
+    expect(dengan).toContain('Data basi');
+  });
+
   test('IsiDrawerKaki tanpa kaki dan tanpa lampu: pesan kosong', () => {
     const html = bungkus(createElement(IsiDrawerKaki, { bayangan: undefined, kaki: [], tile: {} }));
     expect(html).toContain('belum punya kaki');

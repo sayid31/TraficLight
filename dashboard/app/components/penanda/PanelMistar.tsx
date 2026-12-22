@@ -172,7 +172,7 @@ function IsianAmbang({
         </Badge>
       </Group>
       <Text size="xs" c="dimmed">
-        Ambang awal 10 / 30 / 60 m adalah hipotesis, belum dikalibrasi. Di atas ambang ketiga =
+        Ambang awal 50 / 150 / 200 m adalah hipotesis, belum dikalibrasi. Di atas ambang ketiga =
         macet parah.
       </Text>
       <Group gap="xs" wrap="wrap" align="flex-end">

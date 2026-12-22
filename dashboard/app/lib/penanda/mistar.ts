@@ -165,6 +165,34 @@ export interface RencanaMistar {
 const EPS = 1e-6;
 const bulat6 = (n: number) => Math.round(n * 1e6) / 1e6;
 
+/** Label meter jarang (T4): tiap 10 m sampai 50 m, lalu tiap 50 m. Garis pembagi tetap tiap pita. */
+export function labelMeterTampil(meter: number): boolean {
+  const m = Math.round(meter * 1e3) / 1e3;
+  return m <= 50 ? m % 10 === 0 : m % 50 === 0;
+}
+
+/**
+ * Meter garis yang labelnya boleh digambar: lolos `labelMeterTampil` dan tidak berdekatan dengan label sebelumnya
+ * (jarak vertikal layar < `minPx`, dekat cakrawala garis merapat). `ukuran` mengubah norm ke piksel; `garis`
+ * diurut dari dekat ke jauh.
+ */
+export function labelTanpaTumpang(
+  garis: readonly { meter: number; a: P; b: P }[],
+  ukuran: UkuranFrame,
+  minPx: number,
+): Set<number> {
+  const lolos = new Set<number>();
+  let terakhirY: number | null = null;
+  for (const j of garis) {
+    if (!labelMeterTampil(j.meter)) continue;
+    const y = Math.min(j.a[1], j.b[1]) * ukuran.tinggi;
+    if (terakhirY !== null && Math.abs(y - terakhirY) < minPx) continue;
+    lolos.add(j.meter);
+    terakhirY = y;
+  }
+  return lolos;
+}
+
 /**
  * Rencana gambar pita berwarna tingkat: tepi bagian = kelipatan `langkahM`, ambang tingkat, dan titik acuan terjauh
  * (supaya warna tidak bercampur dan batas "perkiraan" jelas). Null bila skala tak sah atau sumbu tak ada.

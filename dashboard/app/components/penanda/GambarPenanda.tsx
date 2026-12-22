@@ -11,13 +11,15 @@ import {
   panahArah,
   sisiItem,
   type Titik2,
+  WARNA_TEPI_ZONA,
 } from '~/lib/penanda/kanvas';
 
 export const GAYA: Record<
   JenisItem,
   { warna: string; isi?: string; dash?: number[]; tebal: number }
 > = {
-  zonaAntrean: { warna: '#1c7ed6', isi: 'rgba(28,126,214,0.22)', tebal: 2 },
+  // T4: garis tepi tipis tanpa isian biru; isian nyaris transparan hanya agar area zona tetap bisa diklik/diseret.
+  zonaAntrean: { warna: WARNA_TEPI_ZONA, isi: 'rgba(255,255,255,0.02)', tebal: 1.5 },
   garisBerhenti: { warna: '#e03131', tebal: 4 },
   garisMasuk: { warna: '#2f9e44', dash: [10, 6], tebal: 3 },
   areaLain: { warna: '#adb5bd', isi: 'rgba(173,181,189,0.15)', dash: [3, 5], tebal: 2 },

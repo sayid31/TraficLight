@@ -9,6 +9,7 @@
  * (`GambarMistar`) dan video (`gambarPitaLive`) dipakai ulang. Warna menurut tingkat dari ambang kaki.
  */
 import {
+  BATAS_KALIBRASI,
   bidangKaki,
   type DataKalibrasi,
   type GeometriKakiKal,
@@ -31,7 +32,7 @@ const bulat6 = (n: number) => Math.round(n * 1e6) / 1e6;
 
 /**
  * Rencana pita satu kaki dari kalibrasi kamera. Null bila kalibrasi tak sah atau geometri kaki tak bisa diukur.
- * `ujungM` = jarak tanah ke sudut zona terjauh sepanjang sumbu jalan.
+ * `ujungM` = min(ambang tertinggi, batas andal kalibrasi, `MAKS_UJUNG_M`); bisa melewati tepi jauh zona.
  */
 export function rencanaKalibrasi(
   kal: DataKalibrasi | null | undefined,
@@ -45,10 +46,14 @@ export function rencanaKalibrasi(
   if (!h) return null;
   const b = bidangKaki(h, kaki, ukuran);
   if (!b) return null;
-  // Batas pengaman (zona di dekat cakrawala): jarak dan jumlah garis/bagian dibatasi supaya tidak membekukan UI.
-  const ujungM = Math.min(b.jarakMaks, MAKS_UJUNG_M);
-  // Garis di tepi jauh persis menyentuh sudut zona; geser sedikit ke dalam agar potongan tetap ada.
-  const dalam = (d: number) => Math.min(d, ujungM * (1 - 1e-6));
+  // T4: pita digambar sampai batas ambang tertinggi atau batas andal kalibrasi, BUKAN berhenti di tepi zona (di atas
+  // tepi zona hanya digambar, perhitungan antrean tidak berubah). Jarak dan jumlah garis dibatasi supaya UI tidak beku.
+  const ujungM = Math.min(ambang[2], BATAS_KALIBRASI.andalM, MAKS_UJUNG_M);
+  if (!(ujungM > b.jarakMin + EPS)) return null;
+  // Di dalam zona garis dipotong zona (di tepi jauh persis menyentuh sudut, jadi digeser sedikit ke dalam); di
+  // atasnya lebar jalan diteruskan dari tepi jauh zona.
+  const tepiZona = b.jarakMaks * (1 - 1e-6);
+  const garisDi = (d: number) => (d < tepiZona ? b.garisPada(d) : b.garisLuar(d));
 
   const tepi = new Set<number>([bulat6(Math.max(b.jarakMin, 0)), bulat6(ujungM)]);
   for (let m = langkahM; m < ujungM - EPS && tepi.size < MAKS_ELEMEN; m += langkahM)
@@ -61,8 +66,8 @@ export function rencanaKalibrasi(
     const dariM = urut[i - 1] as number;
     const keM = urut[i] as number;
     if (keM - dariM < 1e-9) continue;
-    const c1 = b.garisPada(dalam(Math.max(dariM, b.jarakMin + 1e-6)));
-    const c2 = b.garisPada(dalam(keM));
+    const c1 = garisDi(Math.max(dariM, b.jarakMin + 1e-6));
+    const c2 = garisDi(keM);
     if (!c1 || !c2) continue;
     bagian.push({
       dariM,
@@ -75,7 +80,7 @@ export function rencanaKalibrasi(
   const garis: GarisJarak[] = [];
   for (let m = langkahM; m < ujungM + EPS && garis.length < MAKS_ELEMEN; m += langkahM) {
     if (m < b.jarakMin - 1e-9) continue;
-    const c = b.garisPada(dalam(m));
+    const c = garisDi(m);
     if (!c) continue;
     garis.push({ meter: m, label: `${bulat6(m)} m`, perkiraan: false, a: c[0], b: c[1] });
   }

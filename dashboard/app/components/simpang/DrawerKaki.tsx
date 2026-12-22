@@ -1,9 +1,11 @@
 import { Badge, Drawer, Group, Paper, Stack, Text, Title } from '@mantine/core';
+import { LencanaTingkat } from '~/components/simpang/LencanaTingkat';
 import { BarisKaki, useLewatDetik } from '~/components/simpang/PanelLampuBayangan';
 import type { KeadaanTile } from '~/lib/live/pakai-simpang';
 import type { RingkasanKakiPantau } from '~/lib/simpang/api';
 import type { BayanganPantau } from '~/lib/simpang/bayangan';
 import { statusKameraKaki } from '~/lib/simpang/layar';
+import { tingkatKameraDariTile } from '~/lib/simpang/tingkat-ui';
 
 /** Satu kaki: status kamera (live, FPS deteksi, basi, resolusi, galat). Tanpa KPI 15 menit. */
 function KartuStatusKamera({ s }: { s: ReturnType<typeof statusKameraKaki>[number] }) {
@@ -67,7 +69,24 @@ export function IsiDrawerKaki({
             </Text>
           )}
           {bayangan.kaki.map((k) => (
-            <BarisKaki key={k.arah} k={k} lewat={lewat} />
+            <BarisKaki
+              key={k.arah}
+              k={k}
+              lewat={lewat}
+              tingkat={tingkatKameraDariTile(tile[k.kameraId], Date.now())}
+            />
+          ))}
+        </Stack>
+      )}
+      {!bayangan?.aktif && kaki.length > 0 && (
+        <Stack gap="xs" data-testid="tingkat-drawer">
+          <Title order={5}>Tingkat macet per kaki</Title>
+          {kaki.map((k) => (
+            <LencanaTingkat
+              key={k.kameraId}
+              nama={k.nama ?? k.kameraId}
+              t={tingkatKameraDariTile(tile[k.kameraId], Date.now())}
+            />
           ))}
         </Stack>
       )}
