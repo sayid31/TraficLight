@@ -4,11 +4,13 @@
  * (perkiraan). Kaki dengan mistar aktif memperlihatkan titik acuannya.
  */
 
+import { kalibrasiSah } from '@server/lalin/kalibrasi';
 import type { KonfigKamera } from '@server/lalin/konfig';
 import { ambangEfektif, WARNA_TINGKAT, warnaTingkatRgba } from '@server/lalin/tingkat-meter';
 import { Fragment as Fragmen, useMemo } from 'react';
 import { Circle, Label, Line, Tag, Text as TeksKonva } from 'react-konva';
 import { geometriDariKaki, rencanaMistar } from '~/lib/penanda/mistar';
+import { rencanaKalibrasi } from '~/lib/penanda/pita-kalibrasi';
 
 type P = readonly [number, number];
 
@@ -24,15 +26,18 @@ export function GambarMistar({
   const rencana = useMemo(
     () =>
       konfig.kaki.flatMap((k) => {
-        const r = rencanaMistar(
-          geometriDariKaki(k),
-          k.skalaMeter,
-          ambangEfektif(k),
-          konfig.ukuranAcuan,
-        );
+        // Kalibrasi kamera sah (T2c): pita berperspektif di bidang jalan menggantikan pita sejajar garis berhenti.
+        const r = kalibrasiSah(konfig.kalibrasi)
+          ? rencanaKalibrasi(
+              konfig.kalibrasi,
+              geometriDariKaki(k),
+              ambangEfektif(k),
+              konfig.ukuranAcuan,
+            )
+          : rencanaMistar(geometriDariKaki(k), k.skalaMeter, ambangEfektif(k), konfig.ukuranAcuan);
         return r ? [{ kaki: k, r }] : [];
       }),
-    [konfig.kaki, konfig.ukuranAcuan],
+    [konfig.kaki, konfig.ukuranAcuan, konfig.kalibrasi],
   );
   const flat = (pts: readonly P[]) => pts.flatMap((t) => L(t));
   return (

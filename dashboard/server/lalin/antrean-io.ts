@@ -860,6 +860,11 @@ export interface OpsiLapis {
   kunci?: Partial<OpsiKunci>;
   /** Skala meter per NAMA zona antrean (T2); zona tanpa skala tidak punya `antreanMeter`. */
   skalaMeter?: Readonly<Record<string, readonly TitikSkala[]>>;
+  /**
+   * Kalibrasi kamera (T2c): penghitung ujung antrean (meter) per NAMA zona antrean dari `penghitungUjungKal`. Bila ada
+   * (objek, bukan undefined), `skalaMeter` per zona DIABAIKAN untuk semua zona; zona tanpa penghitung -> null.
+   */
+  ujungMeterKal?: Readonly<Record<string, (pita: number, nPita: number) => number | null>>;
 }
 
 /**
@@ -873,6 +878,7 @@ export class LapisAntrean {
   private readonly aktif: boolean;
   private readonly ukurKotak: readonly (readonly [string, PengukurAntreanKotak])[];
   private readonly skala: Readonly<Record<string, readonly TitikSkala[]>>;
+  private readonly ujungKal: OpsiLapis['ujungMeterKal'];
   private nomor = 0;
 
   constructor(
@@ -882,6 +888,7 @@ export class LapisAntrean {
   ) {
     this.aktif = o.aktif ?? true;
     this.skala = o.skalaMeter ?? {};
+    this.ujungKal = o.ujungMeterKal;
     const zona = cfg.zones
       .filter((z) => z.garis_henti !== undefined)
       .map((z) => {
@@ -987,10 +994,13 @@ export class LapisAntrean {
   /**
    * Ujung antrean (meter) zona `nama` dari hasil `antreanKotak`: tepi jauh pita terakhir pada deretan pita terisi
    * berturut-turut dari garis berhenti (celah 1 pita ikut; definisi `pitaAntrean`) lewat skala meter zona itu.
-   * Null bila zona tanpa skala atau tanpa hasil; 0 bila skala ada tetapi tidak ada antrean (pita 0).
+   * Null bila zona tanpa skala atau tanpa hasil; 0 bila skala ada tetapi tidak ada antrean (pita 0). Dengan
+   * kalibrasi kamera (`ujungMeterKal`) semua zona memakai homografi dan skala per zona tidak dipakai.
    */
   antreanMeter(nama: string, hasil: HasilAntreanKotak | undefined): number | null {
     if (!hasil) return null;
+    // Kalibrasi kamera aktif: berlaku untuk semua zona, skala per kaki tidak dipakai.
+    if (this.ujungKal) return this.ujungKal[nama]?.(hasil.pita, hasil.terisi.length) ?? null;
     return ujungAntreanMeter(this.skala[nama], hasil.pita, hasil.terisi.length);
   }
 

@@ -66,6 +66,7 @@ import {
   urlFrame,
   type VersiPenanda,
 } from '~/lib/penanda/api';
+import { petunjukKalibrasi } from '~/lib/penanda/kalibrasi-editor';
 import {
   type Alat,
   akanMengganti,
@@ -83,8 +84,10 @@ import {
   terapkanGambar,
 } from '~/lib/penanda/kanvas';
 import { klikMistar as klikMistarLib } from '~/lib/penanda/mistar';
+import { usePakaiKalibrasi } from '~/lib/penanda/pakai-kalibrasi';
 import { keadaanAwal, reducerPenanda } from '~/lib/penanda/reducer';
 import { useHydrated, useTimeFormat } from '~/lib/time-format';
+import { PanelKalibrasi } from './PanelKalibrasi';
 import { PanelPenanda } from './PanelPenanda';
 import { PanelRiwayat } from './PanelRiwayat';
 import { PanelSkalaMeter } from './PanelSkalaMeter';
@@ -217,6 +220,23 @@ export function EditorPenanda({
         : null;
 
   const umumkan = useCallback((teks: string) => setPengumuman(teks), []);
+  // Kalibrasi kamera (T2c): alat klik 4 titik, kisi, penggaris.
+  const kal = usePakaiKalibrasi(state.konfig, dispatch, umumkan);
+  // Keluar dari mode edit atau menampilkan pratinjau versi: alat kalibrasi ditutup.
+  const { berhenti: hentikanKal, setAlat: setAlatKal } = kal;
+  // Penggaris (alat periksa) boleh dipakai di mode lihat; klik 4 titik dan seret titik hanya di mode edit.
+  const alatKalibrasi = kal.alat;
+  useEffect(() => {
+    if (!edit && alatKalibrasi !== 'penggaris') hentikanKal();
+  }, [edit, alatKalibrasi, hentikanKal]);
+  // Alat kalibrasi (klik/penggaris) menggantikan alat gambar dan mistar.
+  useEffect(() => {
+    if (alatKalibrasi === 'klik' || alatKalibrasi === 'penggaris') {
+      setAlat('pilih');
+      setGambar([]);
+      setMistarKaki(null);
+    }
+  }, [alatKalibrasi]);
 
   // --- galat reducer -> notifikasi ---------------------------------------------------------------------
   useEffect(() => {
@@ -292,11 +312,17 @@ export function EditorPenanda({
     setTitikTerpilih(indeks ?? null);
   }, []);
 
-  const gantiAlat = useCallback((a: Alat) => {
-    setAlat(a);
-    setGambar([]);
-    if (a !== 'pilih') setMistarKaki(null); // alat gambar dan mistar saling menggantikan
-  }, []);
+  const gantiAlat = useCallback(
+    (a: Alat) => {
+      setAlat(a);
+      setGambar([]);
+      if (a !== 'pilih') {
+        setMistarKaki(null); // alat gambar dan mistar saling menggantikan
+        setAlatKal((k) => (k === 'klik' || k === 'penggaris' ? 'tidak' : k));
+      }
+    },
+    [setAlatKal],
+  );
 
   /** Klik kanvas saat mistar aktif: tambah titik acuan skala kaki (undo seperti ubahan lain). */
   const klikMistar = (titik: Titik2) => {
@@ -418,7 +444,8 @@ export function EditorPenanda({
     }
     if (mengetik || !edit) return;
     if (e.key === 'Escape') {
-      if (mistarKaki) setMistarKaki(null);
+      if (kal.alat !== 'tidak') kal.berhenti();
+      else if (mistarKaki) setMistarKaki(null);
       else if (alat !== 'pilih') gantiAlat('pilih');
       else pilih(null);
     } else if (e.key === 'Enter' && alat !== 'pilih' && jenisZona(alat) && gambar.length >= 3) {
@@ -627,19 +654,21 @@ export function EditorPenanda({
     : null;
   const kosong = state.versiDasar === null && state.konfig.kaki.length === 0 && !edit && !pratinjau;
   const petunjuk =
-    edit && mistarKaki
-      ? 'Mistar: klik di jalan sepanjang zona antrean untuk menambah titik acuan jarak. Esc menutup mistar.'
-      : edit && alat !== 'pilih' && jenisZona(alat)
-        ? `${LABEL_JENIS[alat]}: klik untuk menaruh titik zona (${gambar.length} titik).${
-            alat === 'areaLain'
-              ? ' Zona pembanding global, bukan milik satu kaki.'
-              : alat === 'zonaKeluar'
-                ? ' Pilih kaki dulu bila ada lebih dari satu. Hanya disimpan, belum dipakai menghitung.'
-                : ''
-          } Selesai: klik titik pertama, tekan Enter, atau tombol "Selesai gambar". Esc membatalkan.`
-        : edit && alat !== 'pilih'
-          ? `${LABEL_JENIS[alat]}: ${PETUNJUK_GARIS[Math.min(gambar.length, 2)]} Esc membatalkan.`
-          : null;
+    (edit && kal.alat === 'klik') || kal.alat === 'penggaris'
+      ? petunjukKalibrasi(kal.alat, kal.draft.length, kal.penggaris.length)
+      : edit && mistarKaki
+        ? 'Mistar: klik di jalan sepanjang zona antrean untuk menambah titik acuan jarak. Esc menutup mistar.'
+        : edit && alat !== 'pilih' && jenisZona(alat)
+          ? `${LABEL_JENIS[alat]}: klik untuk menaruh titik zona (${gambar.length} titik).${
+              alat === 'areaLain'
+                ? ' Zona pembanding global, bukan milik satu kaki.'
+                : alat === 'zonaKeluar'
+                  ? ' Pilih kaki dulu bila ada lebih dari satu. Hanya disimpan, belum dipakai menghitung.'
+                  : ''
+            } Selesai: klik titik pertama, tekan Enter, atau tombol "Selesai gambar". Esc membatalkan.`
+          : edit && alat !== 'pilih'
+            ? `${LABEL_JENIS[alat]}: ${PETUNJUK_GARIS[Math.min(gambar.length, 2)]} Esc membatalkan.`
+            : null;
   const infoVersi =
     state.versiDasar === null
       ? 'Belum ada versi tersimpan'
@@ -929,6 +958,18 @@ export function EditorPenanda({
                     onGambar={setGambar}
                     mistarKakiId={edit ? mistarKaki : null}
                     onKlikMistar={klikMistar}
+                    kalibrasi={
+                      terhidrasi
+                        ? {
+                            alat: edit || kal.alat === 'penggaris' ? kal.alat : 'tidak',
+                            draft: kal.draft,
+                            kisi: kal.kisi,
+                            penggaris: kal.penggaris,
+                            onKlik: kal.klik,
+                            onGeser: kal.geser,
+                          }
+                        : undefined
+                    }
                     onSelesaiGambar={selesaiGambar}
                     onPilih={pilih}
                     onGeserTitik={(rujukan, indeks, ke) =>
@@ -1045,6 +1086,9 @@ export function EditorPenanda({
                   onPilih={pilih}
                 />
                 <Box mt="md">
+                  <PanelKalibrasi konfig={konfigTampil} bolehEdit={edit} kal={kal} />
+                </Box>
+                <Box mt="md">
                   <PanelSkalaMeter
                     konfig={konfigTampil}
                     bolehEdit={edit}
@@ -1052,7 +1096,10 @@ export function EditorPenanda({
                     mistarKakiId={edit ? mistarKaki : null}
                     onMistar={(id) => {
                       setMistarKaki(id);
-                      if (id) gantiAlat('pilih');
+                      if (id) {
+                        gantiAlat('pilih');
+                        kal.berhenti();
+                      }
                     }}
                   />
                 </Box>

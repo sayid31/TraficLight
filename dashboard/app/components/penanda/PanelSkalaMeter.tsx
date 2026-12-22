@@ -6,6 +6,7 @@
 import { Alert, Button, Group, NumberInput, Paper, Stack, Text } from '@mantine/core';
 import { modals } from '@mantine/modals';
 import { notifications } from '@mantine/notifications';
+import { kalibrasiSah } from '@server/lalin/kalibrasi';
 import type { Kaki, KonfigKamera } from '@server/lalin/konfig';
 import { skalaMungkinBasi } from '@server/lalin/penanda/operasi';
 import {
@@ -278,12 +279,27 @@ function KakiSkala({
   );
 }
 
+export const KETERANGAN_KALIBRASI_AKTIF =
+  'Tidak dipakai selama kalibrasi kamera aktif: semua kaki memakai skala kamera (lihat panel Kalibrasi kamera).';
+
 export function PanelSkalaMeter({ konfig, bolehEdit, dispatch, mistarKakiId, onMistar }: Props) {
+  const kalAktif = kalibrasiSah(konfig.kalibrasi);
   return (
     <Stack gap="xs" data-testid="panel-skala-meter">
       <Text fw={700} size="sm">
         Skala meter
       </Text>
+      {kalAktif && (
+        <Alert
+          color="blue"
+          variant="light"
+          icon={<FiAlertTriangle />}
+          p="xs"
+          data-testid="skala-tak-dipakai"
+        >
+          <Text size="xs">{KETERANGAN_KALIBRASI_AKTIF}</Text>
+        </Alert>
+      )}
       <Alert color="yellow" variant="light" icon={<FiAlertTriangle />} p="xs">
         <Text size="xs">
           Skala dihitung dari gambar acuan versi penanda ini. Bila kamera bergeser, diputar, atau

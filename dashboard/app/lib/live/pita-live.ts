@@ -1,4 +1,5 @@
 import type { PenandaLive } from '@server/deteksi/kontrak-live';
+import { type DataKalibrasi, kalibrasiAspekBasi, kalibrasiSah } from '@server/lalin/kalibrasi';
 import {
   AMBANG_BAWAAN,
   ambangEfektif,
@@ -9,6 +10,7 @@ import {
   warnaTingkatRgba,
 } from '@server/lalin/tingkat-meter';
 import { type RencanaMistar, rencanaMistar, type UkuranFrame } from '~/lib/penanda/mistar';
+import { rencanaKalibrasi } from '~/lib/penanda/pita-kalibrasi';
 
 /**
  * Pita 10 m berwarna tingkat macet di video langsung (T2b, di bawah saklar "Marker zona dan garis"). Logika murni +
@@ -23,31 +25,63 @@ export const TEKS_SKALA_BELUM = 'Skala belum diisi';
 
 type KakiPenanda = PenandaLive['kaki'][number];
 
+/** Kalibrasi kamera sah pada pesan penanda (T2c)? Bila ya, SEMUA kaki memakainya dan skala per kaki diabaikan. */
+export function kalibrasiLive(p: PenandaLive | null | undefined): DataKalibrasi | null {
+  return p?.kalibrasi && kalibrasiSah(p.kalibrasi) ? p.kalibrasi : null;
+}
+
+export const TEKS_KALIBRASI_BASI =
+  'Kalibrasi basi: rasio gambar video berbeda dari gambar saat kalibrasi. Kalibrasi ulang di editor penanda.';
+
+/**
+ * Penanda yang dipakai tile: kalibrasi kamera yang rasio aspek acuannya beda > 2% dari frame video (`ukuran`) basi.
+ * Hasilnya TANPA kalibrasi dan TANPA skala kaki (server juga mengosongkan `antreanMeter`), sehingga pita tidak
+ * digambar; `basi` true supaya tile menampilkan `TEKS_KALIBRASI_BASI`, bukan "Skala belum diisi".
+ */
+export function penandaEfektif(
+  p: PenandaLive | null | undefined,
+  ukuran: UkuranFrame | null | undefined,
+): { penanda: PenandaLive | null; basi: boolean } {
+  if (!p) return { penanda: null, basi: false };
+  const kal = kalibrasiLive(p);
+  if (!kal || !ukuran || !kalibrasiAspekBasi(kal, ukuran)) return { penanda: p, basi: false };
+  const { kalibrasi: _k, ...sisa } = p;
+  return {
+    penanda: { ...sisa, kaki: p.kaki.map(({ skalaMeter: _s, ...k }) => k) },
+    basi: true,
+  };
+}
+
+/** Kaki yang punya skala: semua kaki bila ada kalibrasi kamera, selain itu kaki dengan `skalaMeter` >= 2 titik. */
 export function kakiBerSkala(p: PenandaLive | null | undefined): KakiPenanda[] {
+  if (kalibrasiLive(p)) return p?.kaki ?? [];
   return (p?.kaki ?? []).filter((k) => (k.skalaMeter?.length ?? 0) >= 2);
 }
 
-/** Ada skala di setidaknya satu kaki? Tanpa skala di semua kaki tile menampilkan "Skala belum diisi". */
+/** Ada skala (kalibrasi kamera ATAU skala kaki) di setidaknya satu kaki? Tanpa itu tile menampilkan "Skala belum diisi". */
 export function adaSkalaLive(p: PenandaLive | null | undefined): boolean {
   return kakiBerSkala(p).length > 0;
 }
 
-/** Rencana pita per kaki (hanya kaki dengan skala sah). Dihitung sekali per penanda/ukuran, bukan per frame. */
+/**
+ * Rencana pita per kaki. Dengan kalibrasi kamera: pita berperspektif di bidang jalan untuk semua kaki
+ * (`rencanaKalibrasi`); tanpa itu: pita T2b sejajar garis berhenti untuk kaki bersekala sah. Dihitung sekali per
+ * penanda/ukuran, bukan per frame.
+ */
 export function rencanaPitaLive(
   p: PenandaLive | null | undefined,
   ukuran: UkuranFrame,
 ): RencanaMistar[] {
   const hasil: RencanaMistar[] = [];
+  const kal = kalibrasiLive(p);
   for (const k of kakiBerSkala(p)) {
-    const r = rencanaMistar(
-      {
-        zona: k.zonaAntrean,
-        garis: { a: k.garisBerhenti.a, b: k.garisBerhenti.b, dari: k.garisBerhenti.dari },
-      },
-      k.skalaMeter,
-      ambangEfektif(k),
-      ukuran,
-    );
+    const geom = {
+      zona: k.zonaAntrean,
+      garis: { a: k.garisBerhenti.a, b: k.garisBerhenti.b, dari: k.garisBerhenti.dari },
+    };
+    const r = kal
+      ? rencanaKalibrasi(kal, geom, ambangEfektif(k), ukuran)
+      : rencanaMistar(geom, k.skalaMeter, ambangEfektif(k), ukuran);
     if (r) hasil.push(r);
   }
   return hasil;
@@ -55,7 +89,17 @@ export function rencanaPitaLive(
 
 /** Nama kaki yang belum punya skala (petunjuk "Skala belum diisi" per kaki). Kosong bila semua terisi. */
 export function kakiTanpaSkala(p: PenandaLive | null | undefined): string[] {
-  return (p?.kaki ?? []).filter((k) => (k.skalaMeter?.length ?? 0) < 2).map((k) => k.nama);
+  const ada = new Set(kakiBerSkala(p));
+  return (p?.kaki ?? []).filter((k) => !ada.has(k)).map((k) => k.nama);
+}
+
+export const PERBAIKI_SKALA = 'Isi kalibrasi kamera atau skala kaki di editor penanda.';
+
+/** Teks petunjuk di tile: menyebut kaki yang belum bersekala dan cara memperbaikinya. Kosong bila semua terisi. */
+export function teksSkalaBelum(namaKaki: readonly string[]): string {
+  return namaKaki.length === 0
+    ? ''
+    : `${TEKS_SKALA_BELUM}: ${namaKaki.join(', ')}. ${PERBAIKI_SKALA}`;
 }
 
 export const KETERANGAN_AMBANG_BEDA = 'Rentang meter berbeda tiap kaki (ambang per kaki)';

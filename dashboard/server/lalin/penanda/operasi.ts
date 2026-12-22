@@ -24,7 +24,7 @@ export type Rujukan = { jenis: JenisPenanda; kakiId?: string; id?: string };
 
 export const PERINGATAN_SALIN = 'Periksa dan sesuaikan penanda ini untuk kamera baru';
 export const PERINGATAN_SKALA_SALIN =
-  'Skala meter dan ambang tingkat tidak disalin, isi ulang untuk kamera baru';
+  'Skala meter dan ambang tingkat tidak disalin, begitu juga kalibrasi kamera; isi ulang untuk kamera baru';
 /**
  * Tanda tangan geometri kaki yang menentukan arti skala: titik zona antrean dan garis berhenti (4 desimal).
  * Disimpan sebagai `geometriSkala` saat skala dipasang; beda = zona/garis digeser setelah skala diisi.
@@ -208,6 +208,31 @@ export function aturSkalaMeter(
   return { ...konfig, kaki: konfig.kaki.map((k, n) => (n === i ? baru : k)) };
 }
 
+/**
+ * Pasang kalibrasi kamera (`null` = hapus). Titik disalin; `ukuranAcuan` diisi dari konfigurasi bila belum ada.
+ * Kebenaran angka dicek `validasiKonfig` di reducer.
+ */
+export function aturKalibrasi(
+  konfig: KonfigKamera,
+  kalibrasi: KonfigKamera['kalibrasi'] | null,
+): KonfigKamera {
+  const { kalibrasi: lama, ...sisa } = konfig;
+  const baru: KonfigKamera = kalibrasi
+    ? {
+        ...sisa,
+        kalibrasi: {
+          titik: kalibrasi.titik.map((p) => [p[0], p[1]] as [number, number]),
+          lebarM: kalibrasi.lebarM,
+          panjangM: kalibrasi.panjangM,
+          ukuranAcuan: kalibrasi.ukuranAcuan ?? { ...konfig.ukuranAcuan },
+        },
+      }
+    : sisa;
+  // Tanpa perubahan: kembalikan objek yang sama (reducer tidak membuat entri undo).
+  if (JSON.stringify(baru.kalibrasi) === JSON.stringify(lama)) return konfig;
+  return baru;
+}
+
 /** Pasang ambang tingkat macet kaki (`null` = kembali ke bawaan). Kebenaran angka dicek `validasiKonfig` di reducer. */
 export function aturAmbangTingkat(
   konfig: KonfigKamera,
@@ -363,8 +388,10 @@ export function hapusPenanda(konfig: KonfigKamera, r: Rujukan): KonfigKamera {
  */
 export function salinPenanda(konfig: KonfigKamera): { konfig: KonfigKamera; peringatan: string } {
   const salinan = structuredClone(konfig);
-  // Skala meter khusus gambar acuan kamera asal: tidak ikut disalin (meter salah di kamera lain).
-  const adaSkala = salinan.kaki.some((k) => k.skalaMeter || k.ambangTingkatMeter);
+  // Skala meter dan kalibrasi khusus gambar acuan kamera asal: tidak ikut disalin (meter salah di kamera lain).
+  const adaKalibrasi = !!salinan.kalibrasi;
+  delete salinan.kalibrasi;
+  const adaSkala = adaKalibrasi || salinan.kaki.some((k) => k.skalaMeter || k.ambangTingkatMeter);
   salinan.kaki = salinan.kaki.map((k) => {
     const { skalaMeter: _s, geometriSkala: _g, ambangTingkatMeter: _a, ...sisa } = k;
     return sisa;

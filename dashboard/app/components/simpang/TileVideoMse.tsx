@@ -18,8 +18,10 @@ import {
   KETERANGAN_AMBANG_BEDA,
   kakiTanpaSkala,
   legendaTingkat,
+  penandaEfektif,
   rencanaPitaLive,
-  TEKS_SKALA_BELUM,
+  TEKS_KALIBRASI_BASI,
+  teksSkalaBelum,
 } from '~/lib/live/pita-live';
 import {
   type AlasanFallback,
@@ -73,6 +75,7 @@ export function TileVideoMse({
   const [adaPenanda, setAdaPenanda] = useState<boolean | null>(null);
   // null = belum ada penanda; false = penanda ada tetapi skala meter belum diisi (T2b).
   const [tanpaSkala, setTanpaSkala] = useState<string[] | null>(null);
+  const [kalBasi, setKalBasi] = useState(false);
   const [legenda, setLegenda] = useState<ReturnType<typeof legendaTingkat> | null>(null);
   const [tabTerlihat, setTabTerlihat] = useState(true);
   const [tileTerlihat, setTileTerlihat] = useState(true);
@@ -121,6 +124,16 @@ export function TileVideoMse({
     const macet = new LacakMacet();
     let menungguInitSejak: number | null = null;
     let ukuranSumber: { lebar: number; tinggi: number } | null = null;
+    // Penanda dari server, lalu versi efektifnya (kalibrasi basi karena aspek video beda dibuang; lihat `penandaEfektif`).
+    let penandaAsli: PenandaLive | null = null;
+    const terapkanPenanda = () => {
+      const e = penandaEfektif(penandaAsli, ukuranSumber);
+      penanda = e.penanda;
+      setAdaPenanda(penandaAsli !== null);
+      setKalBasi(e.basi);
+      setTanpaSkala(e.penanda ? kakiTanpaSkala(e.penanda) : null);
+      setLegenda(e.penanda && adaSkalaLive(e.penanda) ? legendaTingkat(e.penanda) : null);
+    };
     const gagal = (a: AlasanFallback) => {
       if (selesai) return;
       selesai = true; // hanya sekali; efek dibersihkan saat induk mengalihkan ke JPEG
@@ -138,6 +151,7 @@ export function TileVideoMse({
         setSiap(false);
         if (v.mode !== 'mse') return gagal('server-jpeg');
         ukuranSumber = { lebar: v.lebar, tinggi: v.tinggi };
+        terapkanPenanda();
         menungguInitSejak = Date.now();
         if (v.lebar > 0 && v.tinggi > 0) setRasio(v.lebar / v.tinggi);
         try {
@@ -148,10 +162,8 @@ export function TileVideoMse({
       },
       onBiner: (d) => pemutar?.tambah(d),
       onPenanda: (p) => {
-        penanda = p;
-        setAdaPenanda(p !== null);
-        setTanpaSkala(p ? kakiTanpaSkala(p) : null);
-        setLegenda(p && adaSkalaLive(p) ? legendaTingkat(p) : null);
+        penandaAsli = p;
+        terapkanPenanda();
       },
       onDeteksi: (d) => {
         catatDeteksi(riwayat, d, video.currentTime);
@@ -320,7 +332,7 @@ export function TileVideoMse({
             padding: '1px 6px',
           }}
         >
-          {legenda ? `${TEKS_SKALA_BELUM}: ${tanpaSkala.join(', ')}` : TEKS_SKALA_BELUM}
+          {kalBasi ? TEKS_KALIBRASI_BASI : teksSkalaBelum(tanpaSkala)}
         </Text>
       )}
       {marker && siap && legenda && (

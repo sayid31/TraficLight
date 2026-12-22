@@ -12,6 +12,12 @@ import type { Rujukan, Titik } from '@server/lalin/penanda/operasi';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Circle, Layer, Line, Stage } from 'react-konva';
 import {
+  type AlatKalibrasi,
+  type LangkahKisi,
+  type P as TitikKal,
+  titikKalibrasiTerdekat,
+} from '~/lib/penanda/kalibrasi-editor';
+import {
   type Alat,
   cariItem,
   cariSasaran,
@@ -30,9 +36,20 @@ import {
   titikGambarTetap,
   ukuranLayarDari,
 } from '~/lib/penanda/kanvas';
+import { GambarKalibrasi } from './GambarKalibrasi';
 import { GambarMistar } from './GambarMistar';
 import { GambarItem } from './GambarPenanda';
 import { KanvasKotak } from './KanvasKotak';
+
+/** Alat kalibrasi kamera (T2c): klik empat sudut, seret titik, penggaris, kisi. */
+export interface PropsKalibrasiKanvas {
+  alat: AlatKalibrasi;
+  draft: readonly TitikKal[];
+  kisi: LangkahKisi;
+  penggaris: readonly TitikKal[];
+  onKlik(titik: TitikKal): void;
+  onGeser(indeks: number, ke: TitikKal): void;
+}
 
 export interface PropsKanvas {
   konfig: KonfigKamera;
@@ -47,6 +64,7 @@ export interface PropsKanvas {
   /** Mistar (T2b): kaki yang mistarnya aktif; klik kanvas dikirim ke `onKlikMistar` (norm), bukan memilih/menggambar. */
   mistarKakiId?: string | null;
   onKlikMistar?(titik: Titik2): void;
+  kalibrasi?: PropsKalibrasiKanvas;
   onSelesaiGambar(jenis: JenisGambar, titik: Titik2[]): void;
   onPilih(rujukan: Rujukan | null, indeksTitik: number | null): void;
   onGeserTitik(rujukan: Rujukan, indeks: number, ke: Titik): void;
@@ -85,6 +103,15 @@ export default function KanvasPenanda(props: PropsKanvas) {
     seretRef.current = s;
     setSeret(s);
   };
+  // Seretan titik kalibrasi (layar): hanya tampilan lokal, aksi dikirim sekali saat dilepas.
+  const [seretKal, setSeretKal] = useState<{ indeks: number; awal: Titik2; kini: Titik2 } | null>(
+    null,
+  );
+  const seretKalRef = useRef<typeof seretKal>(null);
+  const ubahSeretKal = (s: typeof seretKal) => {
+    seretKalRef.current = s;
+    setSeretKal(s);
+  };
   const [kursor, setKursor] = useState<Titik2 | null>(null);
   const [kursorCss, setKursorCss] = useState('default');
   const [gambarGagal, setGambarGagal] = useState(false);
@@ -119,7 +146,27 @@ export default function KanvasPenanda(props: PropsKanvas) {
 
   const seretAktif: Seret | null = useMemo(() => seretDari(seret, layar), [seret, layar]);
 
-  const konfigTampil = useMemo(() => terapkanSeret(konfig, seretAktif), [konfig, seretAktif]);
+  const konfigSeret = useMemo(() => terapkanSeret(konfig, seretAktif), [konfig, seretAktif]);
+  const kalTitikTampil: readonly TitikKal[] | null = useMemo(() => {
+    const t = konfig.kalibrasi?.titik;
+    if (!t) return null;
+    if (!seretKal) return t as readonly TitikKal[];
+    const ke = dariLayar(seretKal.kini[0], seretKal.kini[1], layar);
+    return t.map((p, i) => (i === seretKal.indeks ? ke : p)) as readonly TitikKal[];
+  }, [konfig.kalibrasi, seretKal, layar]);
+  const konfigTampil = useMemo(
+    () =>
+      konfigSeret.kalibrasi && kalTitikTampil
+        ? {
+            ...konfigSeret,
+            kalibrasi: {
+              ...konfigSeret.kalibrasi,
+              titik: kalTitikTampil.map((p) => [p[0], p[1]] as [number, number]),
+            },
+          }
+        : konfigSeret,
+    [konfigSeret, kalTitikTampil],
+  );
   const items = useMemo(() => daftarItem(konfigTampil), [konfigTampil]);
   const itemTerpilih = cariItem(items, terpilih);
   const menggambar = bolehEdit && alat !== 'pilih';
@@ -158,6 +205,25 @@ export default function KanvasPenanda(props: PropsKanvas) {
   const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     const p = posisi(e);
+    const kb = props.kalibrasi;
+    // Penggaris boleh di mode lihat; klik 4 titik hanya di mode edit.
+    if (kb && (kb.alat === 'penggaris' || (bolehEdit && kb.alat === 'klik'))) {
+      kb.onKlik(dariLayar(p[0], p[1], layar));
+      return;
+    }
+    if (bolehEdit && kb?.alat === 'geser' && konfig.kalibrasi) {
+      const indeks = titikKalibrasiTerdekat(
+        konfig.kalibrasi.titik as readonly TitikKal[],
+        (q) => keLayar(q, layar),
+        p,
+        e.pointerType === 'mouse' ? TOLERANSI_MOUSE : TOLERANSI_SENTUH,
+      );
+      if (indeks >= 0) {
+        e.currentTarget.setPointerCapture(e.pointerId);
+        ubahSeretKal({ indeks, awal: p, kini: p });
+        return;
+      }
+    }
     if (bolehEdit && props.mistarKakiId) {
       props.onKlikMistar?.(dariLayar(p[0], p[1], layar));
       return;
@@ -189,6 +255,11 @@ export default function KanvasPenanda(props: PropsKanvas) {
 
   const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     const p = posisi(e);
+    const sk = seretKalRef.current;
+    if (sk) {
+      ubahSeretKal({ ...sk, kini: p });
+      return;
+    }
     const s = seretRef.current;
     if (s) {
       ubahSeret({ ...s, kini: p, bergerak: s.bergerak || jarak(s.awal, p) > AMBANG_GERAK });
@@ -215,6 +286,13 @@ export default function KanvasPenanda(props: PropsKanvas) {
   // Sumber kebenaran seretan = ref (diperbarui sinkron). `seret` (state) hanya untuk menggambar ulang;
   // saat dilepas, hasil akhir dihitung dari ref supaya tidak bergantung pada render yang mungkin tertunda.
   const akhiriSeret = (kirim: boolean) => {
+    const sk = seretKalRef.current;
+    if (sk) {
+      ubahSeretKal(null);
+      if (kirim && jarak(sk.awal, sk.kini) > AMBANG_GERAK)
+        props.kalibrasi?.onGeser(sk.indeks, dariLayar(sk.kini[0], sk.kini[1], layar));
+      return;
+    }
     const s = seretRef.current;
     ubahSeret(null);
     if (!kirim || !s?.bergerak) return;
@@ -227,9 +305,12 @@ export default function KanvasPenanda(props: PropsKanvas) {
   const L = (t: Titik) => keLayar(t, layar);
   const datar = (pts: readonly Titik[]) => pts.flatMap((t) => L(t));
   const cssKursor =
-    menggambar || (bolehEdit && props.mistarKakiId)
+    menggambar ||
+    (bolehEdit && props.mistarKakiId) ||
+    props.kalibrasi?.alat === 'penggaris' ||
+    (bolehEdit && props.kalibrasi?.alat === 'klik')
       ? 'crosshair'
-      : seret?.bergerak
+      : seretKal || seret?.bergerak
         ? 'grabbing'
         : kursorCss;
 
@@ -299,6 +380,17 @@ export default function KanvasPenanda(props: PropsKanvas) {
             L={L}
             aktifKakiId={bolehEdit ? props.mistarKakiId : null}
           />
+          {props.kalibrasi && (
+            <GambarKalibrasi
+              konfig={konfigTampil}
+              titikKalibrasi={kalTitikTampil}
+              draft={props.kalibrasi.draft}
+              alat={props.kalibrasi.alat}
+              kisi={props.kalibrasi.kisi}
+              penggaris={props.kalibrasi.penggaris}
+              L={L}
+            />
+          )}
           {menggambar && gambar.length > 0 && (
             <>
               <Line

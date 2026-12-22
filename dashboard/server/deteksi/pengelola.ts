@@ -31,9 +31,15 @@
  */
 import { samarkan } from '../cctv/penyamaran';
 import { type AreaPrivasi, filterPrivasi } from '../cctv/snapshot';
-import { LapisAntrean, type OpsiAntreanIo, type OpsiKunci } from '../lalin/antrean-io';
+import {
+  LapisAntrean,
+  type OpsiAntreanIo,
+  type OpsiKunci,
+  type OpsiLapis,
+} from '../lalin/antrean-io';
 import { type Citra, citraDariBytes } from '../lalin/citra';
 import { dedupDeteksi, PenyambungTrack } from '../lalin/dedup';
+import { homografiKalibrasi, kalibrasiAspekBasi, penghitungUjungKal } from '../lalin/kalibrasi';
 import { garisMasukPiksel, type KonfigKamera, keKonfigPython } from '../lalin/konfig';
 import { type DeteksiLacak, MesinLalin, type PeristiwaAntrean } from '../lalin/mesin';
 import { ByteTrack, type Deteksi, KONFIG_BYTETRACK_PADAT } from '../lalin/pelacak/bytetrack';
@@ -1717,6 +1723,36 @@ export function buatMesin(
   });
 }
 
+/**
+ * Penghitung ujung antrean (meter) per zona dari kalibrasi kamera (T2c), atau objek kosong bila kamera tanpa
+ * kalibrasi sah (perilaku T2/T2b tetap). Kalibrasi sah tetapi kaki tanpa geometri yang bisa diukur: tanpa penghitung
+ * (antreanMeter null), skala per kaki tetap diabaikan supaya satu aturan berlaku untuk seluruh kamera.
+ */
+function ujungMeterKalDari(
+  konfig: KonfigKamera,
+  lebar: number,
+  tinggi: number,
+): Pick<OpsiLapis, 'ujungMeterKal'> {
+  const h = homografiKalibrasi(konfig.kalibrasi, { lebar, tinggi });
+  if (!h) return {};
+  // Rasio aspek stream beda > 2% dari frame acuan kalibrasi: titik tidak lagi pada benda yang sama. Kalibrasi basi:
+  // antreanMeter null untuk semua kaki (skala kaki tetap tidak dipakai, aturan sama dengan kalibrasi aktif).
+  if (kalibrasiAspekBasi(konfig.kalibrasi, { lebar, tinggi })) return { ujungMeterKal: {} };
+  const peta: Record<string, (pita: number, nPita: number) => number | null> = {};
+  for (const k of konfig.kaki) {
+    const f = penghitungUjungKal(
+      h,
+      {
+        zona: k.zonaAntrean.titik,
+        garis: { a: k.garisBerhenti.a, b: k.garisBerhenti.b, dari: k.garisBerhenti.dari },
+      },
+      { lebar, tinggi },
+    );
+    if (f) peta[k.zonaAntrean.nama] = f;
+  }
+  return { ujungMeterKal: peta };
+}
+
 export function buatLapis(
   konfig: KonfigKamera,
   lebar: number,
@@ -1737,6 +1773,7 @@ export function buatLapis(
       skalaMeter: Object.fromEntries(
         konfig.kaki.flatMap((k) => (k.skalaMeter ? [[k.zonaAntrean.nama, k.skalaMeter]] : [])),
       ),
+      ...ujungMeterKalDari(konfig, lebar, tinggi),
       ...(o.io ? { io: o.io } : {}),
       ...(o.kunci ? { kunci: o.kunci } : {}),
     },

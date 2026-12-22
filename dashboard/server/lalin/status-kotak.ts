@@ -10,6 +10,7 @@
  */
 import type { PenandaLive } from '../deteksi/kontrak-live';
 import { type Kotak, type Titik, titikAcuan, titikDalamPoligon } from './geometri';
+import { kalibrasiSah } from './kalibrasi';
 import type { KonfigKamera } from './konfig';
 
 /** Geometri penanda untuk klien (ternormalisasi, tanpa privasi/parameter/id/URL). */
@@ -34,6 +35,24 @@ export function ringkasPenandaLive(konfig: KonfigKamera): PenandaLive {
       ...(k.ambangTingkatMeter ? { ambangTingkatMeter: k.ambangTingkatMeter.map(Number) } : {}),
     })),
     areaLain: konfig.zonaLain.map((z) => z.titik.map(t)),
+    // Hanya kalibrasi yang sah yang diteruskan (angka saja, termasuk ukuran frame acuan untuk uji aspek).
+    ...(kalibrasiSah(konfig.kalibrasi)
+      ? {
+          kalibrasi: {
+            titik: konfig.kalibrasi.titik.map(t),
+            lebarM: konfig.kalibrasi.lebarM,
+            panjangM: konfig.kalibrasi.panjangM,
+            ...(konfig.kalibrasi.ukuranAcuan
+              ? {
+                  ukuranAcuan: {
+                    lebar: konfig.kalibrasi.ukuranAcuan.lebar,
+                    tinggi: konfig.kalibrasi.ukuranAcuan.tinggi,
+                  },
+                }
+              : {}),
+          },
+        }
+      : {}),
   };
 }
 
