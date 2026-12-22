@@ -228,6 +228,48 @@ describe('skala meter: reducer penanda', () => {
   });
 });
 
+describe('KakiLive.tingkatMacet lewat hitungDari (T3)', () => {
+  const kotak = (d: number): number[] => [480, 400 - d - 10, 520, 400 - d];
+  /** 130 frame, 1 dtk sekali, jarak kendaraan tetap; mengembalikan kaki pada frame terakhir. */
+  function jalan(konfig: KonfigKamera, jarak: number[]) {
+    const mesin = buatMesin(konfig, L, T, 10, null);
+    const lapis = buatLapis(konfig, L, T, 10, true, {});
+    const f = { data: new Uint8Array(L * T * 3), lebar: L, tinggi: T };
+    const s = { dasarHitung: { masuk: {}, keluar: {} }, hitungMesin: { masuk: {}, keluar: {} } };
+    const lacak = jarak.map((d, i) => ({ id: i + 1, kotak: kotak(d), kelas: 'car' }));
+    let kaki: ReturnType<typeof hitungDari>['kaki'];
+    for (let i = 0; i < 130; i++)
+      kaki = hitungDari(lacak, mesin, true, f, s, lapis, 1000 + i * 1000).kaki;
+    return kaki?.[0];
+  }
+
+  test('skala ada tanpa antrean = lancar; skala kosong = tidak-dinilai skala-kosong', () => {
+    const ada = jalan(konfigUji(SKALA), [])?.tingkatMacet;
+    expect(ada?.status).toBe('dinilai');
+    expect(ada?.tingkat).toBe('lancar');
+    const kosong = jalan(konfigUji(), [5, 20, 35])?.tingkatMacet;
+    expect(kosong?.status).toBe('tidak-dinilai');
+    expect(kosong?.alasan).toBe('skala-kosong');
+  });
+
+  test('ambang kaki dan pita terisi dipakai: 4,5 m dengan ambang [1, 2, 3] = macet-parah', () => {
+    const konfig = konfigUji(SKALA);
+    (konfig.kaki[0] as { ambangTingkatMeter?: number[] }).ambangTingkatMeter = [1, 2, 3];
+    const h = jalan(konfig, [5, 20, 35])?.tingkatMacet;
+    expect(h?.tingkat).toBe('macet-parah');
+    expect(h?.meterEma).toBe(4.5);
+  });
+
+  test('frame tanpa waktu (waktuMs 0): tidak ada tingkatMacet', () => {
+    const konfig = konfigUji(SKALA);
+    const mesin = buatMesin(konfig, L, T, 10, null);
+    const lapis = buatLapis(konfig, L, T, 10, true, {});
+    const f = { data: new Uint8Array(L * T * 3), lebar: L, tinggi: T };
+    const s = { dasarHitung: { masuk: {}, keluar: {} }, hitungMesin: { masuk: {}, keluar: {} } };
+    expect(hitungDari([], mesin, true, f, s, lapis, 0).kaki?.[0]?.tingkatMacet).toBeUndefined();
+  });
+});
+
 describe('skala meter: KakiLive.antreanMeter', () => {
   // Zona y 100..400 px, garis berhenti y=400: jarak ke garis = 400 - y; 20 pita x 15 px. Titik acuan = bawah-tengah.
   const kotakPadaJarak = (d: number): number[] => [480, 400 - d - 10, 520, 400 - d];

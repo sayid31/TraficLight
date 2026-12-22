@@ -189,7 +189,7 @@ describe('rencana pita berwarna tingkat', () => {
       { pita: 0, meter: 0 },
       { pita: 1, meter: 80 },
     ];
-    const r = rencanaMistar(geo(), skala, AMBANG_BAWAAN, U);
+    const r = rencanaMistar(geo(), skala, [10, 30, 60], U);
     expect(r?.mode).toBe('linear');
     expect(r?.ujungM).toBe(80);
     expect(r?.bagian.map((b) => [b.dariM, b.keM, b.tingkat])).toEqual([

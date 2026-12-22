@@ -29,6 +29,7 @@ function penanda(extra: Partial<PenandaLive['kaki'][number]> = {}): PenandaLive 
           [0.4, 0.8],
         ],
         garisBerhenti: { a: [0.4, 0.8], b: [0.6, 0.8], dari: [0.5, 0.7] },
+        ambangTingkatMeter: [10, 30, 60], // dipasang eksplisit: tes ini menguji geometri, bukan ambang bawaan
         ...extra,
       },
     ],

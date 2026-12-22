@@ -13,6 +13,7 @@
  */
 import { PCU_PLACEHOLDER } from '../lalin/mesin';
 import { bacaJenis } from '../sampel/jenis';
+import type { HasilTingkat } from './tingkat';
 
 export type Tingkat = 'lancar' | 'padat' | 'macet' | 'macet-parah';
 
@@ -114,6 +115,15 @@ export interface MasukanKaki {
   /** Urut waktu naik, JENDELA_MENIT_MS terakhir. */
   menit: readonly SampelMenitMin[];
   jamIni: TotalJamIni | null;
+  /** Hasil tingkat macet terakhir dari live (T3), bila ada. Belum disimpan ke DB (migrasi ditunda). */
+  tingkatMacet?: HasilTingkat | null;
+}
+
+/** Kaki basi (live mati atau sampel lama) tidak boleh menampilkan tingkat: `tidak-dinilai` (data-basi), bukan `lancar`. */
+export function tingkatUntukRingkasan(h: HasilTingkat, basi: boolean): HasilTingkat {
+  return basi && h.status === 'dinilai'
+    ? { ...h, status: 'tidak-dinilai', tingkat: null, alasan: 'data-basi' }
+    : h;
 }
 
 const bulat1 = (n: number) => Math.round(n * 10) / 10;
@@ -301,6 +311,8 @@ export interface RingkasanKaki {
   usiaDetik: number | null;
   /** Data basi = live kaki ini tidak hidup ATAU sampel terakhir lebih tua dari AMBANG_BASI_MS ATAU tanpa data. */
   basi: boolean;
+  /** Tingkat macet EKSPERIMENTAL (T3); ada bila `MasukanKaki.tingkatMacet` diberikan. Kaki basi = `tidak-dinilai`. */
+  tingkatMacet?: HasilTingkat;
   arus: {
     /** Kendaraan masuk per jam, diproyeksikan dari jendela terakhir (hitungan mesin). */
     kendaraanPerJam: number | null;
@@ -456,6 +468,7 @@ export function ringkasKaki(m: MasukanKaki, sekarang: number, a: Ambang): Ringka
     waktuData,
     usiaDetik: usia === null ? null : Math.round(usia / 1000),
     basi,
+    ...(m.tingkatMacet ? { tingkatMacet: tingkatUntukRingkasan(m.tingkatMacet, basi) } : {}),
     arus: {
       kendaraanPerJam,
       pcuPerJam,

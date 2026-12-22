@@ -1,6 +1,7 @@
 // Kontrak pesan WebSocket tampilan live (`/api/app/live/ws`). Tipe murni, tanpa impor runtime:
 // dipakai server (pengelola sesi) dan UI. Koordinat kotak dalam piksel gambar JPEG yang dikirim (lebar x tinggi).
 // Jumlah kotak = jumlah deteksi, BUKAN akurasi. Antrean % = persen pita, bukan meter.
+import type { HasilTingkat } from '../simpang/tingkat';
 
 export type SumberLive = 'cctv' | 'rekaman';
 export type KeadaanLive = 'diam' | 'menghubungkan' | 'berjalan' | 'menyambung-ulang' | 'galat';
@@ -67,7 +68,7 @@ export type PenandaLive = {
     zonaKeluar?: TitikLive[];
     /** Tangga jarak pita -> meter (T2b); hanya angka. Tanpa bidang = skala belum diisi (atau klien lama). */
     skalaMeter?: { pita: number; meter: number }[];
-    /** Tiga ambang tingkat macet (m); tanpa bidang = bawaan [10, 30, 60]. */
+    /** Tiga ambang tingkat macet (m); tanpa bidang = bawaan [50, 150, 200]. */
     ambangTingkatMeter?: number[];
   }[];
   areaLain: TitikLive[][];
@@ -127,6 +128,14 @@ export type KakiLive = {
    * Tidak menggantikan `antreanKotakPersen`. Opsional (klien lama).
    */
   antreanMeter?: number | null;
+  /**
+   * Tingkat macet EKSPERIMENTAL (T3, `server/simpang/tingkat.ts`): `lancar/padat/macet/macet-parah` atau
+   * `tidak-dinilai` dengan alasan. Opsional (klien lama mengabaikan; hanya ada bila frame membawa waktu).
+   * PENTING: nilai ini dihitung per frame dan TIDAK berubah saat kamera putus (tidak ada frame baru). Klien wajib
+   * memeriksa keadaan sesi (`keadaan`, usia pesan terakhir) dan menganggap `tidak-dinilai` (data-basi) bila basi;
+   * di sisi ringkasan `tingkatUntukRingkasan` sudah melakukannya.
+   */
+  tingkatMacet?: HasilTingkat;
 };
 /**
  * Hitungan per frame. Dengan penanda (26 Nov 2026): `totalDiZona`, `perKelasDiZona`, `menunggu` = zona ANTREAN saja

@@ -43,8 +43,16 @@ import { homografiKalibrasi, kalibrasiAspekBasi, penghitungUjungKal } from '../l
 import { garisMasukPiksel, type KonfigKamera, keKonfigPython } from '../lalin/konfig';
 import { type DeteksiLacak, MesinLalin, type PeristiwaAntrean } from '../lalin/mesin';
 import { ByteTrack, type Deteksi, KONFIG_BYTETRACK_PADAT } from '../lalin/pelacak/bytetrack';
+import { skalaSah } from '../lalin/skala';
 import { PelacakStatusKotak, ringkasPenandaLive } from '../lalin/status-kotak';
+import { type AmbangTingkat, ambangEfektif } from '../lalin/tingkat-meter';
 import type { KaitSampel } from '../sampel/penulis';
+import {
+  langkahTingkat,
+  type MasukanTingkat,
+  type StatusTingkat,
+  statusAwalTingkat,
+} from '../simpang/tingkat';
 import type { InfoVideo, SumberMse } from './aliran-mse';
 import type { Detektor, FabrikDetektor } from './detektor';
 import { fragmenKunci } from './fmp4';
@@ -1761,7 +1769,8 @@ export function buatLapis(
   aktif: boolean,
   o: NonNullable<OpsiPengelola['antreanIo']>,
 ): LapisAntrean {
-  return new LapisAntrean(
+  const opsiKal = ujungMeterKalDari(konfig, lebar, tinggi);
+  const lapis = new LapisAntrean(
     keKonfigPython(konfig, { lebar, tinggi }),
     garisMasukPiksel(konfig, { lebar, tinggi }),
     {
@@ -1773,11 +1782,41 @@ export function buatLapis(
       skalaMeter: Object.fromEntries(
         konfig.kaki.flatMap((k) => (k.skalaMeter ? [[k.zonaAntrean.nama, k.skalaMeter]] : [])),
       ),
-      ...ujungMeterKalDari(konfig, lebar, tinggi),
+      ...opsiKal,
       ...(o.io ? { io: o.io } : {}),
       ...(o.kunci ? { kunci: o.kunci } : {}),
     },
   );
+  metaTingkat.set(lapis, metaTingkatDari(konfig, opsiKal, lebar, tinggi));
+  return lapis;
+}
+
+/** Keadaan skala, ambang, dan status tingkat macet (T3) per NAMA zona antrean untuk satu lapis. */
+interface MetaTingkat {
+  skala: Record<string, MasukanTingkat['skala']>;
+  ambang: Record<string, AmbangTingkat>;
+  status: Map<string, StatusTingkat>;
+}
+const metaTingkat = new WeakMap<LapisAntrean, MetaTingkat>();
+
+function metaTingkatDari(
+  konfig: KonfigKamera,
+  opsiKal: Pick<OpsiLapis, 'ujungMeterKal'>,
+  lebar: number,
+  tinggi: number,
+): MetaTingkat {
+  const ukuran = { lebar, tinggi };
+  const kalibrasiAktif = !!homografiKalibrasi(konfig.kalibrasi, ukuran);
+  const basi = kalibrasiAktif && kalibrasiAspekBasi(konfig.kalibrasi, ukuran);
+  const meta: MetaTingkat = { skala: {}, ambang: {}, status: new Map() };
+  for (const k of konfig.kaki) {
+    const nama = k.zonaAntrean.nama;
+    meta.ambang[nama] = ambangEfektif(k);
+    if (kalibrasiAktif)
+      meta.skala[nama] = basi ? 'kalibrasi-basi' : opsiKal.ujungMeterKal?.[nama] ? 'ada' : 'kosong';
+    else meta.skala[nama] = k.skalaMeter && skalaSah(k.skalaMeter) ? 'ada' : 'kosong';
+  }
+  return meta;
 }
 
 /** Pelacak status warna kotak (tampilan saja): zona antrean dalam piksel + ada tidaknya garis masuk antrean. */
@@ -1887,6 +1926,28 @@ export function hitungDari(
       const r = io[nama] ?? null;
       const ak = kotakUkur[nama];
       if (ak) antreanKotak = antreanKotak === null ? ak.persen : Math.max(antreanKotak, ak.persen);
+      const meter = lapis.antreanMeter(nama, ak);
+      const tm = metaTingkat.get(lapis);
+      let tingkatMacet: KakiLive['tingkatMacet'];
+      if (tm && waktuMs > 0) {
+        const langkah = langkahTingkat(
+          tm.status.get(nama) ?? statusAwalTingkat(),
+          {
+            waktuMs,
+            sehat: true,
+            terukur: ak !== undefined,
+            skala: tm.skala[nama] ?? 'kosong',
+            meter,
+            pita: ak?.pita ?? 0,
+            nPita: ak?.terisi.length ?? 0,
+            menunggu: z?.menunggu ?? 0,
+            totalDiZona: z?.n ?? 0,
+          },
+          tm.ambang[nama],
+        );
+        tm.status.set(nama, langkah.status);
+        tingkatMacet = langkah.hasil;
+      }
       kaki.push({
         nama,
         antreanIo: r
@@ -1910,7 +1971,8 @@ export function hitungDari(
         terlihat: { total: z?.n ?? 0, perKelas: { ...(z?.perKelas ?? {}) } },
         antreanPersen: z?.antrean ? round1(z.antrean.persen) : null,
         ...(ak ? { antreanKotakPersen: round1(ak.persen) } : {}),
-        antreanMeter: nilaiMeter(lapis.antreanMeter(nama, ak)),
+        antreanMeter: nilaiMeter(meter),
+        ...(tingkatMacet ? { tingkatMacet } : {}),
       });
       if (r) {
         antreanIo ??= { total: 0, perKelas: {} };

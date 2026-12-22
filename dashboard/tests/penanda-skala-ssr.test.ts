@@ -97,10 +97,10 @@ describe('PanelSkalaMeter', () => {
     expect(h).toContain('Kembalikan bawaan');
     for (const t of ['Lancar sampai', 'Padat sampai', 'Macet sampai']) expect(h).toContain(t);
     for (const t of [
-      'Lancar &lt; 10 m',
-      'Padat 10-30 m',
-      'Macet 30-60 m',
-      'Macet parah &gt;= 60 m',
+      'Lancar &lt; 50 m',
+      'Padat 50-150 m',
+      'Macet 150-200 m',
+      'Macet parah &gt;= 200 m',
     ])
       expect(h).toContain(t);
     expect(h).not.toContain('petunjuk-mistar'); // belum aktif
