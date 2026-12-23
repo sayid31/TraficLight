@@ -1,11 +1,10 @@
 import { Badge, Drawer, Group, Paper, Stack, Text, Title } from '@mantine/core';
 import { LencanaTingkat } from '~/components/simpang/LencanaTingkat';
 import { BarisKaki, useLewatDetik } from '~/components/simpang/PanelLampuBayangan';
-import type { KeadaanTile } from '~/lib/live/pakai-simpang';
 import type { RingkasanKakiPantau } from '~/lib/simpang/api';
 import type { BayanganPantau } from '~/lib/simpang/bayangan';
 import { statusKameraKaki } from '~/lib/simpang/layar';
-import { tingkatKameraDariTile } from '~/lib/simpang/tingkat-ui';
+import { type SumberTingkat, tingkatKameraDariTile } from '~/lib/simpang/tingkat-ui';
 
 /** Satu kaki: status kamera (live, FPS deteksi, basi, resolusi, galat). Tanpa KPI 15 menit. */
 function KartuStatusKamera({ s }: { s: ReturnType<typeof statusKameraKaki>[number] }) {
@@ -45,13 +44,18 @@ export function IsiDrawerKaki({
 }: {
   bayangan: BayanganPantau | undefined;
   kaki: readonly RingkasanKakiPantau[];
-  tile: Readonly<Record<string, KeadaanTile | undefined>>;
+  tile: Readonly<Record<string, SumberTingkat | undefined>>;
 }) {
   const lewat = useLewatDetik(bayangan);
   const resolusi = Object.fromEntries(
     kaki.map((k) => {
       const f = tile[k.kameraId]?.frame;
-      return [k.kameraId, f ? { lebar: f.lebar, tinggi: f.tinggi } : null];
+      return [
+        k.kameraId,
+        f?.lebar !== undefined && f.tinggi !== undefined
+          ? { lebar: f.lebar, tinggi: f.tinggi }
+          : null,
+      ];
     }),
   );
   const status = statusKameraKaki(kaki, resolusi);
@@ -121,7 +125,7 @@ export function DrawerKaki({
   seluler: boolean;
   bayangan: BayanganPantau | undefined;
   kaki: readonly RingkasanKakiPantau[];
-  tile: Readonly<Record<string, KeadaanTile | undefined>>;
+  tile: Readonly<Record<string, SumberTingkat | undefined>>;
 }) {
   return (
     <Drawer

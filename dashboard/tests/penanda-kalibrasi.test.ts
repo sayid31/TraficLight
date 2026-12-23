@@ -343,6 +343,7 @@ const kalPalsu = (alat: KalibrasiEditor['alat'] = 'tidak'): KalibrasiEditor =>
     geser: () => {},
     terapkanUkuran: () => {},
     pilihPanjang: () => {},
+    terapkanZona: () => true,
     hapus: () => {},
     pilihPenggaris: () => {},
   }) as KalibrasiEditor;

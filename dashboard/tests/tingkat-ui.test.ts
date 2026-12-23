@@ -96,6 +96,31 @@ describe('tingkatKameraDariTile', () => {
   });
 });
 
+describe('tingkatKameraDariTile: sumber tile video MSE', () => {
+  test('hitungan dari pesan deteksi (tanpa gambar JPEG) terbaca, bukan data basi', () => {
+    const sumber = {
+      terakhirMs: SEKARANG - 500,
+      frame: { hitungan: { kaki: [{ tingkatMacet: hasil({ tingkat: 'padat' }) }] } },
+    };
+    // biome-ignore lint/suspicious/noExplicitAny: bentuk minimal HitunganLive.kaki untuk tes
+    const t = tingkatKameraDariTile(sumber as any, SEKARANG);
+    expect(t.kode).toBe('padat');
+  });
+
+  test('kaki tanpa skala: alasan "skala kosong" dari server dipertahankan, bukan data basi', () => {
+    const sumber = tile([
+      { tingkatMacet: hasil({ status: 'tidak-dinilai', tingkat: null, alasan: 'skala-kosong' }) },
+    ]);
+    const t = tingkatKameraDariTile(sumber, SEKARANG);
+    expect(t.kode).toBe('tidak-dinilai');
+    expect(t.alasan).toBe('Skala meter atau kalibrasi kamera belum diisi.');
+  });
+
+  test('tanpa sumber sama sekali tetap data basi', () => {
+    expect(tingkatKameraDariTile(undefined, SEKARANG).alasan).toContain('Data basi');
+  });
+});
+
 describe('label meter jarang (T4)', () => {
   test('tiap 10 m sampai 50 m, lalu tiap 50 m', () => {
     const tampil = [5, 10, 20, 30, 40, 50, 60, 70, 100, 120, 150, 200].filter(labelMeterTampil);

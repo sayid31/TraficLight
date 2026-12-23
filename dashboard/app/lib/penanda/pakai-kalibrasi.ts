@@ -15,7 +15,8 @@ import {
   type P,
   susunKalibrasi,
 } from '~/lib/penanda/kalibrasi-editor';
-import type { AksiPenanda } from '~/lib/penanda/reducer';
+import { type AksiPenanda, cobaAksi } from '~/lib/penanda/reducer';
+import type { HasilZona } from '~/lib/penanda/zona-dari-kalibrasi';
 
 export function usePakaiKalibrasi(
   konfig: KonfigKamera,
@@ -126,6 +127,28 @@ export function usePakaiKalibrasi(
     umumkan('Kalibrasi kamera dihapus.');
   };
 
+  /** Terapkan hasil `zonaDariKalibrasi` lewat reducer (satu entri undo; `kakiId` null = kaki baru). */
+  const terapkanZona = (kakiId: string | null, hasil: HasilZona) => {
+    const aksi: AksiPenanda = { tipe: 'zonaDariKalibrasi', kakiId, hasil };
+    // Uji dulu dengan reducer yang sama: ditolak/tanpa perubahan = tidak ada sukses palsu.
+    const coba = cobaAksi(konfig, aksi);
+    if (coba.galat || !coba.berubah) {
+      const pesan =
+        coba.galat ?? 'Konfigurasi sudah sama dengan hasil kalibrasi; tidak ada perubahan.';
+      notifications.show({ color: 'yellow', title: 'Penanda belum dibuat', message: pesan });
+      umumkan(pesan);
+      return false;
+    }
+    dispatch(aksi);
+    umumkan('Zona antrean dan garis dibuat dari kalibrasi. Periksa hasilnya di gambar.');
+    notifications.show({
+      color: 'blue',
+      title: 'Penanda dari kalibrasi',
+      message: 'Periksa hasilnya di gambar; Undo membatalkan selama belum disimpan.',
+    });
+    return true;
+  };
+
   const pilihPenggaris = () => {
     setAlat('penggaris');
     setPenggaris([]);
@@ -150,6 +173,7 @@ export function usePakaiKalibrasi(
     terapkanUkuran,
     pilihPanjang,
     hapus,
+    terapkanZona,
     pilihPenggaris,
   };
 }
