@@ -33,6 +33,7 @@ import {
   ubahNamaKaki,
 } from '@server/lalin/penanda/operasi';
 import { type GalatPenanda, validasiKonfig } from '@server/lalin/penanda/validasi';
+import { type HasilZona, pasangZonaKalibrasi } from './zona-dari-kalibrasi';
 
 export const BATAS_RIWAYAT = 100;
 
@@ -71,6 +72,8 @@ export type AksiPenanda =
   | { tipe: 'aturAmbang'; kakiId: string; ambang: readonly number[] | null }
   /** Kalibrasi kamera (homografi 4 titik, T2c); `null` = hapus. */
   | { tipe: 'aturKalibrasi'; kalibrasi: KonfigKamera['kalibrasi'] | null }
+  /** Zona + garis dari kalibrasi (`zona-dari-kalibrasi.ts`): `kakiId` null = buat kaki baru. */
+  | { tipe: 'zonaDariKalibrasi'; kakiId: string | null; hasil: HasilZona }
   | { tipe: 'balikArah'; kakiId: string; jenis: JenisGarisArah }
   | { tipe: 'gantiKonfig'; konfig: KonfigKamera }
   | { tipe: 'undo' }
@@ -119,6 +122,18 @@ function terapkan(s: StatePenanda, buat: (k: KonfigKamera) => KonfigKamera): Sta
     galat: null,
     kotor: hasil !== s.dasar,
   };
+}
+
+/**
+ * Uji coba aksi pada `konfig` tanpa mengubah state apa pun (reducer yang sama, mode edit): `galat` = pesan penolakan
+ * (operasi atau validasi), `berubah` = konfigurasi benar-benar berubah. Dipakai UI agar sukses tak diumumkan palsu.
+ */
+export function cobaAksi(
+  konfig: KonfigKamera,
+  aksi: AksiPenanda,
+): { galat: string | null; berubah: boolean } {
+  const hasil = reducerPenanda({ ...keadaanAwal(konfig), mode: 'edit' }, aksi);
+  return { galat: hasil.galat, berubah: hasil.konfig !== konfig };
 }
 
 export function reducerPenanda(s: StatePenanda, a: AksiPenanda): StatePenanda {
@@ -195,6 +210,10 @@ export function reducerPenanda(s: StatePenanda, a: AksiPenanda): StatePenanda {
       return terapkan(s, (k) => aturAmbangTingkat(k, a.kakiId, a.ambang));
     case 'aturKalibrasi':
       return terapkan(s, (k) => aturKalibrasi(k, a.kalibrasi));
+    case 'zonaDariKalibrasi': {
+      const n = terapkan(s, (k) => pasangZonaKalibrasi(k, a.kakiId, a.hasil));
+      return n.konfig !== s.konfig ? { ...n, terpilih: null } : n;
+    }
     case 'gantiKonfig':
       return terapkan(s, () => a.konfig);
   }

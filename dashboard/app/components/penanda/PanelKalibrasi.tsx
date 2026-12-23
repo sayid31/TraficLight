@@ -10,6 +10,7 @@ import {
   Group,
   Paper,
   SegmentedControl,
+  Select,
   Stack,
   Text,
   TextInput,
@@ -17,6 +18,7 @@ import {
 import { modals } from '@mantine/modals';
 import { cakrawalaDiBingkai, homografiKalibrasi, kalibrasiSah } from '@server/lalin/kalibrasi';
 import type { KonfigKamera } from '@server/lalin/konfig';
+import { useState } from 'react';
 import { FiAlertTriangle, FiCrosshair, FiMinus, FiTrash2 } from 'react-icons/fi';
 import {
   bacaMeter,
@@ -32,11 +34,164 @@ import {
   teksJarak,
 } from '~/lib/penanda/kalibrasi-editor';
 import type { KalibrasiEditor } from '~/lib/penanda/pakai-kalibrasi';
+import {
+  bacaGeser,
+  CATATAN_KAKI_DIPERTAHANKAN,
+  CATATAN_PANJANG_BAWAAN,
+  PANJANG_ZONA_BAWAAN_M,
+  PANJANG_ZONA_MAKS_M,
+  zonaDariKalibrasi,
+} from '~/lib/penanda/zona-dari-kalibrasi';
 
 interface Props {
   konfig: KonfigKamera;
   bolehEdit: boolean;
   kal: KalibrasiEditor;
+}
+
+const KAKI_BARU = '__baru__';
+
+/**
+ * Buat zona antrean datar + garis berhenti + garis masuk dari kalibrasi (sisi dekat = sisi titik 1-2). Mengganti
+ * penanda kaki yang sudah ada hanya setelah konfirmasi; perubahan lewat reducer (undo/redo).
+ */
+function BuatDariKalibrasi({
+  konfig,
+  data,
+  bolehEdit,
+  kal,
+}: {
+  konfig: KonfigKamera;
+  data: NonNullable<KonfigKamera['kalibrasi']>;
+  bolehEdit: boolean;
+  kal: KalibrasiEditor;
+}) {
+  // null = ikuti lebar kalibrasi (bawaan), jadi berubah bersama undo/redo kalibrasi.
+  const [lebarIsi, setLebarIsi] = useState<string | null>(null);
+  const [panjangIsi, setPanjangIsi] = useState(String(PANJANG_ZONA_BAWAAN_M));
+  const [geserIsi, setGeserIsi] = useState('0');
+  const [target, setTarget] = useState<string | null>(null);
+  const [galat, setGalat] = useState<string | null>(null);
+  const kakiAda = konfig.kaki.length > 0;
+  // Pilihan yang kakinya sudah hilang (hapus kaki, undo, ganti versi) kembali ke bawaan, bukan diam-diam kaki baru.
+  const targetSah = target === KAKI_BARU || konfig.kaki.some((k) => k.id === target);
+  const kakiPilih =
+    target !== null && targetSah
+      ? target
+      : kakiAda
+        ? (konfig.kaki[0] as { id: string }).id
+        : KAKI_BARU;
+  const kakiTarget = konfig.kaki.find((k) => k.id === kakiPilih) ?? null;
+
+  const buat = () => {
+    const hasil = zonaDariKalibrasi(data, konfig.ukuranAcuan, {
+      lebarM: bacaMeter(lebarIsi ?? String(data.lebarM)) ?? Number.NaN,
+      panjangM: bacaMeter(panjangIsi) ?? Number.NaN,
+      geserM: bacaGeser(geserIsi) ?? Number.NaN,
+    });
+    if ('galat' in hasil) {
+      setGalat(hasil.galat);
+      return;
+    }
+    setGalat(null);
+    const kakiId = kakiTarget ? kakiTarget.id : null;
+    if (!kakiTarget) {
+      kal.terapkanZona(null, hasil.hasil);
+      return;
+    }
+    modals.openConfirmModal({
+      title: 'Ganti penanda kaki dari kalibrasi',
+      children: (
+        <Text size="sm">
+          Titik zona antrean, garis berhenti, dan garis masuk kaki "{kakiTarget.nama}" akan diganti
+          dengan hasil hitungan kalibrasi. {CATATAN_KAKI_DIPERTAHANKAN} Bisa dibatalkan dengan Undo
+          selama belum disimpan.
+        </Text>
+      ),
+      labels: { confirm: 'Ganti penanda', cancel: 'Batal' },
+      onConfirm: () => kal.terapkanZona(kakiId, hasil.hasil),
+    });
+  };
+
+  return (
+    <Paper withBorder radius="md" p="xs" data-testid="buat-dari-kalibrasi">
+      <Stack gap="xs">
+        <Text size="xs" fw={600}>
+          Buat penanda dari kalibrasi
+        </Text>
+        <Text size="xs" c="dimmed">
+          Zona antrean datar di aspal, mulai dari sisi dekat (sisi titik 1-2, garis berhenti) ke
+          arah titik 4/3, di tengah lebar kalibrasi. Garis berhenti di sisi dekat, garis masuk di
+          ujung jauh. {CATATAN_PANJANG_BAWAAN}
+        </Text>
+        <Group gap="xs" wrap="wrap" align="flex-end">
+          <TextInput
+            size="xs"
+            label="Lebar zona (m)"
+            description="Bawaan = lebar kalibrasi"
+            inputMode="decimal"
+            w={150}
+            value={lebarIsi ?? String(data.lebarM)}
+            disabled={!bolehEdit}
+            onChange={(e) => setLebarIsi(e.currentTarget.value)}
+          />
+          <TextInput
+            size="xs"
+            label="Panjang zona (m)"
+            description={`Usulan ${PANJANG_ZONA_BAWAAN_M}, maks ${PANJANG_ZONA_MAKS_M}`}
+            inputMode="decimal"
+            w={150}
+            value={panjangIsi}
+            disabled={!bolehEdit}
+            onChange={(e) => setPanjangIsi(e.currentTarget.value)}
+          />
+          <TextInput
+            size="xs"
+            label="Geser dari sisi dekat (m)"
+            description="0 = mulai di garis 1-2"
+            inputMode="decimal"
+            w={150}
+            value={geserIsi}
+            disabled={!bolehEdit}
+            onChange={(e) => setGeserIsi(e.currentTarget.value)}
+          />
+        </Group>
+        <Select
+          size="xs"
+          label="Terapkan ke"
+          allowDeselect={false}
+          disabled={!bolehEdit}
+          value={kakiPilih}
+          onChange={setTarget}
+          data={[
+            ...konfig.kaki.map((k) => ({ value: k.id, label: `Ganti kaki: ${k.nama}` })),
+            { value: KAKI_BARU, label: 'Buat kaki baru' },
+          ]}
+        />
+        <Group gap="xs" wrap="wrap">
+          <Button size="compact-sm" disabled={!bolehEdit} onClick={buat}>
+            Buat penanda dari kalibrasi
+          </Button>
+        </Group>
+        {galat && (
+          <Alert
+            color="orange"
+            variant="light"
+            icon={<FiAlertTriangle />}
+            p="xs"
+            data-testid="galat-zona-kalibrasi"
+          >
+            <Text size="xs">{galat}</Text>
+          </Alert>
+        )}
+        {!bolehEdit && (
+          <Text size="xs" c="dimmed">
+            Masuk mode edit untuk membuat penanda.
+          </Text>
+        )}
+      </Stack>
+    </Paper>
+  );
 }
 
 export function PanelKalibrasi({ konfig, bolehEdit, kal }: Props) {
@@ -250,6 +405,10 @@ export function PanelKalibrasi({ konfig, bolehEdit, kal }: Props) {
         <Text size="xs" c="dimmed">
           Catatan: garis cakrawala terlihat di gambar; titik di atasnya tidak punya meter.
         </Text>
+      )}
+
+      {data && sah && (
+        <BuatDariKalibrasi konfig={konfig} data={data} bolehEdit={bolehEdit} kal={kal} />
       )}
 
       <Paper withBorder radius="md" p="xs">

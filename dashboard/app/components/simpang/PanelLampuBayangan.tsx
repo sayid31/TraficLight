@@ -14,7 +14,6 @@ import { useEffect, useRef, useState } from 'react';
 import { FiAlertTriangle, FiInfo, FiList } from 'react-icons/fi';
 import { LencanaTingkat } from '~/components/simpang/LencanaTingkat';
 import { Lampu, Lencana, TATA, WARNA } from '~/components/simulasi/DiagramSimpang';
-import type { KeadaanTile } from '~/lib/live/pakai-simpang';
 import {
   type BayanganPantau,
   type KakiBayangan,
@@ -28,7 +27,11 @@ import {
   teksParam,
   teksSumber,
 } from '~/lib/simpang/bayangan';
-import { type TingkatTampil, tingkatKameraDariTile } from '~/lib/simpang/tingkat-ui';
+import {
+  type SumberTingkat,
+  type TingkatTampil,
+  tingkatKameraDariTile,
+} from '~/lib/simpang/tingkat-ui';
 
 const NAMA_ARAH: Record<string, string> = { U: 'Utara', T: 'Timur', S: 'Selatan', B: 'Barat' };
 const LABEL = 'SIMULASI, bukan lampu sebenarnya';
@@ -183,7 +186,7 @@ export function PanelLampuBayangan({
 }: {
   b: BayanganPantau | undefined;
   /** Keadaan tile per kamera: sumber tingkat macet eksperimental (T4, hanya lewat WS live). */
-  tile?: Readonly<Record<string, KeadaanTile | undefined>>;
+  tile?: Readonly<Record<string, SumberTingkat | undefined>>;
   /** Membuka Drawer "Detail per kaki" (di luar kartu supaya tinggi kartu tetap). */
   onDetail?: () => void;
 }) {

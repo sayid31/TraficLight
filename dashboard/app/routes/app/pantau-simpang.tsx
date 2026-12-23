@@ -18,6 +18,7 @@ import { useLocalStorage, useMediaQuery } from '@mantine/hooks';
 import { modals } from '@mantine/modals';
 import { notifications } from '@mantine/notifications';
 import { pageTitle } from '@server/brand';
+import type { HitunganLive } from '@server/deteksi/kontrak-live';
 import { requireUser } from '@server/guard';
 import { ROLES } from '@server/permissions';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -54,7 +55,11 @@ import {
   susunTileSeluler,
   teksGalatDari,
 } from '~/lib/simpang/layar';
+import { gabungTileTingkat, type SumberTingkat } from '~/lib/simpang/tingkat-ui';
 import type { Route } from './+types/pantau-simpang';
+
+/** Jeda minimum pembaruan state tingkat macet tile MSE per kamera (ms). Jauh di bawah batas basi 10 dtk. */
+const JEDA_TINGKAT_MSE_MS = 1_000;
 
 export function meta() {
   return [{ title: pageTitle('Layar pantau simpang') }];
@@ -197,11 +202,26 @@ export default function LayarPantauSimpang({ loaderData }: Route.ComponentProps)
   const saatStatusMse = useCallback((kameraId: string, st: StatusKlien) => {
     setStatusMse((m) => ({ ...m, [kameraId]: st }));
   }, []);
+  // Tile MSE tidak punya `frame` JPEG; tingkat macet diambil dari hitungan pesan `deteksi` (maks 1 pembaruan/dtk
+  // per kamera agar halaman tidak digambar ulang tiap pesan). Dipakai hanya untuk kamera yang masih MSE (`gabungTileTingkat`).
+  const [tingkatMse, setTingkatMse] = useState<Record<string, SumberTingkat>>({});
+  const saatHitunganMse = useCallback((kameraId: string, hitungan: HitunganLive) => {
+    const sekarang = Date.now();
+    setTingkatMse((m) =>
+      sekarang - (m[kameraId]?.terakhirMs ?? 0) < JEDA_TINGKAT_MSE_MS
+        ? m
+        : {
+            ...m,
+            [kameraId]: { frame: { hitungan: { kaki: hitungan.kaki } }, terakhirMs: sekarang },
+          },
+    );
+  }, []);
   // Live berhenti atau simpang berganti: lupakan semua kegagalan (hitungan coba ulang ikut direset).
   // biome-ignore lint/correctness/useExhaustiveDependencies: `id` dan `aktif` adalah pemicu reset
   useEffect(() => {
     setMseGagal({});
     setStatusMse({});
+    setTingkatMse({});
   }, [id, aktif]);
   // Alasan sementara: coba MSE lagi setelah jeda; timer dibersihkan saat peta berubah atau unmount.
   useEffect(() => {
@@ -221,7 +241,13 @@ export default function LayarPantauSimpang({ loaderData }: Route.ComponentProps)
     aktif,
   );
   const ringkasPer = new Map(kaki.map((k) => [k.kameraId, k]));
-  const opsiVideoMse = { simpangId: id, onStatus: saatStatusMse, onFallback: saatFallback };
+  const tileTingkat = gabungTileTingkat(tile, tingkatMse, pakaiMse);
+  const opsiVideoMse = {
+    simpangId: id,
+    onStatus: saatStatusMse,
+    onFallback: saatFallback,
+    onHitungan: saatHitunganMse,
+  };
   /** Properti video tiap tile: MSE, atau JPEG (dengan lencana bila kamera MSE yang jatuh ke JPEG). */
   const videoTile = (kameraId: string) => {
     if (pakaiMse.has(kameraId)) {
@@ -538,13 +564,21 @@ export default function LayarPantauSimpang({ loaderData }: Route.ComponentProps)
       {seluler ? (
         <Stack gap="sm">
           {bagianTile}
-          <PanelLampuBayangan b={data.bayangan} tile={tile} onDetail={() => setDrawer(true)} />
+          <PanelLampuBayangan
+            b={data.bayangan}
+            tile={tileTingkat}
+            onDetail={() => setDrawer(true)}
+          />
         </Stack>
       ) : (
         <Grid gap="md" align="stretch">
           <Grid.Col span={{ base: 12, lg: 8 }}>{bagianTile}</Grid.Col>
           <Grid.Col span={{ base: 12, lg: 4 }}>
-            <PanelLampuBayangan b={data.bayangan} tile={tile} onDetail={() => setDrawer(true)} />
+            <PanelLampuBayangan
+              b={data.bayangan}
+              tile={tileTingkat}
+              onDetail={() => setDrawer(true)}
+            />
           </Grid.Col>
         </Grid>
       )}
@@ -555,7 +589,7 @@ export default function LayarPantauSimpang({ loaderData }: Route.ComponentProps)
         seluler={Boolean(seluler)}
         bayangan={data.bayangan}
         kaki={kaki}
-        tile={tile}
+        tile={tileTingkat}
       />
 
       <FooterCatatan data={data} />

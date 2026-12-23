@@ -1,5 +1,5 @@
 import { Box, Group, Text } from '@mantine/core';
-import type { PenandaLive } from '@server/deteksi/kontrak-live';
+import type { HitunganLive, PenandaLive } from '@server/deteksi/kontrak-live';
 import { useEffect, useRef, useState } from 'react';
 import {
   ALFA_CAT,
@@ -60,6 +60,7 @@ export function TileVideoMse({
   labelJenis,
   onStatus,
   onFallback,
+  onHitungan,
 }: {
   simpangId: string;
   kameraId: string;
@@ -73,6 +74,8 @@ export function TileVideoMse({
   labelJenis: boolean;
   onStatus: (kameraId: string, st: StatusKlien) => void;
   onFallback: (kameraId: string, alasan: AlasanFallback) => void;
+  /** Hitungan tiap pesan `deteksi` (sumber lencana tingkat macet di induk; harus stabil/useCallback). */
+  onHitungan?: (kameraId: string, hitungan: HitunganLive) => void;
 }) {
   const kotakRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -187,6 +190,7 @@ export function TileVideoMse({
       },
       onDeteksi: (d) => {
         catatDeteksi(riwayat, d, video.currentTime);
+        onHitungan?.(kameraId, d.hitungan);
         isiPita = d.hitungan.kaki ? isiPitaDariKaki(d.hitungan.kaki) : undefined;
       },
       maksPercobaan: 3,
@@ -323,7 +327,7 @@ export function TileVideoMse({
       pemutar = null;
       klien.putus();
     };
-  }, [aktif, kameraId, simpangId, onStatus, onFallback]);
+  }, [aktif, kameraId, simpangId, onStatus, onFallback, onHitungan]);
 
   return (
     <Box

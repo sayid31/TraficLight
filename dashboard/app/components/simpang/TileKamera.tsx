@@ -1,4 +1,5 @@
 import { Badge, Box, Group, Paper, Stack, Text, Tooltip } from '@mantine/core';
+import type { HitunganLive } from '@server/deteksi/kontrak-live';
 import { useEffect, useRef } from 'react';
 import { teksFps, teksStatus } from '~/lib/live/format';
 import type { StatusKlien } from '~/lib/live/klien-live';
@@ -19,6 +20,7 @@ export interface OpsiVideoMse {
   simpangId: string;
   onStatus: (kameraId: string, st: StatusKlien) => void;
   onFallback: (kameraId: string, alasan: AlasanFallback) => void;
+  onHitungan?: (kameraId: string, hitungan: HitunganLive) => void;
 }
 
 /** Kanvas tile: gambar JPEG kecil + (opsional) kotak deteksi. Gambar hanya di memori, tidak disimpan. */
@@ -130,6 +132,7 @@ export function TileKamera({
               labelJenis={labelJenis && kotak}
               onStatus={mse.onStatus}
               onFallback={mse.onFallback}
+              onHitungan={mse.onHitungan}
             />
           ) : ada ? (
             <KanvasTile t={t as KeadaanTile} kotak={kotak} label={label} />

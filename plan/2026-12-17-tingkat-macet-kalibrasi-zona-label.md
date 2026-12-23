@@ -403,3 +403,13 @@ Status: kode selesai; BELUM dilihat di browser maupun video nyata; perlu penilai
 - Cadangan gaya lama bila: tanpa kalibrasi sah, kalibrasi basi, atau SATU titik penanda tanpa meter/piksel (di luar batas andal 150 m dari persegi acuan atau di cakrawala). Semua-atau-tidak: zona yang meluas jauh akan memicu cadangan untuk seluruh video.
 - Pita tingkat macet tetap lapisan terpisah di atas cat. Tidak memakai CSS mix-blend-mode. Blur memakai `ctx.filter` (Safari lama tanpa blur: tepi tajam saja).
 - Belum diuji: tampilan nyata, beban CPU/GPU rebuild bitmap saat ukuran berubah, perilaku Safari.
+
+
+### Hasil bug lencana "Data basi" dan zona dari kalibrasi (23 Des 2026, cabang `fitur/zona-dari-kalibrasi`)
+
+Status: kode selesai dan tes terarah lulus; BELUM diuji di browser maupun video nyata.
+
+- Bug A, penyebab: pada tile video MSE `usePakaiSimpang` tidak membuka soket JPEG (`pantau-simpang.tsx`, `videoTile` memberi `frame: null, terakhirMs: null`), sedangkan `tingkatKameraDariTile` memakai `tile[kameraId]` itu. Hitungan (`hitungan.kaki[].tingkatMacet`) di mode MSE hanya tiba lewat pesan `deteksi` ke `TileVideoMse` (`onDeteksi`) dan tidak pernah naik ke induk, jadi selalu `data-basi`. Perbaikan: `TileVideoMse` memanggil `onHitungan` (lewat `OpsiVideoMse`), `pantau-simpang.tsx` menyimpan hitungan terbaru per kamera (maks 1 pembaruan/dtk) dan menimpanya di atas tile JPEG (`tileTingkat`) untuk kartu Lampu dan Drawer. `tingkatKameraDariTile` menerima `SumberTingkat`; alasan server (mis. "skala kosong") dipertahankan.
+- Fitur B: `app/lib/penanda/zona-dari-kalibrasi.ts` (murni: `zonaDariKalibrasi`, `pasangZonaKalibrasi`), aksi reducer `zonaDariKalibrasi` (ikut undo/redo), tombol dan isian di `PanelKalibrasi` (konfirmasi Mantine bila mengganti kaki yang ada). Zona di tengah lebar kalibrasi, mulai dari sisi 1-2; panjang bawaan 40 m hanya usulan, maks 150 m. Tanpa perubahan skema.
+- Tes: tests/penanda-zona-kalibrasi.test.ts (baru), tingkat-ui, penanda-kalibrasi, penanda-ssr, pantau-komponen-ssr, live-penanda: 85 lulus; `tsc --noEmit` 0 galat; biome bersih berkas diubah.
+- Belum diuji: tampilan panel, dialog konfirmasi, hasil zona pada gambar kamera nyata, tile MSE dengan server nyata, zona 40 m pada kalibrasi pendek (bisa ditolak karena cakrawala).
