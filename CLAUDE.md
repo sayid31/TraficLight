@@ -32,12 +32,19 @@
 
 ## Ruang lingkup saat ini (MVP)
 
-- Plan aktif: `plan/2026-11-14-riset-sumo-lampu.md`. MVP baru: logika penentuan merah/hijau sesuai kondisi, diuji di
-  SUMO (target A algoritma, B kebutuhan akurasi sensor, C perbandingan detektor).
-- Plan aktif terbaru: `plan/2026-12-01-frame-ui-hitung-manual-simulasi.md` (urutan: C selesai, lalu H, D, E/F, G).
+- MVP (perintah pemilik, 23-24 Des 2026): satu simpang 4 kaki dengan 4 kamera. Sistem membaca kondisi dari kamera dan
+  memilih fase hijau berikutnya dengan Max Pressure, tampil sebagai rekomendasi berlabel SIMULASI (bukan mengendalikan
+  lampu sebenarnya). Target 25 Des 2026.
+- Plan aktif: `plan/2026-12-23-mvp-max-pressure-kamera.md` dan `plan/2026-12-23-pantau-otomatis-adaptif.md`.
+- Target SUMO A/B/C dan fuzzy **tidak lagi syarat MVP**. Hasil lama disimpan di `sumo/`, jangan dikembangkan.
+  Simulasi lalu lintas buatan = mode bayangan di dashboard.
+- Fitur **DIBEKUKAN** (sudah jadi, tidak dikembangkan, bukan syarat MVP): kalibrasi panjang antrean meter dan pita
+  jarak, tingkat macet T5-T8, marka cat jalan, zona dari kalibrasi, deteksi latar versi lama multi-simpang.
+- Plan lama (**ditunda/dibekukan**, bukan aktif): `plan/2026-11-14-riset-sumo-lampu.md` (SUMO A/B/C) dan
+  `plan/2026-12-01-frame-ui-hitung-manual-simulasi.md`.
 - Plan `plan/2026-11-12-mvp-deteksi-yolo.md` **ditunda** (bukan batal; hasil Tugas A disimpan).
 - Kode lampu dan SUMO di folder `sumo/` (tidak mengimpor ultralytics). `asset/` tidak diubah kecuali untuk target C
-  (`asset/banding_detektor.py`, `asset/hasil_banding/`).
+  (`asset/banding_detektor.py`, `asset/hasil_banding/`); target C kini dibekukan bersama target SUMO lain.
 - Bagian uji `videoCoba.mp4` (880,8–1258,2 detik) tidak boleh disentuh saat menyetel (model, ambang, latar). Hanya untuk
   uji akhir. Batas waktu di `asset/pembagian.yaml`.
 - Jangan membuka video ke percakapan. Untuk melihat tampilan, maksimal 3 frame yang sudah dikecilkan. Jangan mencetak
@@ -83,7 +90,7 @@ python -m venv .venv
 - `asset/videoCoba.mp4` (1280×574, 30 fps, ±21 menit), `asset/clip_60s.mp4` (60 detik pertama).
 - `asset/hasil_*/`: hasil uji, dicatat di README. `_eksperimen/`: skrip uji sekali pakai, boleh dihapus pengguna.
 - `plan/`: plan fitur baru (aturan dan template di `plan/README.md`).
-- `sumo/` (rencana; belum ada): jaringan, sensor, algoritma lampu, eksperimen, tes. `laporan/` (rencana): laporan.
+- `sumo/` (sudah ada; hasil lama, dibekukan): jaringan, sensor, algoritma lampu, eksperimen, tes. `laporan/` (rencana; belum ada): laporan.
 
 ## Konvensi
 
