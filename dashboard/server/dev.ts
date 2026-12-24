@@ -14,7 +14,7 @@ import { createServer as createViteServer } from 'vite';
 import { api } from './api';
 import { newRequestId } from './api-error';
 import { pasangUpgradeNode } from './deteksi/gerbang-live-node';
-import { koleksiLive } from './deteksi/koleksi-bawaan';
+import { koleksiLive, mulaiPantauOtomatis } from './deteksi/koleksi-bawaan';
 import { pengelolaLive } from './deteksi/pengelola-bawaan';
 import { env, listenUrl } from './env';
 import { errorResponse } from './error-page';
@@ -137,6 +137,8 @@ const vite = await createViteServer({
 // Tampilan live (WebSocket): dicegat di sini karena api.handle tidak bisa meng-upgrade. Hanya super-admin.
 pasangUpgradeNode(server, pengelolaLive, koleksiLive);
 mulaiPembersihLatih();
+// Pemantauan otomatis adaptif (DETEKSI_PANTAU_OTOMATIS=0 mematikan).
+mulaiPantauOtomatis();
 // Sisa tulis atomik log hitung manual (`latih/gt/**/*.tmp`) dari proses sebelumnya.
 try {
   const n = sapuSisaGt(dirLatih());

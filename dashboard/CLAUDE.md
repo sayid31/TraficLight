@@ -25,6 +25,7 @@ Bagian yang tidak berlaku dipindah ke "Arsip" di bagian bawah. Bila ragu, kode a
   pantau-otomatis-adaptif); live satu
   kamera (halaman kamera, Latih/rekam) tetap berlaku di luar mode simpang; JANGAN melihat isi snapshot/frame CCTV di
   percakapan (hanya angka/status).
+- Simpang yang dipantau otomatis membuat tugas berat yang butuh `adaLiveAktif` (pra-label, hitung, ganti model, simulasi) tertolak selama live aktif; menjeda: tombol "Hentikan" (jeda 60 menit) atau env `DETEKSI_PANTAU_OTOMATIS=0`.
 - Rute produk (semua di bawah layout `routes/app/layout.tsx`, butuh login):
   - `/app` (Kamera, `routes/app/home.tsx`): daftar kamera CCTV NYATA dari `GET /api/app/cctv` (semua peran yang login; tanpa URL). Tidak ada menu CCTV terpisah.
   - `/app/kamera/:id` (`kamera.tsx`): status kamera (id = id CCTV); khusus super-admin: snapshot, periksa ulang, "Jadikan gambar acuan" (`POST/GET /api/app/cctv/:id/acuan`), panel live deteksi (`app/components/live/*`), atur penanda (`POST .../periksa` dan `GET .../snapshot` tetap super-admin saja). Komponen bersama di `app/components/cctv/KameraCctvUi.tsx`, hook `app/lib/cctv/pakai-daftar.ts`.

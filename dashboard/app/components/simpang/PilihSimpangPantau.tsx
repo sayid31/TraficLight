@@ -15,12 +15,18 @@ import { FiAlertTriangle, FiMonitor } from 'react-icons/fi';
 import { Link } from 'react-router';
 import { apiSimpang, labelArah, type Simpang, teksGalat } from '~/lib/simpang/api';
 import { tampilkanFilterDaerah } from '~/lib/simpang/layar';
+import {
+  berjalanOtomatis,
+  teksStatusPantau,
+  usePantauOtomatis,
+} from '~/lib/simpang/pantau-otomatis';
 
 /**
  * Pemilih simpang Layar pantau: kartu simpang saja (nama, daerah, arah, kamera hidup, tombol Pantau; seluruh kartu
  * bisa diklik). Filter daerah hanya tampil bila ada dua daerah atau lebih.
  */
 export function PilihSimpangPantau() {
+  const pantauOto = usePantauOtomatis();
   const [daerah, setDaerah] = useState<string | null>(null);
   const [data, setData] = useState<{ daerah: string[]; simpang: Simpang[] } | null>(null);
   const [galat, setGalat] = useState<string | null>(null);
@@ -120,6 +126,15 @@ export function PilihSimpangPantau() {
                     ))
                   )}
                 </Group>
+                {teksStatusPantau(pantauOto, s.id) && (
+                  <Badge
+                    w="fit-content"
+                    variant={berjalanOtomatis(pantauOto, s.id) ? 'light' : 'filled'}
+                    color={berjalanOtomatis(pantauOto, s.id) ? 'green' : 'orange'}
+                  >
+                    {teksStatusPantau(pantauOto, s.id)}
+                  </Badge>
+                )}
                 <Text size="xs" c="dimmed">
                   {s.kaki.length} kamera · {hidup} hidup{mati > 0 ? ` · ${mati} mati` : ''}
                 </Text>

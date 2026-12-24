@@ -3,8 +3,9 @@
  * status/mulai, `ganti` dan henti milik orang lain hanya super-admin), pemetaan kode galat ke status HTTP,
  * `provider` hanya untuk super-admin, dan tanpa alamat CCTV di respons.
  */
-import { afterAll, afterEach, describe, expect, test } from 'bun:test';
+import { afterAll, afterEach, describe, expect, spyOn, test } from 'bun:test';
 import { gantiKoleksiApi, statusGalatLive } from '../server/api/live-simpang';
+import { pantauOtomatis } from '../server/deteksi/koleksi-bawaan';
 import type { KoleksiLive, StatusKoleksi } from '../server/deteksi/koleksi-live';
 import { GalatLive, type KonteksLive } from '../server/deteksi/pengelola';
 import { panggilJson, siapkanPengguna } from './helpers/cctv-simpang';
@@ -133,6 +134,47 @@ describe('API live simpang', () => {
     await panggilJson('POST', '/live-simpang/cacaban', u1.cookie, {});
     expect((await panggilJson('DELETE', '/live-simpang/cacaban', s.cookie)).status).toBe(200);
     expect(palsu.aktif).toBeNull();
+  });
+
+  test('GET /pantau-otomatis: 401 tanpa sesi; respons hanya status tanpa URL', async () => {
+    expect((await panggilJson('GET', '/live-simpang/pantau-otomatis')).status).toBe(401);
+    const u = await siap.pengguna('user');
+    const r = await panggilJson('GET', '/live-simpang/pantau-otomatis', u.cookie);
+    expect(r.status).toBe(200);
+    expect(r.json).toEqual({ aktif: false, simpang: {} }); // env tes mematikan
+    expect(r.teks).not.toMatch(/https?:\/\/|rtsp:/i);
+  });
+
+  test('DELETE menjeda pemantauan otomatis SEBELUM henti; dibatalkan bila henti gagal', async () => {
+    const u = await siap.pengguna('user');
+    const urutan: string[] = [];
+    const po = pantauOtomatis();
+    const s1 = spyOn(po, 'tundaManual').mockImplementation((id: string) => {
+      urutan.push(`tunda:${id}`);
+    });
+    const s2 = spyOn(po, 'batalTundaManual').mockImplementation((id: string) => {
+      urutan.push(`batal:${id}`);
+    });
+    try {
+      await panggilJson('POST', '/live-simpang/cacaban', u.cookie, {});
+      const asli = palsu.henti.bind(palsu);
+      palsu.henti = async (id?: string) => {
+        urutan.push('henti');
+        return asli(id);
+      };
+      expect((await panggilJson('DELETE', '/live-simpang/cacaban', u.cookie)).status).toBe(200);
+      expect(urutan).toEqual(['tunda:cacaban', 'henti']);
+      urutan.length = 0;
+      await panggilJson('POST', '/live-simpang/cacaban', u.cookie, {});
+      palsu.henti = async () => {
+        throw new GalatLive('LIVE_GALAT', 'gagal');
+      };
+      expect((await panggilJson('DELETE', '/live-simpang/cacaban', u.cookie)).status).toBe(409);
+      expect(urutan).toEqual(['tunda:cacaban', 'batal:cacaban']);
+    } finally {
+      s1.mockRestore();
+      s2.mockRestore();
+    }
   });
 
   test('pemetaan kode galat', () => {

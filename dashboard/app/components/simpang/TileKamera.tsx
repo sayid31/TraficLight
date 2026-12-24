@@ -85,6 +85,7 @@ export function TileKamera({
   cat = false,
   labelJenis = false,
   liveAktif,
+  teksNonaktif,
   mse,
   alasanJpeg,
 }: {
@@ -98,6 +99,8 @@ export function TileKamera({
   cat?: boolean;
   labelJenis?: boolean;
   liveAktif: boolean;
+  /** Status pemantauan otomatis saat live tidak berjalan (mis. "Tidak berjalan: kapasitas penuh"); menggantikan "Live belum dimulai" dan lencana Basi. */
+  teksNonaktif?: string | null;
   /** Ada = tile ini memakai video langsung (MSE) dan menggantikan kanvas JPEG. */
   mse?: OpsiVideoMse;
   /** Tile ini seharusnya MSE tetapi jatuh ke JPEG: lencana kecil "JPEG" dengan alasannya. */
@@ -107,11 +110,11 @@ export function TileKamera({
   const st = t?.status;
   const fps = st && st.fps > 0 ? st.fps : (ringkas?.live.fps ?? 0);
   const galatKode = ringkas?.live.galatKode ?? (st?.keadaan === 'galat' ? st.galat?.kode : null);
-  const basi = ringkas?.basi ?? false;
+  const basi = (ringkas?.basi ?? false) && !(teksNonaktif && !liveAktif);
   const keadaan = st ? teksStatus(st.keadaan, st.percobaanSambung) : null;
   const ada = Boolean(t?.frame);
   const gambarBasi = ada && tileBasi(t?.terakhirMs ?? null, Date.now());
-  let pengganti = 'Live belum dimulai';
+  let pengganti = teksNonaktif ?? 'Live belum dimulai';
   if (liveAktif) pengganti = galatKode ? teksGalatLive(galatKode) : 'Menunggu gambar…';
   const pendek = !liveAktif;
   return (
