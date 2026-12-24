@@ -18,7 +18,11 @@ Bagian yang tidak berlaku dipindah ke "Arsip" di bagian bawah. Bila ragu, kode a
   untuk banyak penonton). Snapshot, gambar acuan, gambar latar (`server/cctv/latar.ts`,
   `POST/GET /api/app/cctv/:id/latar`, `storage/frame/<id>/latar.png`), dan penanda tetap khusus super-admin.
 - Aturan CCTV: hanya baca; tanpa video/segmen ke disk; alamat (URL) CCTV tidak boleh sampai ke browser, log, atau pesan
-  galat; satu simpang aktif pada satu waktu, maksimal 4 kamera (batas `DETEKSI_KAMERA_MAKS`; CPU 1 kamera); live satu
+  galat; simpang dijalankan otomatis saat server menyala selama kapasitas mesin cukup (minimal 3 deteksi/dtk per kamera;
+  simpang utuh atau tidak sama sekali; prioritas tetap: simpang yang sedang dibuka diutamakan, sisanya urutan tetap;
+  yang tidak muat berstatus "Tidak berjalan: kapasitas penuh"); maksimal 4 kamera per simpang (batas
+  `DETEKSI_KAMERA_MAKS`; CPU 1 kamera); pemantauan otomatis boleh dimatikan lewat env (nama persis: lihat plan
+  pantau-otomatis-adaptif); live satu
   kamera (halaman kamera, Latih/rekam) tetap berlaku di luar mode simpang; JANGAN melihat isi snapshot/frame CCTV di
   percakapan (hanya angka/status).
 - Rute produk (semua di bawah layout `routes/app/layout.tsx`, butuh login):
