@@ -72,5 +72,42 @@ Aturan usulan manajer (**menunggu konfirmasi pemilik**):
   tampilan belum diuji di browser/CCTV nyata.
 - Di CPU kapasitas hanya 1 kamera, jadi simpang 4 kaki tidak muat (butuh DML).
 
-## Hasil (diisi setelah dikerjakan)
-- (kosong)
+## Hasil L1 (24 Des 2026, cabang `fitur/pantau-otomatis-adaptif`, belum di-commit)
+Keputusan pemilik 24 Des (final): simpang utuh; prioritas tetap; minimal 3 deteksi/dtk/kamera, <3 selama 60 dtk =
+simpang berprioritas terendah dihentikan + jeda 10 menit; status "Tidak berjalan: kapasitas penuh"; env
+`DETEKSI_PANTAU_OTOMATIS` (bawaan aktif, hanya 0/false/off/no mematikan); "rekam" = angka ke DB, tanpa video ke disk;
+pengecualian simpang ditunda.
+- Penjadwal murni `dashboard/server/deteksi/penjadwal-pantau.ts` (`rencanaPantau`), supervisor
+  `dashboard/server/deteksi/pantau-otomatis.ts` (tick 30 dtk: nyalakan lewat `KoleksiLive.mulai` dengan aktor null,
+  jaga jangkar lewat `perpanjang`, hentikan bila lambat), singleton + `mulaiPantauOtomatis()` di `koleksi-bawaan.ts`,
+  dipanggil dari `server/prod.ts` dan `server/dev.ts`. Anggaran memakai `fpsTotal()`/`kameraMaks()` koleksi dan
+  `LANTAI_FPS_KAMERA` yang sudah ada.
+- Bayangan: koordinator mengikuti simpang aktif koleksi, jadi simpang yang dipantau otomatis ikut berbayangan tanpa
+  perubahan `koordinator.ts`.
+- API: `GET /api/app/live-simpang/pantau-otomatis`; henti manual (`DELETE`) menjeda simpang itu 10 menit supaya tidak
+  langsung dinyalakan lagi. UI: `pantau-simpang.tsx` (tombol Mulai diganti lencana "Dipantau otomatis", Hentikan
+  tetap), `PilihSimpangPantau.tsx` (lencana status), `TileKamera.tsx` (teks status menggantikan "Live belum dimulai"
+  dan lencana Basi saat tidak berjalan).
+- Tes: `dashboard/tests/deteksi/pantau-otomatis.test.ts` (19 tes sintetis; koleksi palsu). `tests/preload.ts` memaksa
+  `DETEKSI_PANTAU_OTOMATIS=0`, dan supervisor juga mati saat `NODE_ENV=test`.
+- Verifikasi: tes terarah (tests/deteksi, live-simpang-api, pantau-simpang-ssr, pantau-komponen-ssr, tile-simpang)
+  300 lulus 0 gagal; `tsc --noEmit` 0 galat; biome bersih pada berkas yang diubah.
+
+Batasan (jujur):
+- `KoleksiLive` masih SATU simpang aktif (`maksSimpang = 1`). Simpang lain yang sebenarnya muat anggaran tampil
+  "kapasitas penuh". Multi-simpang bersamaan dan bayangan multi-simpang belum dibuat.
+- Kamera putus: yang ada hanya sambung ulang per sesi kamera di `pengelola` plus tick supervisor yang menyalakan
+  ulang bila seluruh sesi berhenti (maks 30 dtk). Tidak dibangun mekanisme baru.
+- Simpang yang dibuka pengguna tetapi tidak muat tidak dijaga jangkar (berhenti sendiri bila tak ditonton).
+- Judul "Live berjalan/Live tidak berjalan" dan Layar pantau tidak diuji di browser; tidak ada tes UI baru.
+- `dashboard/CLAUDE.md` sudah diperbarui; syarat layanan pengelola CCTV belum diperiksa.
+
+Perbaikan review (24 Des): jeda diset SEBELUM henti (dibatalkan bila henti gagal); jeda henti manual 60 menit
+(`JEDA_HENTI_MANUAL_MS`); FPS terukur = minimum kamera, kamera fps 0 dihitung lambat setelah tenggang awal 30 dtk
+(`TENGGANG_AWAL_MS`); simpang yang live-nya aktif tidak ditandai "kapasitas penuh" (status mengikuti kenyataan) dan
+lencana oranye tidak tampil saat live aktif.
+Dampak: selama simpang dipantau otomatis, tugas berat yang butuh `adaLiveAktif` (pra-label, hitung, ganti model,
+simulasi) tertolak. Cara menjeda: tombol Hentikan (jeda 60 menit) atau env `DETEKSI_PANTAU_OTOMATIS=0`.
+
+Belum diuji: jalan nyata di CCTV/DML, uji manual 1 jam oleh pemilik (server menyala tanpa halaman dibuka; simpang
+berjalan, bayangan aktif; buka halaman hanya memasang video; matikan dengan env), beban 24 jam, tampilan browser.

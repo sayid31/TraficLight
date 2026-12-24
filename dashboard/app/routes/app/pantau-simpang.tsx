@@ -55,6 +55,11 @@ import {
   susunTileSeluler,
   teksGalatDari,
 } from '~/lib/simpang/layar';
+import {
+  berjalanOtomatis,
+  teksStatusPantau,
+  usePantauOtomatis,
+} from '~/lib/simpang/pantau-otomatis';
 import { gabungTileTingkat, type SumberTingkat } from '~/lib/simpang/tingkat-ui';
 import type { Route } from './+types/pantau-simpang';
 
@@ -149,6 +154,9 @@ function usePantauSimpang(id: string) {
 export default function LayarPantauSimpang({ loaderData }: Route.ComponentProps) {
   const { id, superAdmin } = loaderData;
   const { data, galat, live, segarkan, setelahMulai } = usePantauSimpang(id);
+  const pantauOto = usePantauOtomatis();
+  const otomatis = berjalanOtomatis(pantauOto, id);
+  const teksPantau = teksStatusPantau(pantauOto, id);
   const [sibuk, setSibuk] = useState<'mulai' | 'henti' | null>(null);
   const [kotak, setKotak] = useState(true);
   // Bawaan MATI; dibaca dari localStorage di efek (aman SSR: Mantine membaca setelah hidrasi).
@@ -360,6 +368,7 @@ export default function LayarPantauSimpang({ loaderData }: Route.ComponentProps)
             cat={cat}
             labelJenis={labelJenis}
             liveAktif={aktif}
+            teksNonaktif={teksPantau}
           />
         )}
         {urutSeluler.length === 0 && (
@@ -387,6 +396,7 @@ export default function LayarPantauSimpang({ loaderData }: Route.ComponentProps)
               cat={cat}
               labelJenis={labelJenis}
               liveAktif={aktif}
+              teksNonaktif={teksPantau}
             />
           </div>
         ))}
@@ -452,6 +462,11 @@ export default function LayarPantauSimpang({ loaderData }: Route.ComponentProps)
                   ? 'Simpang lain sedang dipantau'
                   : 'Live tidak berjalan'}
             </Badge>
+            {teksPantau && pantauOto?.aktif && (otomatis || !aktif) && (
+              <Badge color={otomatis ? 'green' : 'orange'} variant={otomatis ? 'light' : 'filled'}>
+                {teksPantau}
+              </Badge>
+            )}
             {aktif && data.live.fpsPerKamera !== null && (
               <Badge variant="outline" color={data.live.peringatanAnggaran ? 'orange' : 'gray'}>
                 Maks {data.live.fpsPerKamera} FPS/kamera
@@ -516,6 +531,16 @@ export default function LayarPantauSimpang({ loaderData }: Route.ComponentProps)
             >
               Hentikan live simpang
             </Button>
+          ) : otomatis ? (
+            <Tooltip
+              label="Simpang ini dinyalakan otomatis oleh server; tidak perlu menekan Mulai."
+              multiline
+              w={260}
+            >
+              <Badge color="green" variant="outline" size="lg">
+                Dipantau otomatis
+              </Badge>
+            </Tooltip>
           ) : lainAktif && superAdmin ? (
             <Button
               color="orange"

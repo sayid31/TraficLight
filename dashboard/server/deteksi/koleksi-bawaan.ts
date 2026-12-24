@@ -20,6 +20,7 @@ import { type DepKoleksi, KoleksiLive, type KonfigKoleksi, MSE_MAKS_BAWAAN } fro
 import { lepasKunciGrup } from './kunci-kamera';
 import { liveSatuAktif } from './live-aktif';
 import { providerDariEnv } from './mesin-ort';
+import { PantauOtomatis, pantauOtomatisAktif } from './pantau-otomatis';
 import { PengelolaLive } from './pengelola';
 import { buatDepBawaan, detektorUntuk, konfigDeteksi } from './pengelola-bawaan';
 
@@ -51,6 +52,7 @@ export function konfigKoleksi(): KonfigKoleksi {
 type G = typeof globalThis & {
   __koleksiLive?: KoleksiLive | null;
   __kolamDetektor?: KolamDetektor | null;
+  __pantauOtomatis?: PantauOtomatis | null;
   __pengelolaLive?: { aktif: { kameraId: string } | null; namaAktif: string | null } | null;
 };
 const g = globalThis as G;
@@ -128,6 +130,25 @@ export function buatDepKoleksi(): DepKoleksi {
 export function koleksiLive(): KoleksiLive {
   g.__koleksiLive ??= new KoleksiLive(buatDepKoleksi());
   return g.__koleksiLive;
+}
+
+/** Singleton supervisor pemantauan otomatis (`pantau-otomatis.ts`); mati bila `DETEKSI_PANTAU_OTOMATIS=0`. */
+export function pantauOtomatis(): PantauOtomatis {
+  g.__pantauOtomatis ??= new PantauOtomatis({
+    aktif: () => pantauOtomatisAktif() && process.env.NODE_ENV !== 'test',
+    daftarSimpang: () => repoSimpang().daftar(),
+    koleksi: koleksiLive,
+    log: (pesan, meta) => logger.info(meta ?? {}, pesan),
+  });
+  return g.__pantauOtomatis;
+}
+
+/** Dipanggil saat server menyala: mulai tick berkala (tidak melakukan apa pun bila dimatikan env / mode test). */
+export function mulaiPantauOtomatis(): boolean {
+  const p = pantauOtomatis();
+  if (!p.ringkasan().aktif) return false;
+  p.mulaiBerkala();
+  return true;
 }
 
 /** Untuk tes: ganti (atau kosongkan dengan null) singleton. */

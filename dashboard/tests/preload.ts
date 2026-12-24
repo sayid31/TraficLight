@@ -13,6 +13,8 @@ process.env.NODE_ENV = 'test';
 // Tes tidak boleh memakai kunci/kredensial dev: nilai tetap dan palsu.
 process.env.BETTER_AUTH_SECRET ||= 'rahasia-hanya-untuk-tes-0123456789abcdef';
 process.env.BETTER_AUTH_URL ||= 'http://localhost:3005';
+// Tes tidak boleh menyalakan deteksi nyata/menghubungi CCTV: pemantauan otomatis dimatikan.
+process.env.DETEKSI_PANTAU_OTOMATIS = '0';
 
 const dir = mkdtempSync(path.join(tmpdir(), 'dashboard-test-'));
 process.env.DATABASE_FILE = path.join(dir, 'tes.db');

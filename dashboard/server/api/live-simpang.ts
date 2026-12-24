@@ -10,7 +10,7 @@
  */
 import { Elysia } from 'elysia';
 import { konteksDari } from '../deteksi/gerbang-live';
-import { koleksiLive } from '../deteksi/koleksi-bawaan';
+import { koleksiLive, pantauOtomatis } from '../deteksi/koleksi-bawaan';
 import type { KoleksiLive } from '../deteksi/koleksi-live';
 import { GalatLive } from '../deteksi/pengelola';
 import { resolveActor } from '../guard';
@@ -71,6 +71,7 @@ export const liveSimpangApi = new Elysia({ prefix: '/live-simpang' })
     k.perpanjang();
     return denganIzin(k, actor as NonNullable<typeof actor>);
   })
+  .get('/pantau-otomatis', () => pantauOtomatis().ringkasan())
   .post('/:simpangId', async ({ actor, params, body, request, status }) => {
     const a = actor as NonNullable<typeof actor>;
     const b = (body ?? {}) as Record<string, unknown>;
@@ -104,10 +105,13 @@ export const liveSimpangApi = new Elysia({ prefix: '/live-simpang' })
           'Hanya pengelola (super-admin) atau yang memulai yang boleh menghentikan live simpang.',
         code: 'FORBIDDEN',
       });
+    // Jeda DULU: supervisor tidak boleh menyalakan lagi selagi proses henti berjalan; dibatalkan bila henti gagal.
+    pantauOtomatis().tundaManual(params.simpangId);
     try {
       await k.henti(params.simpangId);
       return { ok: true };
     } catch (e) {
+      pantauOtomatis().batalTundaManual(params.simpangId);
       return keGalat(e, status as Jawab);
     }
   });

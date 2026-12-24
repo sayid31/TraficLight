@@ -24,7 +24,7 @@ import { newRequestId } from './api-error';
 import { registerBundledChangelog } from './changelog';
 import { isDemoBuild } from './demo-build';
 import { type DataWsLive, JALUR_WS_LIVE, upgradeBun, websocketBun } from './deteksi/gerbang-live';
-import { koleksiLive } from './deteksi/koleksi-bawaan';
+import { koleksiLive, mulaiPantauOtomatis } from './deteksi/koleksi-bawaan';
 import { pengelolaLive } from './deteksi/pengelola-bawaan';
 import { env, listenUrl } from './env';
 import { errorResponse } from './error-page';
@@ -119,6 +119,8 @@ const server = Bun.serve<DataWsLive>({
 });
 
 mulaiPembersihLatih();
+// Pemantauan otomatis adaptif: simpang yang muat kapasitas langsung dideteksi (DETEKSI_PANTAU_OTOMATIS=0 mematikan).
+mulaiPantauOtomatis();
 // Sisa tulis atomik log hitung manual (`latih/gt/**/*.tmp`) dari proses sebelumnya.
 try {
   const n = sapuSisaGt(dirLatih());
