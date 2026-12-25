@@ -16,6 +16,7 @@ import { LencanaTingkat } from '~/components/simpang/LencanaTingkat';
 import { Lampu, Lencana, TATA, WARNA } from '~/components/simulasi/DiagramSimpang';
 import {
   type BayanganPantau,
+  batangTekanan,
   type KakiBayangan,
   NAMA_MODE,
   sisaLokal,
@@ -118,6 +119,69 @@ function DiagramLampu({ b, lewat }: { b: BayanganPantau; lewat: number }) {
         );
       })}
     </svg>
+  );
+}
+
+/**
+ * L3: mode (Max Pressure / Timer + alasan timer), fase hijau sekarang, "Dipilih karena ..." dari perpindahan terakhir,
+ * dan batang tekanan per kaki (= antrean model, kendaraan). Hanya data dari potret bayangan.
+ */
+export function AlasanPilihan({ b }: { b: BayanganPantau }) {
+  const batang = batangTekanan(b.kaki.filter((k) => k.arah in TATA));
+  const hijau = b.faseArah ? (NAMA_ARAH[b.faseArah] ?? b.faseArah) : null;
+  return (
+    <Stack gap={4} data-testid="alasan-pilihan">
+      <Text size="sm">
+        Mode: <b>{b.mode ? NAMA_MODE[b.mode] : '-'}</b>
+        {b.mode === 'timer' && b.spanduk ? ` (${b.spanduk.replace(/^Mode timer: /, '')})` : ''}
+      </Text>
+      <Text size="sm">
+        Hijau sekarang: <b>{hijau ?? '-'}</b>
+        {b.tahap && b.tahap !== 'hijau'
+          ? ` (${b.tahap === 'kuning' ? 'kuning' : 'semua merah'})`
+          : ''}
+      </Text>
+      <Text size="sm" data-testid="dipilih-karena">
+        {b.pilihan
+          ? `Dipilih karena ${b.pilihan.teks}`
+          : 'Belum ada pergantian fase sejak simulasi dimulai.'}
+      </Text>
+      {batang.length > 0 && (
+        <Stack gap={2} aria-label="Tekanan per kaki (kendaraan)">
+          <Text size="xs" c="dimmed">
+            Tekanan per kaki (antrean model, kendaraan)
+          </Text>
+          {batang.map((t) => (
+            <Group key={t.arah} gap="xs" wrap="nowrap" data-tekanan={t.arah}>
+              <Text size="xs" w={52}>
+                {NAMA_ARAH[t.arah] ?? t.arah}
+              </Text>
+              <div
+                aria-hidden
+                style={{
+                  flex: 1,
+                  height: 8,
+                  borderRadius: 4,
+                  background: 'var(--mantine-color-default-hover)',
+                }}
+              >
+                <div
+                  style={{
+                    width: `${t.persen}%`,
+                    height: '100%',
+                    borderRadius: 4,
+                    background: t.hijau ? WARNA.hijau : 'var(--mantine-color-dimmed)',
+                  }}
+                />
+              </div>
+              <Text size="xs" w={52} ta="right">
+                {teksAntrean(t.nilai)}
+              </Text>
+            </Group>
+          ))}
+        </Stack>
+      )}
+    </Stack>
   );
 }
 
@@ -250,6 +314,7 @@ export function PanelLampuBayangan({
             </Alert>
           )}
           <DiagramLampu b={b} lewat={lewat} />
+          <AlasanPilihan b={b} />
           {tile && (
             <Stack gap={2} data-testid="tingkat-kartu">
               {b.kaki.map((k) => (

@@ -9,6 +9,7 @@ import {
   type MesinBayangan,
   type ModeBayangan,
   type ParamBayangan,
+  type Perpindahan,
   rencanaTimer,
   type StatusKamera,
   type Tahap,
@@ -78,6 +79,8 @@ export interface BayanganPantau {
     pulihS: number;
   } | null;
   keputusan: { detik: number; teks: string } | null;
+  /** Pilihan fase terakhir (perpindahan terakhir) beserta alasannya; opsional (klien lama mengabaikan). */
+  pilihan?: { detik: number; dari: string; ke: string; mode: ModeBayangan; teks: string } | null;
   riwayat: Array<{
     detik: number;
     arah: string;
@@ -107,6 +110,7 @@ export function bayanganMati(alasan: string): BayanganPantau {
     catatan: [],
     param: null,
     keputusan: null,
+    pilihan: null,
     riwayat: [],
     kaki: [],
   };
@@ -134,6 +138,17 @@ export function teksAlasanPindah(a: AlasanPindah, arah: string[]): string {
   if (a.jenis === 'merah_maks')
     return `merah terlama (${namaArah(arah[a.kaki])} hampir melewati batas)`;
   return teksKeputusan(a.keputusan, arah);
+}
+
+/**
+ * Alasan pilihan fase satu kalimat dari satu perpindahan (dipakai log keputusan dan kartu Lampu), mis.
+ * "Selatan dipilih setelah Timur: Max Pressure: Timur 1 vs terbesar Barat 7 kend, ...". Di mode timer ditambah
+ * alasan timer (spanduk) bila diberikan.
+ */
+export function pilihanTeks(p: Perpindahan, arah: string[], spanduk: string | null): string {
+  const n = (i: number) => namaArah(arah[i]);
+  const dasar = `${n((p.fase + 1) % arah.length)} dipilih setelah ${n(p.fase)}: ${teksAlasanPindah(p.alasan, arah)}`;
+  return p.algoritma === 'waktu-tetap' && spanduk ? `${dasar}. ${spanduk}` : dasar;
 }
 
 export interface KakiMasukan {
@@ -200,6 +215,19 @@ function alasanKaki(k: KakiMasukan, putusS: number): string | null {
   return null;
 }
 
+function pilihanTerakhir(m: MesinBayangan, arah: string[]): BayanganPantau['pilihan'] {
+  const p = m.riwayat[m.riwayat.length - 1];
+  if (!p) return null;
+  return {
+    detik: p.detik,
+    dari: arah[p.fase] ?? '?',
+    ke: arah[(p.fase + 1) % arah.length] ?? '?',
+    mode: p.algoritma === 'max-pressure' ? 'max-pressure' : 'timer',
+    // Alasan timer (kamera putus, dst.) tampil terpisah di spanduk kartu; di sini hanya alasan perpindahan.
+    teks: pilihanTeks(p, arah, null),
+  };
+}
+
 export function susunBayangan(
   m: MesinBayangan,
   kaki: KakiMasukan[],
@@ -237,6 +265,7 @@ export function susunBayangan(
       pulihS: p.pulihS,
     },
     keputusan: kep ? { detik: kep.detik, teks: teksKeputusan(kep.keputusan, arah) } : null,
+    pilihan: pilihanTerakhir(m, arah),
     riwayat: m.riwayat
       .slice(-10)
       .reverse()

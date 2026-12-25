@@ -7,8 +7,10 @@ import { Elysia } from 'elysia';
 import { HARI_POLA_SAH, polaCache } from '../analisis/muat-pola';
 import { AUDIT_ACTIONS, audit } from '../audit';
 import { koordinatorBayangan } from '../bayangan';
-import { type BayanganPantau, bayanganMati } from '../bayangan/kontrak';
+import { type BayanganPantau, bayanganMati, LABEL_SIMULASI } from '../bayangan/kontrak';
 import type { KoordinatorBayangan } from '../bayangan/koordinator';
+import { keCsv, ringkas } from '../bayangan/log-keputusan';
+import { BATAS_BACA_MAKS, bacaKeputusan, bacaUntukRingkasan } from '../bayangan/log-penyimpanan';
 import { layananCctv } from '../cctv/layanan';
 import type { StatusKoleksi } from '../deteksi/koleksi-live';
 import { resolveActor } from '../guard';
@@ -47,6 +49,21 @@ function potretBayangan(simpangId: string): BayanganPantau {
     logger.error({ galat: e instanceof Error ? e.name : 'galat' }, 'bayangan: potret gagal');
     return bayanganMati('Lampu simulasi tidak tersedia saat ini.');
   }
+}
+
+/** Waktu query: epoch ms atau tanggal ISO. Bawaan: 24 jam terakhir. Tidak sah / dari > sampai = DATA_TIDAK_VALID (400). */
+function rentangLog(dariQ: unknown, sampaiQ: unknown, sekarang = Date.now()) {
+  const baca = (v: unknown, bawaan: number): number => {
+    if (v === undefined || v === '') return bawaan;
+    const s = String(v);
+    const n = /^\d{1,15}$/.test(s) ? Number(s) : Date.parse(s);
+    if (!Number.isFinite(n)) throw new GalatSimpang('DATA_TIDAK_VALID');
+    return n;
+  };
+  const sampai = baca(sampaiQ, sekarang);
+  const dari = baca(dariQ, sampai - 24 * 3600_000);
+  if (dari > sampai) throw new GalatSimpang('DATA_TIDAK_VALID');
+  return { dari, sampai };
 }
 
 type Jawab = (kode: number, isi: { error: string; code: string }) => unknown;
@@ -138,6 +155,58 @@ export const simpangApi = new Elysia({ prefix: '/simpang' })
       );
       // S7: lampu bayangan (simulasi), tidak di-cache: potret jam server terbaru tiap permintaan.
       return { ...ringkasan, bayangan: potretBayangan(s.id) };
+    } catch (e) {
+      return keGalat(e, status as Jawab);
+    }
+  })
+  .get('/:id/bayangan/keputusan/ringkasan', ({ params, query, status }) => {
+    // L2: ringkasan log keputusan bayangan (jumlah, persen waktu per mode, distribusi fase). Tanpa URL kamera.
+    try {
+      const s = repoSimpang().ambil(idSimpang(params.id));
+      if (!s) throw new GalatSimpang('SIMPANG_TIDAK_ADA');
+      const { dari, sampai } = rentangLog(query.dari, query.sampai);
+      return {
+        simpangId: s.id,
+        dari,
+        sampai,
+        satuan: 'kendaraan',
+        ...ringkas(bacaUntukRingkasan(s.id, dari, sampai)),
+      };
+    } catch (e) {
+      return keGalat(e, status as Jawab);
+    }
+  })
+  .get('/:id/bayangan/keputusan', ({ params, query, status }) => {
+    // L2: log keputusan bayangan (simulasi), json atau csv. Maks 5000 baris (yang terbaru). Tanpa URL kamera.
+    try {
+      const s = repoSimpang().ambil(idSimpang(params.id));
+      if (!s) throw new GalatSimpang('SIMPANG_TIDAK_ADA');
+      const { dari, sampai } = rentangLog(query.dari, query.sampai);
+      const batasMentah = query.batas === undefined ? '500' : String(query.batas);
+      if (!/^\d{1,5}$/.test(batasMentah) || Number(batasMentah) < 1)
+        throw new GalatSimpang('DATA_TIDAK_VALID');
+      const batas = Math.min(BATAS_BACA_MAKS, Number(batasMentah));
+      const format = query.format === undefined ? 'json' : String(query.format);
+      if (format !== 'json' && format !== 'csv') throw new GalatSimpang('DATA_TIDAK_VALID');
+      const baris = bacaKeputusan(s.id, dari, sampai, batas);
+      if (format === 'csv')
+        return new Response(keCsv(baris), {
+          headers: {
+            'content-type': 'text/csv; charset=utf-8',
+            'content-disposition': `attachment; filename="keputusan-bayangan-${s.id}.csv"`,
+            'cache-control': 'no-store',
+          },
+        });
+      return {
+        simpangId: s.id,
+        label: LABEL_SIMULASI,
+        satuan: 'kendaraan',
+        dari,
+        sampai,
+        batas,
+        jumlah: baris.length,
+        keputusan: baris,
+      };
     } catch (e) {
       return keGalat(e, status as Jawab);
     }

@@ -52,6 +52,8 @@ export interface BayanganPantau {
     pulihS: number;
   } | null;
   keputusan: { detik: number; teks: string } | null;
+  /** Pilihan fase terakhir + alasan (opsional: server lama tidak mengirim). */
+  pilihan?: { detik: number; dari: string; ke: string; mode: ModeBayangan; teks: string } | null;
   riwayat: Array<{
     detik: number;
     arah: string;
@@ -110,6 +112,27 @@ export function teksHitungMundurPendek(min: number, maks: number, hijau = false)
 
 export function teksDatang(v: number | null): string {
   return v === null ? '—' : `${fmt1.format(v)} kend/mnt`;
+}
+
+export interface BatangTekanan {
+  arah: string;
+  nilai: number;
+  /** Lebar batang 0-100 (relatif terhadap tekanan terbesar; 0 bila semua kosong). */
+  persen: number;
+  hijau: boolean;
+}
+
+/** Tekanan per kaki (= antrean model, kendaraan) untuk batang di kartu Lampu. */
+export function batangTekanan(
+  kaki: Array<Pick<KakiBayangan, 'arah' | 'antreanModel' | 'lampu'>>,
+): BatangTekanan[] {
+  const maks = Math.max(0, ...kaki.map((k) => k.antreanModel));
+  return kaki.map((k) => ({
+    arah: k.arah,
+    nilai: k.antreanModel,
+    persen: maks > 0 ? Math.round((Math.max(0, k.antreanModel) / maks) * 100) : 0,
+    hijau: k.lampu !== 'merah',
+  }));
 }
 
 export function teksAntrean(v: number): string {
