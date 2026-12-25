@@ -7,13 +7,14 @@
  *    melebihi `kameraMaks`. Tidak ada simpang yang jalan sebagian.
  *  - Prioritas tetap: simpang yang sedang dibuka/berjalan (`dibuka`) lebih dulu, sisanya menurut `urutan`
  *    (paling awal terdaftar). Hasil hanya bergantung pada masukan, jadi tidak ada menyala-mati bergantian.
- *  - Terukur di bawah lantai selama `BATAS_RENDAH_MS` (60 dtk): simpang berprioritas terendah yang berjalan
- *    dihentikan dan tidak dicoba lagi selama `JEDA_ULANG_MS` (10 menit).
+ *  - Terukur di bawah lantai terus-menerus selama `BATAS_RENDAH_MS` (180 dtk; hitungan baru mulai setelah masa
+ *    tenggang warm-up, lihat `pantau-otomatis.ts`): simpang berprioritas terendah yang berjalan dihentikan dan tidak
+ *    dicoba lagi selama `JEDA_ULANG_MS` (5 menit). Sebelum itu hanya status "lambat" di UI.
  */
 import { LANTAI_FPS_KAMERA } from './koleksi-live';
 
-export const BATAS_RENDAH_MS = 60_000;
-export const JEDA_ULANG_MS = 600_000;
+export const BATAS_RENDAH_MS = 180_000;
+export const JEDA_ULANG_MS = 300_000;
 
 export interface SimpangPantau {
   id: string;
@@ -91,7 +92,7 @@ export function rencanaPantau(m: MasukanRencana): HasilRencana {
     jalan.push(s.id);
     status.set(s.id, 'berjalan');
   }
-  // Terukur rendah >= 60 dtk: hentikan simpang berprioritas TERENDAH yang berjalan, tunda 10 menit.
+  // Terukur rendah >= 180 dtk: hentikan simpang berprioritas TERENDAH yang berjalan, tunda 5 menit.
   const hentikan: string[] = [];
   const rendah = jalan.some((id) => {
     const t = m.terukur.get(id);

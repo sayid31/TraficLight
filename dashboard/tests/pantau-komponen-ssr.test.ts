@@ -10,6 +10,7 @@ import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
 import { MemoryRouter } from 'react-router';
 import { PolaSimpang } from '../app/components/analisis/PolaSimpang';
+import { AksiLiveSimpang } from '../app/components/simpang/AksiLiveSimpang';
 import { IsiDrawerKaki } from '../app/components/simpang/DrawerKaki';
 import { PanelLampuBayangan } from '../app/components/simpang/PanelLampuBayangan';
 import { FooterCatatan } from '../app/components/simpang/PanelRingkasan';
@@ -17,6 +18,7 @@ import { PilihSimpangPantau } from '../app/components/simpang/PilihSimpangPantau
 import { TileKamera } from '../app/components/simpang/TileKamera';
 import type { RingkasanKakiPantau } from '../app/lib/simpang/api';
 import type { BayanganPantau } from '../app/lib/simpang/bayangan';
+import type { RingkasanPantauOtomatis } from '../app/lib/simpang/pantau-otomatis';
 
 const bungkus = (el: React.ReactElement) =>
   renderToString(createElement(MantineProvider, null, createElement(MemoryRouter, null, el)));
@@ -227,6 +229,117 @@ describe('SSR komponen Layar pantau Tahap 1', () => {
     );
     expect(mati).toContain('Live belum dimulai');
     expect(mati).not.toContain('Video langsung kamera');
+  });
+
+  test('AksiLiveSimpang: tombol "Mulai live simpang" hanya saat pemantauan otomatis mati', () => {
+    const tampil = (pantau: RingkasanPantauOtomatis | null, aktif = false) =>
+      bungkus(
+        createElement(AksiLiveSimpang, {
+          simpangId: 'a',
+          pantau,
+          aktif,
+          bolehHenti: true,
+          lainAktif: false,
+          superAdmin: false,
+          sibuk: null,
+          onHenti: () => {},
+          onMulai: () => {},
+          onGanti: () => {},
+          onLanjutkan: () => {},
+        }),
+      );
+    const dasar = { lambat: [], jeda: {} };
+    for (const s of ['berjalan', 'tunda', 'kapasitas-penuh'] as const)
+      expect(tampil({ aktif: true, simpang: { a: s }, ...dasar })).not.toContain(
+        'Mulai live simpang',
+      );
+    expect(tampil({ aktif: true, simpang: {}, ...dasar })).not.toContain('Mulai live simpang');
+    expect(tampil(null)).not.toContain('Mulai live simpang'); // belum diketahui: jangan berkedip
+    expect(tampil({ aktif: false, simpang: {}, ...dasar })).toContain('Mulai live simpang');
+  });
+
+  test('AksiLiveSimpang: jalur buntu = tombol kecil "Coba nyalakan" dengan teks bantu; normal tanpa tombol', () => {
+    const tampil = (pantau: RingkasanPantauOtomatis | null, aktif = false, lainAktif = false) =>
+      bungkus(
+        createElement(AksiLiveSimpang, {
+          simpangId: 'a',
+          pantau,
+          aktif,
+          bolehHenti: true,
+          lainAktif,
+          superAdmin: false,
+          sibuk: null,
+          onHenti: () => {},
+          onMulai: () => {},
+          onGanti: () => {},
+          onLanjutkan: () => {},
+        }),
+      );
+    const dasar = { lambat: [], jeda: {} };
+    const hidup = (simpang: RingkasanPantauOtomatis['simpang']) => ({
+      aktif: true,
+      simpang,
+      ...dasar,
+    });
+    const penuh = tampil(hidup({ a: 'kapasitas-penuh' }));
+    expect(penuh).toContain('Coba nyalakan');
+    expect(penuh).toContain('Kapasitas penuh');
+    expect(tampil(hidup({ a: 'berjalan' }))).toContain('mencoba lagi tiap 30 detik');
+    expect(tampil(hidup({}))).toContain('Coba nyalakan');
+    const belum = tampil(null);
+    expect(belum).toContain('Coba nyalakan');
+    expect(belum).toContain('belum dimuat');
+    // Normal: berjalan dan live aktif, atau dijeda (Lanjutkan), atau tanpa kamera: tidak ada "Coba nyalakan".
+    expect(tampil(hidup({ a: 'berjalan' }), true)).not.toContain('Coba nyalakan');
+    expect(tampil(hidup({ a: 'tunda' }))).not.toContain('Coba nyalakan');
+    expect(tampil(hidup({ a: 'tanpa-kamera' }))).not.toContain('Coba nyalakan');
+    for (const h of [penuh, belum]) expect(h).not.toContain('Mulai live simpang');
+  });
+
+  test('AksiLiveSimpang: Lanjutkan nonaktif bila simpang lain aktif dan bukan super-admin', () => {
+    const tampil = (superAdmin: boolean) =>
+      bungkus(
+        createElement(AksiLiveSimpang, {
+          simpangId: 'a',
+          pantau: { aktif: true, simpang: { a: 'tunda' }, lambat: [], jeda: {} },
+          aktif: false,
+          bolehHenti: false,
+          lainAktif: true,
+          superAdmin,
+          sibuk: null,
+          onHenti: () => {},
+          onMulai: () => {},
+          onGanti: () => {},
+          onLanjutkan: () => {},
+        }),
+      );
+    expect(tampil(false)).toContain('disabled');
+    expect(tampil(true)).not.toContain('disabled');
+  });
+
+  test('AksiLiveSimpang: "Lanjutkan" hanya saat dijeda dan pemantauan otomatis hidup', () => {
+    const tampil = (pantau: RingkasanPantauOtomatis) =>
+      bungkus(
+        createElement(AksiLiveSimpang, {
+          simpangId: 'a',
+          pantau,
+          aktif: false,
+          bolehHenti: false,
+          lainAktif: false,
+          superAdmin: false,
+          sibuk: null,
+          onHenti: () => {},
+          onMulai: () => {},
+          onGanti: () => {},
+          onLanjutkan: () => {},
+        }),
+      );
+    const dasar = { lambat: [], jeda: {} };
+    expect(tampil({ aktif: true, simpang: { a: 'tunda' }, ...dasar })).toContain('Lanjutkan');
+    expect(tampil({ aktif: true, simpang: { a: 'berjalan' }, ...dasar })).not.toContain(
+      'Lanjutkan',
+    );
+    expect(tampil({ aktif: false, simpang: {}, ...dasar })).not.toContain('Lanjutkan');
   });
 
   test('PilihSimpangPantau: tanpa tab, filter daerah tersembunyi saat belum ada data daerah', () => {

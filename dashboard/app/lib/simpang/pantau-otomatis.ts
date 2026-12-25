@@ -10,9 +10,18 @@ export interface RingkasanPantauOtomatis {
   /** false = dimatikan lewat env. */
   aktif: boolean;
   simpang: Record<string, StatusPantauKlien>;
+  /** Simpang berjalan yang FPS-nya di bawah lantai (hanya peringatan). */
+  lambat?: string[];
+  /** Simpang yang dijeda: alasan dan sisa detik. */
+  jeda?: Record<string, { alasan: 'manual' | 'fps-rendah'; sisaDetik: number }>;
 }
 
 export const JEDA_POLL_PANTAU_MS = 15_000;
+
+/** Sisa jeda untuk teks: "5 menit" / "40 detik". */
+export function teksSisaJeda(detik: number): string {
+  return detik >= 60 ? `${Math.ceil(detik / 60)} menit` : `${Math.max(1, Math.ceil(detik))} detik`;
+}
 
 /** Teks status jujur untuk UI (bukan "BASI"); null = tidak ada yang perlu ditampilkan. */
 export function teksStatusPantau(
@@ -22,9 +31,17 @@ export function teksStatusPantau(
   if (!r) return null;
   if (!r.aktif) return 'Pemantauan otomatis dimatikan';
   const s = r.simpang[simpangId];
-  if (s === 'berjalan') return 'Dipantau otomatis';
+  if (s === 'berjalan')
+    return r.lambat?.includes(simpangId)
+      ? 'Dipantau otomatis (lambat: FPS di bawah 3)'
+      : 'Dipantau otomatis';
   if (s === 'kapasitas-penuh') return 'Tidak berjalan: kapasitas penuh';
-  if (s === 'tunda') return 'Dijeda sementara';
+  if (s === 'tunda') {
+    const j = r.jeda?.[simpangId];
+    if (!j) return 'Dijeda sementara';
+    const alasan = j.alasan === 'manual' ? 'dihentikan manual' : 'FPS rendah';
+    return `Dijeda (${alasan}), sisa ${teksSisaJeda(j.sisaDetik)}`;
+  }
   return null;
 }
 
@@ -32,9 +49,20 @@ export function teksStatusPantau(
 export const berjalanOtomatis = (r: RingkasanPantauOtomatis | null, simpangId: string): boolean =>
   Boolean(r?.aktif && r.simpang[simpangId] === 'berjalan');
 
+/** Tombol "Mulai live simpang" hanya jalur manual: tampil HANYA bila pemantauan otomatis diketahui mati. */
+export const tampilkanTombolMulai = (r: RingkasanPantauOtomatis | null): boolean =>
+  r !== null && !r.aktif;
+
+/** Tombol "Lanjutkan": pemantauan otomatis hidup dan simpang ini sedang dijeda. */
+export const tampilkanTombolLanjutkan = (
+  r: RingkasanPantauOtomatis | null,
+  simpangId: string,
+): boolean => Boolean(r?.aktif && r.simpang[simpangId] === 'tunda');
+
 /** Poll ringan (hanya saat tab terlihat). Gagal = tetap nilai terakhir. */
-export function usePantauOtomatis(): RingkasanPantauOtomatis | null {
+export function usePantauOtomatis(pemicu = 0): RingkasanPantauOtomatis | null {
   const [r, setR] = useState<RingkasanPantauOtomatis | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `pemicu` sengaja memicu ambil ulang segera
   useEffect(() => {
     let batal = false;
     const ambil = async () => {
@@ -52,6 +80,6 @@ export function usePantauOtomatis(): RingkasanPantauOtomatis | null {
       batal = true;
       clearInterval(t);
     };
-  }, []);
+  }, [pemicu]); // pemicu berubah = ambil ulang segera (mis. setelah Lanjutkan)
   return r;
 }

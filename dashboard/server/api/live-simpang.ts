@@ -5,6 +5,8 @@
  *    menghentikan (super-admin atau pemulai; identitas pemulai tidak dikirim). POST mengembalikan bentuk yang sama.
  *  - `POST /live-simpang/:simpangId` body `{ ganti?: boolean, kameraIds?: string[] }`: mulai atau bergabung.
  *    `ganti: true` (mengganti simpang lain yang aktif) hanya untuk super-admin.
+ *  - `POST /live-simpang/:simpangId/lanjutkan`: batalkan jeda pemantauan otomatis simpang itu (409 `PANTAU_MATI` bila
+ *    pemantauan otomatis dimatikan, 409 `PANTAU_MENYALAKAN` bila server sedang menyalakan simpang).
  *  - `DELETE /live-simpang/:simpangId`: hentikan seluruh simpang. Hanya super-admin atau pengguna yang memulainya.
  * Galat `{ error, code }` tanpa alamat CCTV. Body `unknown`, validasi manual. `no-store`.
  */
@@ -27,6 +29,19 @@ export function statusGalatLive(kode: string): number {
   if (kode === 'MODEL_TIDAK_ADA') return 503;
   if (kode === 'SIMPANG_TANPA_KAMERA') return 422;
   return 409; // *_AKTIF, SESI_SIBUK, SERVER_SIBUK, KAMERA_SIBUK, BATAS_KAMERA
+}
+
+/**
+ * Supervisor sedang menyalakan simpang: rantai koleksi tersita (bisa sampai `LIVE_SIBUK` 120 dtk), jadi Mulai/Lanjutkan
+ * yang masuk akan menggantung di belakangnya. Jawab 409 yang jelas saja; sesi segera tampil lewat status.
+ */
+function tolakBilaPantauMenyalakan(status: Jawab) {
+  if (pantauOtomatis().sedangMenyalakan() === null) return null;
+  return status(409, {
+    error:
+      'Server sedang menyalakan live simpang secara otomatis. Tunggu sebentar, lalu muat ulang.',
+    code: 'PANTAU_MENYALAKAN',
+  });
 }
 
 function keGalat(e: unknown, status: Jawab) {
@@ -82,16 +97,37 @@ export const liveSimpangApi = new Elysia({ prefix: '/live-simpang' })
         error: 'Hanya pengelola (super-admin) yang boleh mengganti simpang yang sedang dipantau.',
         code: 'FORBIDDEN',
       });
+    const sibukPantau = tolakBilaPantauMenyalakan(status as Jawab);
+    if (sibukPantau) return sibukPantau;
     try {
       const k = koleksiApi();
       await k.mulai(params.simpangId, konteksDari(a, request.headers), {
         ganti: b.ganti,
         kameraIds: b.kameraIds,
       });
+      // Mulai manual yang BERHASIL membatalkan jeda (henti manual / FPS rendah); bila gagal jeda tetap.
+      pantauOtomatis().lanjutkan(params.simpangId);
       return denganIzin(k, a);
     } catch (e) {
       return keGalat(e, status as Jawab);
     }
+  })
+  .post('/:simpangId/lanjutkan', ({ params, status }) => {
+    const po = pantauOtomatis();
+    if (!po.ringkasan().aktif)
+      return status(409, {
+        error: 'Pemantauan otomatis sedang dimatikan; gunakan Mulai live simpang.',
+        code: 'PANTAU_MATI',
+      });
+    const sibukPantau = tolakBilaPantauMenyalakan(status as Jawab);
+    if (sibukPantau) return sibukPantau;
+    const ada = po.lanjutkan(params.simpangId);
+    if (ada) {
+      logger.info({ simpangId: params.simpangId }, 'live simpang: jeda dilanjutkan');
+      // Nyalakan segera (tanpa menunggu tick berikutnya); hasilnya terbaca dari status pantau-otomatis.
+      void po.tick();
+    }
+    return { ok: true, dilanjutkan: ada };
   })
   .delete('/:simpangId', async ({ actor, params, status }) => {
     const a = actor as NonNullable<typeof actor>;

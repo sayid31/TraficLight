@@ -93,6 +93,13 @@ export function buatApiLiveSimpang(f: Fetch = (i, o) => fetch(i, o)) {
         `/api/app/live-simpang/${enc(simpangId)}`,
         ganti ? { ganti: true } : {},
       ),
+    lanjutkan: (simpangId: string) =>
+      panggil<{ ok: true; dilanjutkan: boolean }>(
+        f,
+        'POST',
+        `/api/app/live-simpang/${enc(simpangId)}/lanjutkan`,
+        {},
+      ),
     henti: (simpangId: string) =>
       panggil<{ ok: true }>(f, 'DELETE', `/api/app/live-simpang/${enc(simpangId)}`),
   };
