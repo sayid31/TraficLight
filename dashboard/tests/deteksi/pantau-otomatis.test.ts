@@ -3,13 +3,17 @@
  * tanpa menghubungi CCTV.
  */
 import { describe, expect, test } from 'bun:test';
-import { teksStatusPantau } from '../../app/lib/simpang/pantau-otomatis';
+import {
+  type RingkasanPantauOtomatis,
+  teksStatusPantau,
+} from '../../app/lib/simpang/pantau-otomatis';
 import {
   type DepPantau,
   JEDA_HENTI_MANUAL_MS,
   type KoleksiPantau,
   PantauOtomatis,
   pantauOtomatisAktif,
+  TENGGANG_AWAL_MS,
 } from '../../server/deteksi/pantau-otomatis';
 import {
   BATAS_RENDAH_MS,
@@ -73,14 +77,14 @@ describe('rencanaPantau (murni)', () => {
     );
   });
 
-  test('rendah < 60 dtk: tetap jalan; >= 60 dtk: berprioritas terendah dihentikan + jeda 10 menit', () => {
+  test('rendah < 180 dtk: tetap jalan; >= 180 dtk: berprioritas terendah dihentikan + jeda 5 menit', () => {
     const simpang = [sp('a', 2, 0), sp('b', 2, 1)];
     const rendah = (detik: number) =>
       new Map([
         ['b', { fpsPerKamera: 2, rendahSejakMs: dasar.sekarang - detik * 1000 }],
         ['a', { fpsPerKamera: 2, rendahSejakMs: dasar.sekarang - detik * 1000 }],
       ]);
-    const awal = rencanaPantau({ ...dasar, simpang, terukur: rendah(59) });
+    const awal = rencanaPantau({ ...dasar, simpang, terukur: rendah(BATAS_RENDAH_MS / 1000 - 1) });
     expect(awal.hentikan).toEqual([]);
     expect(awal.jalan).toEqual(['a', 'b']);
     const r = rencanaPantau({ ...dasar, simpang, terukur: rendah(BATAS_RENDAH_MS / 1000) });
@@ -99,6 +103,21 @@ describe('rencanaPantau (murni)', () => {
     const r2 = rencanaPantau({ ...dasar, simpang, tunda, sekarang: dasar.sekarang + 1001 });
     expect(r2.jalan).toEqual(['a']);
     expect(r2.tundaBaru.size).toBe(0);
+  });
+
+  test('teks status: jeda menyebut alasan dan sisa waktu; lambat bertanda', () => {
+    const r: RingkasanPantauOtomatis = {
+      aktif: true,
+      simpang: { a: 'tunda', b: 'tunda', c: 'berjalan' },
+      lambat: ['c'],
+      jeda: {
+        a: { alasan: 'manual', sisaDetik: 3000 },
+        b: { alasan: 'fps-rendah', sisaDetik: 40 },
+      },
+    };
+    expect(teksStatusPantau(r, 'a')).toBe('Dijeda (dihentikan manual), sisa 50 menit');
+    expect(teksStatusPantau(r, 'b')).toBe('Dijeda (FPS rendah), sisa 40 detik');
+    expect(teksStatusPantau(r, 'c')).toContain('lambat');
   });
 
   test('teks status jujur, bukan BASI', () => {
@@ -250,24 +269,155 @@ describe('PantauOtomatis (supervisor)', () => {
     expect(t.pantau.ringkasan().simpang).toEqual({ a: 'kapasitas-penuh', b: 'kapasitas-penuh' });
   });
 
-  test('kecepatan terukur < 3 selama 60 dtk: dihentikan, tidak dicoba 10 menit', async () => {
+  /** Sesi a sudah berjalan, frame pertama masuk (fps 5), lalu tenggang warm-up dilewati dengan fps `fps`. */
+  async function lewatTenggang(t: ReturnType<typeof buat>, fps: number) {
+    await t.pantau.tick(); // mulai a
+    await t.pantau.tick(); // frame pertama terlihat
+    t.setFps(fps);
+    t.maju(TENGGANG_AWAL_MS + 1_000);
+    await t.pantau.tick(); // tenggang lewat: hitungan rendah mulai di sini
+  }
+
+  test('konstanta: tenggang 180 dtk, henti rendah 180 dtk, jeda ulang 5 menit', () => {
+    expect(TENGGANG_AWAL_MS).toBe(180_000);
+    expect(BATAS_RENDAH_MS).toBe(180_000);
+    expect(JEDA_ULANG_MS).toBe(300_000);
+  });
+
+  test('FPS rendah >= 180 dtk SETELAH tenggang: baru dihentikan; jeda 5 menit dengan alasan FPS rendah', async () => {
     const t = buat({ fpsTotal: 20, kameraMaks: 4 });
-    await t.pantau.tick();
-    t.setFps(1);
-    await t.pantau.tick(); // mulai menghitung rendah
-    t.maju(59_000);
+    await lewatTenggang(t, 1);
+    expect(t.pantau.ringkasan().lambat).toEqual(['a']); // hanya peringatan
+    t.maju(BATAS_RENDAH_MS - 1_000);
     await t.pantau.tick();
     expect(t.catatan.includes('henti:a')).toBe(false);
     t.maju(1_000);
     await t.pantau.tick();
     expect(t.catatan.at(-1)).toBe('henti:a');
-    expect(t.pantau.ringkasan().simpang.a).toBe('tunda');
+    const r = t.pantau.ringkasan();
+    expect(r.simpang.a).toBe('tunda');
+    expect(r.jeda.a).toEqual({ alasan: 'fps-rendah', sisaDetik: JEDA_ULANG_MS / 1000 });
     t.maju(60_000);
     t.setFps(5);
     await t.pantau.tick();
     // a masih dijeda: simpang berikutnya yang menyala (bukan bergantian kembali ke a)
     expect(t.catatan.filter((c) => c === 'mulai:a')).toHaveLength(1);
     expect(t.catatan.at(-1)).toBe('mulai:b');
+  });
+
+  test('warm-up lambat (FPS 0 lalu naik): tidak menghentikan', async () => {
+    const t = buat({ fpsTotal: 20, kameraMaks: 4 });
+    await t.pantau.tick(); // mulai a
+    t.setFps(0);
+    t.maju(150_000); // model masih dimuat: belum ada frame
+    await t.pantau.tick();
+    t.setFps(2); // frame pertama masuk, FPS masih naik
+    t.maju(30_000);
+    await t.pantau.tick();
+    t.maju(120_000);
+    await t.pantau.tick();
+    t.setFps(5);
+    t.maju(400_000);
+    await t.pantau.tick();
+    expect(t.catatan).not.toContain('henti:a');
+    expect(t.pantau.ringkasan().lambat).toEqual([]);
+  });
+
+  test('jalur penuh: warm-up lambat, lalu rendah terus > 180 dtk setelah tenggang -> henti', async () => {
+    const t = buat({ fpsTotal: 20, kameraMaks: 4 });
+    await t.pantau.tick(); // mulai a
+    t.setFps(0);
+    t.maju(100_000); // model dimuat
+    await t.pantau.tick();
+    t.setFps(2); // frame pertama masuk, FPS tetap rendah
+    t.maju(10_000);
+    await t.pantau.tick();
+    t.maju(TENGGANG_AWAL_MS - 10_000);
+    await t.pantau.tick();
+    expect(t.catatan).not.toContain('henti:a'); // masih tenggang
+    t.maju(20_000);
+    await t.pantau.tick(); // tenggang lewat: hitungan rendah mulai
+    t.maju(BATAS_RENDAH_MS - 1_000);
+    await t.pantau.tick();
+    expect(t.catatan).not.toContain('henti:a');
+    t.maju(1_000);
+    await t.pantau.tick();
+    expect(t.catatan).toContain('henti:a');
+  });
+
+  test('FPS rendah sebentar di atas tenggang lalu pulih: tidak menghentikan, hitungan direset', async () => {
+    const t = buat({ fpsTotal: 20, kameraMaks: 4 });
+    await lewatTenggang(t, 1);
+    t.maju(120_000);
+    await t.pantau.tick();
+    expect(t.pantau.ringkasan().lambat).toEqual(['a']);
+    t.setFps(5);
+    t.maju(10_000);
+    await t.pantau.tick(); // pulih: reset
+    expect(t.pantau.ringkasan().lambat).toEqual([]);
+    t.setFps(1);
+    t.maju(120_000);
+    await t.pantau.tick(); // rendah lagi dari nol: 120 dtk < 180
+    t.maju(30_000);
+    await t.pantau.tick();
+    expect(t.catatan).not.toContain('henti:a');
+  });
+
+  test('kamera tanpa frame sama sekali: dihitung lambat hanya setelah tenggang sejak sesi mulai', async () => {
+    const t = buat({ fpsTotal: 20, kameraMaks: 4 });
+    await t.pantau.tick();
+    t.setFps(0);
+    t.maju(TENGGANG_AWAL_MS - 1_000);
+    await t.pantau.tick();
+    expect(t.pantau.ringkasan().lambat).toEqual([]);
+    t.maju(2_000);
+    await t.pantau.tick(); // tenggang lewat: mulai dihitung
+    t.maju(BATAS_RENDAH_MS);
+    await t.pantau.tick();
+    expect(t.catatan).toContain('henti:a');
+  });
+
+  test('jeda habis: tidak langsung dihentikan lagi (hitungan rendah direset)', async () => {
+    const t = buat({ fpsTotal: 20, kameraMaks: 4 });
+    await lewatTenggang(t, 1);
+    t.maju(BATAS_RENDAH_MS);
+    await t.pantau.tick();
+    expect(t.catatan.filter((c) => c === 'henti:a')).toHaveLength(1);
+    t.maju(JEDA_ULANG_MS + 1_000); // jeda a habis; b sempat menyala, lalu a berprioritas lagi tidak perlu
+    await t.pantau.tick();
+    t.maju(30_000);
+    await t.pantau.tick();
+    t.maju(30_000);
+    await t.pantau.tick();
+    expect(t.catatan.filter((c) => c.startsWith('henti:'))).toEqual(['henti:a']);
+  });
+
+  test('Lanjutkan membatalkan jeda: simpang dinyalakan lagi di tick berikutnya', async () => {
+    const t = buat({ fpsTotal: 20, kameraMaks: 4 });
+    t.pantau.tundaManual('a');
+    await t.pantau.tick();
+    expect(t.catatan).toEqual(['mulai:b']);
+    expect(t.pantau.ringkasan().jeda.a?.alasan).toBe('manual');
+    expect(t.pantau.lanjutkan('a')).toBe(true);
+    expect(t.pantau.lanjutkan('a')).toBe(false);
+    expect(t.pantau.ringkasan().jeda.a).toBeUndefined();
+    expect(t.pantau.ringkasan().simpang.a).toBeUndefined();
+    t.putus();
+    await t.pantau.tick();
+    expect(t.catatan.at(-1)).toBe('mulai:a');
+  });
+
+  test('sedangMenyalakan: terisi selama koleksi.mulai berjalan, kosong sesudahnya', async () => {
+    const t = buat({ fpsTotal: 20, kameraMaks: 4 });
+    const asli = t.koleksi.mulai;
+    let saatMulai: string | null = 'belum';
+    (t.koleksi as { mulai: unknown }).mulai = async (...a: Parameters<typeof asli>) => {
+      saatMulai = t.pantau.sedangMenyalakan();
+      return asli(...a);
+    };
+    await t.pantau.tick();
+    expect(saatMulai).toBe('a');
+    expect(t.pantau.sedangMenyalakan()).toBeNull();
   });
 
   test('henti manual: tidak dinyalakan lagi otomatis selama jeda', async () => {
@@ -291,36 +441,13 @@ describe('PantauOtomatis (supervisor)', () => {
   test('FPS minimum (bukan rata-rata): satu kamera lambat cukup untuk menghentikan', async () => {
     const t = buat({ fpsTotal: 20, kameraMaks: 4 });
     await t.pantau.tick();
+    await t.pantau.tick();
     t.setFpsKamera([20, 1]); // rata-rata 10,5 tetapi minimum 1
+    t.maju(TENGGANG_AWAL_MS + 1_000);
     await t.pantau.tick();
-    t.maju(60_000);
-    await t.pantau.tick();
-    expect(t.catatan).toContain('henti:a');
-  });
-
-  test('kamera fps 0: masa tenggang 30 dtk, sesudahnya dihitung lambat', async () => {
-    const t = buat({ fpsTotal: 20, kameraMaks: 4 });
-    await t.pantau.tick();
-    t.setFpsKamera([5, 0]);
-    t.maju(10_000);
-    await t.pantau.tick(); // dalam tenggang: tidak dihitung
-    t.maju(30_000);
-    await t.pantau.tick(); // lewat tenggang: mulai dihitung lambat
-    t.maju(60_000);
+    t.maju(BATAS_RENDAH_MS);
     await t.pantau.tick();
     expect(t.catatan).toContain('henti:a');
-    expect(t.catatan.filter((c) => c === 'henti:a')).toHaveLength(1);
-  });
-
-  test('kamera fps 0 dalam tenggang awal tidak dihentikan', async () => {
-    const t = buat({ fpsTotal: 20, kameraMaks: 4 });
-    await t.pantau.tick();
-    t.setFpsKamera([5, 0]);
-    t.maju(20_000);
-    await t.pantau.tick();
-    t.maju(5_000);
-    await t.pantau.tick();
-    expect(t.catatan).not.toContain('henti:a');
   });
 
   test('dibuka diutamakan: simpang yang dibuka manual tetap, b tidak digeser a', async () => {
@@ -351,6 +478,6 @@ describe('PantauOtomatis (supervisor)', () => {
     const t = buat({ fpsTotal: 20, kameraMaks: 4, env: false });
     await t.pantau.tick();
     expect(t.catatan).toEqual([]);
-    expect(t.pantau.ringkasan()).toEqual({ aktif: false, simpang: {} });
+    expect(t.pantau.ringkasan()).toEqual({ aktif: false, simpang: {}, lambat: [], jeda: {} });
   });
 });

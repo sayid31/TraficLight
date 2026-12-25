@@ -29,8 +29,9 @@ Aturan usulan manajer (**menunggu konfirmasi pemilik**):
 2. Prioritas tetap: simpang yang sedang dibuka pengguna diutamakan; sisanya urutan tetap (mis. paling awal
    terdaftar). Tanpa menyala-mati bergantian.
 3. Kapasitas dari anggaran nyata: minimal 3 deteksi/dtk per kamera. DML sekitar 18-20 deteksi/dtk total (kira-kira
-   6 kamera, atau 1 simpang 4 kamera). Bila terukur <3 selama 1 menit, simpang berprioritas terendah dihentikan dan
-   tidak dicoba lagi selama 10 menit.
+   6 kamera, atau 1 simpang 4 kamera). Bila terukur <3 terus-menerus selama 3 menit SETELAH masa tenggang warm-up
+   (3 menit), simpang berprioritas terendah dihentikan dan tidak dicoba lagi selama 5 menit (diubah 25 Des 2026;
+   semula 1 menit / 10 menit, lihat "Perbaikan jeda").
 4. Status jujur di UI: "Tidak berjalan: kapasitas penuh", bukan "BASI".
 - Pengecualian opsional di Kelola simpang (bawaan tidak ada) untuk simpang uji atau kamera yang tak boleh dipantau
   terus.
@@ -60,7 +61,7 @@ Aturan usulan manajer (**menunggu konfirmasi pemilik**):
 
 ## Cara verifikasi
 - Tes: `bun test --cwd "<jalur>\dashboard" tests` dengan tes sintetis penjadwal kapasitas (prioritas, ambang <3 selama
-  1 menit, jeda 10 menit, simpang utuh); typecheck `tsc --noEmit` nol galat; lint.
+  3 menit setelah tenggang, jeda 5 menit, simpang utuh); typecheck `tsc --noEmit` nol galat; lint.
 - Uji manual: server menyala, tanpa halaman dibuka, 1 jam; simpang berjalan dan bayangan aktif; buka halaman hanya
   memasang video.
 
@@ -111,3 +112,12 @@ simulasi) tertolak. Cara menjeda: tombol Hentikan (jeda 60 menit) atau env `DETE
 
 Belum diuji: jalan nyata di CCTV/DML, uji manual 1 jam oleh pemilik (server menyala tanpa halaman dibuka; simpang
 berjalan, bayangan aktif; buka halaman hanya memasang video; matikan dengan env), beban 24 jam, tampilan browser.
+
+## Perbaikan jeda (25 Des 2026, cabang `perbaikan/pantau-otomatis-jeda`, belum di-commit)
+Regresi di mesin pemilik: live "Dijeda sementara" dan tidak jalan. Akar: tenggang 30 dtk dihitung dari `mulaiMs` sebelum model selesai dimuat (DML sampai 60 dtk), satu kamera lambat mematikan keempatnya (<3 FPS 60 dtk = henti + jeda 10 menit); tombol Mulai tampil karena `berjalanOtomatis` hanya benar untuk status `berjalan`; `rendahSejak` tidak direset saat jeda.
+- Tenggang warm-up `TENGGANG_AWAL_MS` = 180 dtk, dihitung sejak frame pertama masuk (tanpa frame: sejak sesi mulai, jadi minimal 180 dtk sejak mulai). Selama tenggang FPS tidak diukur. Hitungan "rendah" memakai satu objek `Pantauan` yang dibuang saat sesi/simpang berganti, saat jeda, dan saat simpang berhenti.
+- FPS rendah hanya status "lambat" (`lambat` di `GET /pantau-otomatis`, lencana kuning "Dipantau otomatis (lambat ...)"). Henti otomatis hanya bila minimum <3 FPS terus-menerus >= 180 dtk setelah tenggang (`BATAS_RENDAH_MS`); jeda 5 menit (`JEDA_ULANG_MS`).
+- Ringkasan memuat `jeda[simpang] = {alasan: manual|fps-rendah, sisaDetik}`; UI: "Dijeda (FPS rendah), sisa 5 menit" + tombol Lanjutkan. `POST /api/app/live-simpang/:simpangId/lanjutkan` (semua peran login, seperti Mulai) membatalkan jeda dan memicu tick; 409 `PANTAU_MATI` bila env mematikan. Mulai manual juga membatalkan jeda. Tidak ada `audit()` (endpoint live lain juga tidak memakainya); hanya log info tanpa identitas.
+- Tombol "Mulai live simpang" dihapus dari UI saat pemantauan otomatis aktif; tampil hanya bila `aktif=false` (env `DETEKSI_PANTAU_OTOMATIS=0`) lewat komponen `AksiLiveSimpang.tsx`. "Ganti ke simpang ini" (super-admin) tetap.
+- Klik Mulai/Lanjutkan yang menggantung: `KoleksiLive.serial` memasang POST di belakang `mulai` supervisor (sampai `LIVE_SIBUK` 120 dtk). Kini supervisor menandai `sedangMenyalakan()`; POST Mulai dan Lanjutkan saat itu langsung 409 `PANTAU_MENYALAKAN` ("Server sedang menyalakan ... Tunggu sebentar"). DELETE (Hentikan) tidak diubah dan masih bisa antre.
+- Tes: pantau-otomatis (warm-up lambat, rendah sebentar, henti hanya setelah 180 dtk, jeda habis tidak langsung henti, Lanjutkan), live-simpang-api (lanjutkan, PANTAU_MENYALAKAN, Mulai membatalkan jeda), pantau-komponen-ssr (tombol Mulai/Lanjutkan per status). Belum diuji di CCTV/DML nyata dan browser.

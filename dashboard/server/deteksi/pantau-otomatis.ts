@@ -22,8 +22,12 @@ import {
 export const JEDA_TICK_MS = 30_000;
 /** Setelah dihentikan manual (tombol Hentikan), simpang tidak dinyalakan otomatis lagi selama ini (60 menit). */
 export const JEDA_HENTI_MANUAL_MS = 3_600_000;
-/** Masa tenggang awal sesi: kamera berfps 0 baru dihitung lambat setelah sesi hidup selama ini. */
-export const TENGGANG_AWAL_MS = 30_000;
+/**
+ * Masa tenggang warm-up (muat model DML bisa sampai 60 dtk, lalu FPS naik bertahap): FPS baru diukur setelah
+ * ini lewat sejak frame pertama masuk (atau sejak sesi mulai bila belum ada frame sama sekali), jadi minimal ini
+ * sejak sesi mulai.
+ */
+export const TENGGANG_AWAL_MS = 180_000;
 /** Runtime koleksi sekarang hanya mendukung satu simpang aktif. */
 export const MAKS_SIMPANG_BERJALAN = 1;
 
@@ -56,16 +60,32 @@ export interface DepPantau {
   log?(pesan: string, meta?: Record<string, unknown>): void;
 }
 
+export type AlasanJeda = 'manual' | 'fps-rendah';
+
 export interface RingkasanPantauOtomatis {
   /** false = dimatikan lewat env. */
   aktif: boolean;
   simpang: Record<string, StatusPantau>;
+  /** Simpang berjalan yang FPS minimumnya sedang di bawah lantai (sudah lewat tenggang): hanya peringatan. */
+  lambat: string[];
+  /** Simpang berstatus `tunda`: alasan dan sisa jeda (detik). */
+  jeda: Record<string, { alasan: AlasanJeda; sisaDetik: number }>;
+}
+
+/** Pemantauan hidup satu sesi simpang: dasar tenggang dan hitungan "rendah" (dibuang saat sesi/simpang berganti). */
+interface Pantauan {
+  simpangId: string;
+  mulaiMs: number;
+  frameAwalMs: number | null;
+  rendahSejakMs: number | null;
 }
 
 export class PantauOtomatis {
   private status = new Map<string, StatusPantau>();
   private tunda = new Map<string, number>();
-  private rendahSejak: { simpangId: string; ms: number } | null = null;
+  private alasanTunda = new Map<string, AlasanJeda>();
+  private pantauan: Pantauan | null = null;
+  private menyalakan: string | null = null;
   private gagalTerakhir = new Map<string, string>();
   private pewaktu: ReturnType<typeof setInterval> | null = null;
   private sibuk = false;
@@ -77,19 +97,53 @@ export class PantauOtomatis {
 
   ringkasan(): RingkasanPantauOtomatis {
     const aktif = this.dep.aktif();
-    return { aktif, simpang: aktif ? Object.fromEntries(this.status) : {} };
+    if (!aktif) return { aktif, simpang: {}, lambat: [], jeda: {} };
+    const sekarang = this.sekarang();
+    const jeda: RingkasanPantauOtomatis['jeda'] = {};
+    for (const [id, sampai] of this.tunda)
+      if (sampai > sekarang && this.status.get(id) === 'tunda')
+        jeda[id] = {
+          alasan: this.alasanTunda.get(id) ?? 'manual',
+          sisaDetik: Math.ceil((sampai - sekarang) / 1000),
+        };
+    const lambat =
+      this.pantauan?.rendahSejakMs != null &&
+      this.status.get(this.pantauan.simpangId) === 'berjalan'
+        ? [this.pantauan.simpangId]
+        : [];
+    return { aktif, simpang: Object.fromEntries(this.status), lambat, jeda };
   }
 
   /** Henti manual (admin): jangan dinyalakan lagi otomatis selama `JEDA_HENTI_MANUAL_MS`. */
   tundaManual(simpangId: string): void {
     this.tunda.set(simpangId, this.sekarang() + JEDA_HENTI_MANUAL_MS);
+    this.alasanTunda.set(simpangId, 'manual');
     this.status.set(simpangId, 'tunda');
+    this.setelahJedaBerubah(simpangId);
   }
 
   /** Batalkan jeda henti manual (henti gagal). */
   batalTundaManual(simpangId: string): void {
-    this.tunda.delete(simpangId);
-    this.status.delete(simpangId);
+    this.lanjutkan(simpangId);
+  }
+
+  /** Batalkan jeda simpang (tombol Lanjutkan / Mulai manual); tick berikutnya boleh menyalakannya. true bila ada jeda. */
+  lanjutkan(simpangId: string): boolean {
+    const ada = this.tunda.delete(simpangId);
+    this.alasanTunda.delete(simpangId);
+    if (this.status.get(simpangId) === 'tunda') this.status.delete(simpangId);
+    this.setelahJedaBerubah(simpangId);
+    return ada;
+  }
+
+  /** Simpang yang sedang dinyalakan supervisor (rantai koleksi tersita sampai selesai) atau null. */
+  sedangMenyalakan(): string | null {
+    return this.menyalakan;
+  }
+
+  /** Hitungan "rendah" tidak boleh terbawa lewat jeda. */
+  private setelahJedaBerubah(simpangId: string): void {
+    if (this.pantauan?.simpangId === simpangId) this.pantauan = null;
   }
 
   /** Mulai tick berkala (idempoten). Tick pertama langsung. Tidak menahan proses keluar. */
@@ -123,7 +177,7 @@ export class PantauOtomatis {
   private async putaran(): Promise<void> {
     if (!this.dep.aktif()) {
       this.status.clear();
-      this.rendahSejak = null;
+      this.pantauan = null;
       return;
     }
     const koleksi = this.dep.koleksi();
@@ -139,7 +193,7 @@ export class PantauOtomatis {
     const aktif = koleksi.aktif;
     const terukur = new Map<string, TerukurSimpang>();
     if (aktif) terukur.set(aktif.simpangId, this.ukur(koleksi, aktif.simpangId, sekarang));
-    else this.rendahSejak = null;
+    else this.pantauan = null;
 
     const hasil = rencanaPantau({
       simpang,
@@ -153,6 +207,11 @@ export class PantauOtomatis {
     });
     this.tunda = hasil.tundaBaru;
     this.status = hasil.status;
+    for (const id of hasil.hentikan) this.alasanTunda.set(id, 'fps-rendah');
+    for (const id of [...this.alasanTunda.keys()])
+      if (!this.tunda.has(id)) this.alasanTunda.delete(id);
+    // Jeda memutus hitungan: setelah jeda habis, simpang dihitung dari nol.
+    if (this.pantauan && this.status.get(this.pantauan.simpangId) === 'tunda') this.pantauan = null;
     // Status mengikuti kenyataan: simpang yang live-nya aktif (mis. dimulai manual) tidak ditandai "kapasitas penuh".
     if (aktif && this.status.get(aktif.simpangId) === 'kapasitas-penuh')
       this.status.set(aktif.simpangId, 'berjalan');
@@ -160,7 +219,7 @@ export class PantauOtomatis {
     for (const id of hasil.hentikan) {
       if (aktif?.simpangId !== id) continue;
       this.dep.log?.('pantau otomatis: dihentikan, kecepatan deteksi kurang', { simpangId: id });
-      this.rendahSejak = null;
+      this.pantauan = null;
       await koleksi.henti(id);
     }
     const sisaAktif = koleksi.aktif;
@@ -174,28 +233,35 @@ export class PantauOtomatis {
   }
 
   /**
-   * FPS per kamera terukur = MINIMUM kamera yang berjalan (aturan >= 3 per kamera). Kamera berfps 0 dihitung lambat
-   * hanya setelah sesi hidup lebih dari `TENGGANG_AWAL_MS`. "Rendah" dihitung sejak pertama kali < lantai.
+   * FPS per kamera terukur = MINIMUM kamera yang berjalan (aturan >= 3 per kamera). Tidak diukur sama sekali selama
+   * tenggang warm-up (`TENGGANG_AWAL_MS` sejak frame pertama masuk; tanpa frame, sejak sesi mulai), jadi muat model
+   * lambat dan FPS yang masih naik tidak dihitung lambat. "Rendah" dihitung sejak pertama kali < lantai setelah itu.
    */
   private ukur(koleksi: KoleksiPantau, simpangId: string, sekarang: number): TerukurSimpang {
+    const kosong = { fpsPerKamera: null, rendahSejakMs: null };
     const st = koleksi.status();
     const mulaiMs = st.mulai ? Date.parse(st.mulai) : Number.NaN;
-    const lewatTenggang = Number.isFinite(mulaiMs) && sekarang - mulaiMs > TENGGANG_AWAL_MS;
-    const nilai = st.kamera
-      .filter((k) => !k.berhenti && k.keadaan === 'berjalan' && (k.fps > 0 || lewatTenggang))
-      .map((k) => k.fps);
-    if (!st.aktif || st.simpangId !== simpangId || nilai.length === 0) {
-      this.rendahSejak = null;
-      return { fpsPerKamera: null, rendahSejakMs: null };
+    if (!st.aktif || st.simpangId !== simpangId || !Number.isFinite(mulaiMs)) {
+      this.pantauan = null;
+      return kosong;
     }
-    const terendah = Math.min(...nilai);
-    if (terendah >= LANTAI_FPS_KAMERA) this.rendahSejak = null;
-    else if (this.rendahSejak?.simpangId !== simpangId)
-      this.rendahSejak = { simpangId, ms: sekarang };
-    return { fpsPerKamera: terendah, rendahSejakMs: this.rendahSejak?.ms ?? null };
+    if (this.pantauan?.simpangId !== simpangId || this.pantauan.mulaiMs !== mulaiMs)
+      this.pantauan = { simpangId, mulaiMs, frameAwalMs: null, rendahSejakMs: null };
+    const p = this.pantauan;
+    const hidup = st.kamera.filter((k) => !k.berhenti && k.keadaan === 'berjalan');
+    if (p.frameAwalMs === null && hidup.some((k) => k.fps > 0)) p.frameAwalMs = sekarang;
+    if (hidup.length === 0 || sekarang - (p.frameAwalMs ?? mulaiMs) <= TENGGANG_AWAL_MS) {
+      p.rendahSejakMs = null;
+      return kosong;
+    }
+    const terendah = Math.min(...hidup.map((k) => k.fps));
+    if (terendah >= LANTAI_FPS_KAMERA) p.rendahSejakMs = null;
+    else p.rendahSejakMs ??= sekarang;
+    return { fpsPerKamera: terendah, rendahSejakMs: p.rendahSejakMs };
   }
 
   private async nyalakan(koleksi: KoleksiPantau, simpangId: string): Promise<void> {
+    this.menyalakan = simpangId;
     try {
       await koleksi.mulai(simpangId, { actor: null, headers: null }, {});
       this.gagalTerakhir.delete(simpangId);
@@ -210,6 +276,8 @@ export class PantauOtomatis {
           kode,
         });
       }
+    } finally {
+      this.menyalakan = null;
     }
   }
 }

@@ -141,7 +141,7 @@ describe('API live simpang', () => {
     const u = await siap.pengguna('user');
     const r = await panggilJson('GET', '/live-simpang/pantau-otomatis', u.cookie);
     expect(r.status).toBe(200);
-    expect(r.json).toEqual({ aktif: false, simpang: {} }); // env tes mematikan
+    expect(r.json).toEqual({ aktif: false, simpang: {}, lambat: [], jeda: {} }); // env tes mematikan
     expect(r.teks).not.toMatch(/https?:\/\/|rtsp:/i);
   });
 
@@ -174,6 +174,69 @@ describe('API live simpang', () => {
     } finally {
       s1.mockRestore();
       s2.mockRestore();
+    }
+  });
+
+  test('POST lanjutkan: 401 tanpa sesi; 409 PANTAU_MATI saat dimatikan; membatalkan jeda saat hidup', async () => {
+    expect((await panggilJson('POST', '/live-simpang/cacaban/lanjutkan')).status).toBe(401);
+    const u = await siap.pengguna('user');
+    const mati = await panggilJson('POST', '/live-simpang/cacaban/lanjutkan', u.cookie, {});
+    expect(mati.status).toBe(409);
+    expect((mati.json as { code: string }).code).toBe('PANTAU_MATI');
+    const po = pantauOtomatis();
+    const s1 = spyOn(po, 'ringkasan').mockReturnValue({
+      aktif: true,
+      simpang: {},
+      lambat: [],
+      jeda: {},
+    });
+    const s2 = spyOn(po, 'lanjutkan').mockReturnValue(true);
+    const s3 = spyOn(po, 'tick').mockResolvedValue();
+    try {
+      const r = await panggilJson('POST', '/live-simpang/cacaban/lanjutkan', u.cookie, {});
+      expect(r.status).toBe(200);
+      expect(r.json).toEqual({ ok: true, dilanjutkan: true });
+      expect(s2).toHaveBeenCalledWith('cacaban');
+      expect(s3).toHaveBeenCalledTimes(1);
+    } finally {
+      s1.mockRestore();
+      s2.mockRestore();
+      s3.mockRestore();
+    }
+  });
+
+  test('POST mulai dan lanjutkan saat supervisor sedang menyalakan: 409 jelas, tidak menggantung', async () => {
+    const u = await siap.pengguna('user');
+    const po = pantauOtomatis();
+    const s1 = spyOn(po, 'sedangMenyalakan').mockReturnValue('cacaban');
+    const s2 = spyOn(po, 'ringkasan').mockReturnValue({
+      aktif: true,
+      simpang: {},
+      lambat: [],
+      jeda: {},
+    });
+    const sebelum = palsu.mulaiDipanggil.length;
+    try {
+      for (const jalur of ['/live-simpang/cacaban', '/live-simpang/cacaban/lanjutkan']) {
+        const r = await panggilJson('POST', jalur, u.cookie, {});
+        expect(r.status).toBe(409);
+        expect((r.json as { code: string }).code).toBe('PANTAU_MENYALAKAN');
+      }
+      expect(palsu.mulaiDipanggil.length).toBe(sebelum);
+    } finally {
+      s1.mockRestore();
+      s2.mockRestore();
+    }
+  });
+
+  test('POST mulai manual membatalkan jeda simpang itu', async () => {
+    const u = await siap.pengguna('user');
+    const s = spyOn(pantauOtomatis(), 'lanjutkan').mockReturnValue(true);
+    try {
+      expect((await panggilJson('POST', '/live-simpang/cacaban', u.cookie, {})).status).toBe(200);
+      expect(s).toHaveBeenCalledWith('cacaban');
+    } finally {
+      s.mockRestore();
     }
   });
 

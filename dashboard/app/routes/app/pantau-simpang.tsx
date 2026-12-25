@@ -22,9 +22,10 @@ import type { HitunganLive } from '@server/deteksi/kontrak-live';
 import { requireUser } from '@server/guard';
 import { ROLES } from '@server/permissions';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FiAlertTriangle, FiArrowLeft, FiPlay, FiRepeat, FiSquare } from 'react-icons/fi';
+import { FiAlertTriangle, FiArrowLeft } from 'react-icons/fi';
 import { Link } from 'react-router';
 import { PolaSimpang } from '~/components/analisis/PolaSimpang';
+import { AksiLiveSimpang } from '~/components/simpang/AksiLiveSimpang';
 import { DrawerKaki } from '~/components/simpang/DrawerKaki';
 import { PanelLampuBayangan } from '~/components/simpang/PanelLampuBayangan';
 import { FooterCatatan } from '~/components/simpang/PanelRingkasan';
@@ -154,10 +155,11 @@ function usePantauSimpang(id: string) {
 export default function LayarPantauSimpang({ loaderData }: Route.ComponentProps) {
   const { id, superAdmin } = loaderData;
   const { data, galat, live, segarkan, setelahMulai } = usePantauSimpang(id);
-  const pantauOto = usePantauOtomatis();
+  const [pemicuPantau, setPemicuPantau] = useState(0);
+  const pantauOto = usePantauOtomatis(pemicuPantau);
   const otomatis = berjalanOtomatis(pantauOto, id);
   const teksPantau = teksStatusPantau(pantauOto, id);
-  const [sibuk, setSibuk] = useState<'mulai' | 'henti' | null>(null);
+  const [sibuk, setSibuk] = useState<'mulai' | 'henti' | 'lanjut' | null>(null);
   const [kotak, setKotak] = useState(true);
   // Bawaan MATI; dibaca dari localStorage di efek (aman SSR: Mantine membaca setelah hidrasi).
   const [marker, setMarker] = useLocalStorage<boolean>({
@@ -294,6 +296,28 @@ export default function LayarPantauSimpang({ loaderData }: Route.ComponentProps)
       segarkan();
     } finally {
       setSibuk(null);
+    }
+  };
+
+  const lanjutkan = async () => {
+    setSibuk('lanjut');
+    try {
+      const r = await apiLive.lanjutkan(id);
+      // Penyalaan berjalan di latar: "dinyalakan" hanya bila status live benar-benar sudah aktif untuk simpang ini.
+      const st = await apiLive.status().catch(() => null);
+      const jalan = r.dilanjutkan && st?.aktif === true && st.simpangId === id;
+      notifications.show({
+        color: jalan ? 'green' : 'yellow',
+        message: jalan
+          ? 'Jeda dibatalkan; live simpang dinyalakan.'
+          : 'Jeda dibatalkan, menunggu kapasitas atau giliran menyala otomatis.',
+      });
+    } catch (e) {
+      notifications.show({ color: 'red', title: 'Gagal melanjutkan', message: teksGalatDari(e) });
+    } finally {
+      setSibuk(null);
+      setPemicuPantau((n) => n + 1);
+      segarkan();
     }
   };
 
@@ -463,7 +487,10 @@ export default function LayarPantauSimpang({ loaderData }: Route.ComponentProps)
                   : 'Live tidak berjalan'}
             </Badge>
             {teksPantau && pantauOto?.aktif && (otomatis || !aktif) && (
-              <Badge color={otomatis ? 'green' : 'orange'} variant={otomatis ? 'light' : 'filled'}>
+              <Badge
+                color={otomatis ? (pantauOto?.lambat?.includes(id) ? 'yellow' : 'green') : 'orange'}
+                variant={otomatis ? 'light' : 'filled'}
+              >
                 {teksPantau}
               </Badge>
             )}
@@ -509,69 +536,19 @@ export default function LayarPantauSimpang({ loaderData }: Route.ComponentProps)
               />
             </div>
           </Tooltip>
-          {aktif && !live?.bolehHenti ? (
-            <Tooltip
-              label="Hanya super-admin atau yang memulai yang bisa menghentikan. Live berhenti sendiri bila tak ada yang memantau."
-              multiline
-              w={260}
-            >
-              <Badge color="green" variant="outline" size="lg">
-                Dipantau
-              </Badge>
-            </Tooltip>
-          ) : aktif ? (
-            <Button
-              color="red"
-              variant="light"
-              size="sm"
-              leftSection={<FiSquare />}
-              loading={sibuk === 'henti'}
-              disabled={sibuk !== null}
-              onClick={tanyaHenti}
-            >
-              Hentikan live simpang
-            </Button>
-          ) : otomatis ? (
-            <Tooltip
-              label="Simpang ini dinyalakan otomatis oleh server; tidak perlu menekan Mulai."
-              multiline
-              w={260}
-            >
-              <Badge color="green" variant="outline" size="lg">
-                Dipantau otomatis
-              </Badge>
-            </Tooltip>
-          ) : lainAktif && superAdmin ? (
-            <Button
-              color="orange"
-              size="sm"
-              leftSection={<FiRepeat />}
-              loading={sibuk === 'mulai'}
-              disabled={sibuk !== null}
-              onClick={tanyaGanti}
-            >
-              Ganti ke simpang ini
-            </Button>
-          ) : (
-            <Tooltip
-              label="Simpang lain sedang dipantau; hanya satu simpang sekaligus. Tunggu sampai selesai."
-              disabled={!lainAktif}
-              multiline
-              w={260}
-            >
-              <span>
-                <Button
-                  size="sm"
-                  leftSection={<FiPlay />}
-                  loading={sibuk === 'mulai'}
-                  disabled={sibuk !== null || lainAktif}
-                  onClick={() => void mulai(false)}
-                >
-                  Mulai live simpang
-                </Button>
-              </span>
-            </Tooltip>
-          )}
+          <AksiLiveSimpang
+            simpangId={id}
+            pantau={pantauOto}
+            aktif={aktif}
+            bolehHenti={Boolean(live?.bolehHenti)}
+            lainAktif={lainAktif}
+            superAdmin={superAdmin}
+            sibuk={sibuk}
+            onHenti={tanyaHenti}
+            onMulai={() => void mulai(false)}
+            onGanti={tanyaGanti}
+            onLanjutkan={() => void lanjutkan()}
+          />
         </Group>
       </Group>
 
