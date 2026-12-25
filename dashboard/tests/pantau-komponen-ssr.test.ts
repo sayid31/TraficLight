@@ -79,6 +79,46 @@ describe('SSR komponen Layar pantau Tahap 1', () => {
     expect(html).not.toContain('mantine-Accordion');
   });
 
+  test('L3: kartu Lampu menampilkan mode, hijau sekarang, "Dipilih karena", dan batang tekanan', () => {
+    const b: BayanganPantau = {
+      ...bayangan,
+      spanduk: null,
+      pilihan: {
+        detik: 20,
+        dari: 'T',
+        ke: 'U',
+        mode: 'max-pressure',
+        teks: 'Utara dipilih setelah Timur: Max Pressure: Timur 1 vs terbesar Utara 7 kend',
+      },
+      kaki: [
+        { ...bayangan.kaki[0], antreanModel: 7, lampu: 'hijau' },
+        { ...bayangan.kaki[0], arah: 'T', kameraId: 't', antreanModel: 3.5, lampu: 'merah' },
+      ],
+    };
+    const html = bungkus(createElement(PanelLampuBayangan, { b, onDetail: () => {} }));
+    expect(html).toContain('Mode: <b>Max Pressure</b>');
+    expect(html).toContain('Hijau sekarang: <b>Utara</b>');
+    expect(html).toContain('Dipilih karena Utara dipilih setelah Timur');
+    expect(html).toContain('Tekanan per kaki');
+    expect(html).toContain('data-tekanan="U"');
+    expect(html).toContain('width:100%');
+    expect(html).toContain('width:50%');
+    expect(html).toContain('3,5 kend');
+    expect(html).toContain('SIMULASI, bukan lampu sebenarnya');
+  });
+
+  test('L3: mode timer menyertakan alasan timer; tanpa pilihan = pesan belum ada pergantian', () => {
+    const html = bungkus(
+      createElement(PanelLampuBayangan, {
+        b: { ...bayangan, mode: 'timer', pilihan: undefined },
+        onDetail: () => {},
+      }),
+    );
+    expect(html).toContain('Mode: <b>Timer (waktu tetap)</b>');
+    expect(html).toContain('(kamera Utara putus)');
+    expect(html).toContain('Belum ada pergantian fase');
+  });
+
   test('PanelLampuBayangan tidak aktif: tanpa tombol Detail', () => {
     const html = bungkus(
       createElement(PanelLampuBayangan, { b: { ...bayangan, aktif: false, alasan: 'Mati.' } }),

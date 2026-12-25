@@ -57,6 +57,13 @@
       "when": 1797386416175,
       "tag": "0007_loving_maestro",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1798202243836,
+      "tag": "0008_furry_wilson_fisk",
+      "breakpoints": true
     }
   ]
 }

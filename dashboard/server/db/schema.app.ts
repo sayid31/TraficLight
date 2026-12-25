@@ -229,6 +229,40 @@ export const simpangKaki = sqliteTable(
 );
 
 /**
+ * Log keputusan lampu bayangan (simulasi; `server/bayangan/log-keputusan.ts`): SATU baris tiap hijau berakhir
+ * (pindah fase), bukan per frame/detik. Hanya angka dan teks alasan: tanpa video, frame, atau URL CCTV.
+ * `waktu` = epoch ms jam server. Satuan kendaraan. Retensi 30 hari.
+ */
+export const bayanganKeputusan = sqliteTable(
+  'bayangan_keputusan',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    simpangId: text('simpang_id').notNull(),
+    waktu: integer('waktu').notNull(),
+    /** Detik simulasi sejak instans bayangan dimulai. */
+    detikSimulasi: integer('detik_simulasi').notNull(),
+    /** 'max-pressure' | 'timer': mode yang benar-benar memutuskan hijau yang berakhir. */
+    mode: text('mode').notNull(),
+    /** 'algoritma' | 'hijau_maks' | 'merah_maks': apa yang memicu pindah. */
+    jenis: text('jenis').notNull(),
+    /** Arah U/T/S/B hijau yang berakhir dan hijau berikutnya (urutan fase tetap). */
+    fasePrev: text('fase_prev').notNull(),
+    faseDipilih: text('fase_dipilih').notNull(),
+    lamaHijauS: real('lama_hijau_s').notNull(),
+    /** Tekanan per arah (kendaraan): angka yang dipakai Max Pressure = antrean model. */
+    tekanan: text('tekanan', { mode: 'json' }).$type<Record<string, number>>().notNull(),
+    /** Masukan per arah: kendaraan masuk kumulatif (sejak instans), per menit (jendela 60 dtk), antrean model. */
+    masukan: text('masukan', { mode: 'json' })
+      .$type<
+        Record<string, { masukTotal: number; masukPerMenit: number | null; antrean: number }>
+      >()
+      .notNull(),
+    alasan: text('alasan').notNull(),
+  },
+  (t) => [index('bayangan_keputusan_simpang_waktu_idx').on(t.simpangId, t.waktu)],
+);
+
+/**
  * CCTV tambahan dari UI (super-admin). `url` RAHASIA, disimpan polos (setingkat CSV, dicatat di README) dan TIDAK
  * PERNAH di-SELECT untuk daftar atau respons: hanya lewat `server/cctv/tambahan.ts#bacaUrl`.
  */

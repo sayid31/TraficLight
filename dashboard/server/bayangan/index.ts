@@ -10,6 +10,7 @@ import { logger } from '../logger';
 import { repoSimpang } from '../simpang/bawaan';
 import { paramBayangan } from './konfig';
 import { type DepKoordinator, KoordinatorBayangan } from './koordinator';
+import { mulaiJadwalRetensiKeputusan, simpanKeputusan } from './log-penyimpanan';
 
 type G = typeof globalThis & {
   __koordinatorBayangan?: KoordinatorBayangan | null;
@@ -54,10 +55,13 @@ export function depKoordinatorBawaan(): DepKoordinator {
       return () => clearInterval(t);
     },
     log: (pesan, meta) => logger.info(meta ?? {}, pesan),
+    simpanKeputusan,
   };
 }
 
 export function koordinatorBayangan(): KoordinatorBayangan {
+  if (!g.__koordinatorBayangan)
+    mulaiJadwalRetensiKeputusan((pesan, meta) => logger.info(meta ?? {}, pesan));
   g.__koordinatorBayangan ??= new KoordinatorBayangan(depKoordinatorBawaan());
   return g.__koordinatorBayangan;
 }

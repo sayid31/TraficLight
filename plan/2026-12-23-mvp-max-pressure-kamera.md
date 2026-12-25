@@ -69,4 +69,22 @@ mendapat hijau = kaki dengan kendaraan menunggu terbanyak. Target selesai: 25 De
 - Syarat layanan pengelola CCTV Denpasar untuk pemantauan terus-menerus.
 
 ## Hasil (diisi setelah dikerjakan)
-- (kosong)
+### L2 dan L3 (25 Des 2026, cabang `fitur/log-keputusan-bayangan`; belum diuji di CCTV nyata)
+- L2 (log): tabel `bayangan_keputusan` (migrasi 0008; kolom: id, simpang_id, waktu, detik_simulasi, mode, jenis,
+  fase_prev, fase_dipilih, lama_hijau_s, tekanan JSON, masukan JSON, alasan). Dicatat SATU baris tiap hijau berakhir
+  (pindah fase), bukan per frame dan bukan tiap titik keputusan "pertahankan" (pilihan paling sederhana). Penyangga
+  ditulis per batch tiap 30 dtk (sisa saat instans berhenti); galat tulis dicatat tanpa isi/URL dan tidak mengganggu
+  live. Retensi 30 hari (bersih sekali ±1 menit setelah mulai, lalu tiap jam). Endpoint:
+  `GET /api/app/simpang/:id/bayangan/keputusan?dari=&sampai=&batas=&format=json|csv` (bawaan 24 jam terakhir, batas
+  500, maks 5000 = yang terbaru) dan `.../keputusan/ringkasan?dari=&sampai=` (jumlah, persen waktu mode, distribusi
+  fase, pemicu). Semua peran login; 401 tanpa sesi.
+- Batasan jujur: "tekanan" = antrean MODEL per kaki (kendaraan), dan di mode timer hanya info. Fase dipilih = fase
+  berikutnya urutan tetap (U,T,S,B), bukan "kaki bertekanan terbesar"; alasan menyebut kaki terbesar dan ambang.
+  Persen waktu mode (kriteria 1) dihitung dari LAMA HIJAU tiap baris (kuning/semua merah tidak dihitung), jadi
+  perkiraan; periode live mati tidak masuk. Sampel tekanan saat "pertahankan" tidak dicatat.
+- L3 (kartu Lampu): mode (+ alasan timer), hijau sekarang, "Dipilih karena ..." (field baru opsional `pilihan` di
+  `bayangan` pada `/pantau`; kompatibel mundur), batang tekanan per kaki (angka kendaraan). Label SIMULASI tetap.
+- Verifikasi: bun test terarah (bayangan, API keputusan, SSR kartu, klien bayangan) 81+ lulus; `tsc --noEmit` 0
+  galat; biome bersih berkas diubah. DB sementara (preload); `storage/app.db` tidak disentuh.
+- Belum diuji: tampilan di browser, live dengan CCTV nyata, migrasi pada `storage/app.db` (jalan otomatis saat
+  server dimulai), beban tulis berjam-jam, suite penuh.

@@ -10,8 +10,18 @@
  */
 import type { HitunganLive } from '../deteksi/kontrak-live';
 import type { KaitSampel, MasukanSampel } from '../sampel/penulis';
-import { type BayanganPantau, bayanganMati, type KakiMasukan, susunBayangan } from './kontrak';
+import {
+  type BayanganPantau,
+  bayanganMati,
+  type KakiMasukan,
+  susunBayangan,
+  teksSpanduk,
+} from './kontrak';
+import { type BarisKeputusan, barisDariMesin } from './log-keputusan';
 import { MesinBayangan, type ParamBayangan, statusKamera } from './mesin';
+
+/** Baris log keputusan ditulis per batch tiap sekian detik (pindah fase jarang: ~3/menit; sisa ditulis saat berhenti). */
+export const JEDA_TULIS_KEPUTUSAN_S = 30;
 
 const URUT_ARAH = ['U', 'T', 'S', 'B'];
 
@@ -42,6 +52,8 @@ export interface DepKoordinator {
   /** Jadwalkan fn tiap ms; kembalikan penghenti. */
   jadwal(fn: () => void, ms: number): () => void;
   log?(pesan: string, meta?: Record<string, unknown>): void;
+  /** Tulis batch log keputusan (L2). Galat ditelan koordinator (dicatat lewat `log`, tanpa isi baris). */
+  simpanKeputusan?(baris: BarisKeputusan[]): void;
 }
 
 interface KeadaanKamera {
@@ -88,6 +100,9 @@ export class KoordinatorBayangan {
   private henti: (() => void) | null = null;
   /** Kunci live (simpang|mulai) yang diketahui tanpa kaki berarah: tick tidak dijadwalkan ulang terus-menerus. */
   private tanpaKaki: string | null = null;
+  /** Baris log keputusan yang belum ditulis dan detik simulasi penulisan terakhir. */
+  private penyanggaKeputusan: BarisKeputusan[] = [];
+  private tulisTerakhirS = 0;
 
   constructor(private readonly dep: DepKoordinator) {}
 
@@ -149,6 +164,8 @@ export class KoordinatorBayangan {
 
   /** Buang instans dan semua keadaan kamera (live berikutnya mulai dari "belum", bukan sisa "sehat"). */
   private akhiri(): void {
+    this.tulisKeputusan();
+    this.tulisTerakhirS = 0;
     if (this.inst) this.dep.log?.('bayangan: selesai', { simpangId: this.inst.simpangId });
     this.inst = null;
     this.kamera.clear();
@@ -233,9 +250,38 @@ export class KoordinatorBayangan {
         st.tertunda = 0;
         return d;
       });
-      inst.mesin.langkah({ datang, status: kaki.map((k) => k.kamera) });
+      const h = inst.mesin.langkah({ datang, status: kaki.map((k) => k.kamera) });
+      if (h.pindah && this.dep.simpanKeputusan) {
+        const baris = barisDariMesin(
+          inst.simpangId,
+          this.dep.sekarang(),
+          inst.mesin,
+          kaki,
+          teksSpanduk(inst.mesin, kaki),
+        );
+        if (baris) this.penyanggaKeputusan.push(baris);
+      }
+      if (inst.mesin.detik - this.tulisTerakhirS >= JEDA_TULIS_KEPUTUSAN_S) {
+        this.tulisTerakhirS = inst.mesin.detik;
+        this.tulisKeputusan();
+      }
     } catch (e) {
       this.dep.log?.('bayangan: galat tick', {
+        galat: (e instanceof Error ? e.message : String(e)).slice(0, 200),
+      });
+    }
+  }
+
+  /** Tulis penyangga log keputusan. Kegagalan tulis tidak boleh mengganggu live: dicatat tanpa isi/URL, baris dibuang. */
+  private tulisKeputusan(): void {
+    if (!this.penyanggaKeputusan.length) return;
+    const batch = this.penyanggaKeputusan;
+    this.penyanggaKeputusan = [];
+    try {
+      this.dep.simpanKeputusan?.(batch);
+    } catch (e) {
+      this.dep.log?.('bayangan: gagal menulis log keputusan', {
+        baris: batch.length,
         galat: (e instanceof Error ? e.message : String(e)).slice(0, 200),
       });
     }
