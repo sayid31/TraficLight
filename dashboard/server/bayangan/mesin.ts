@@ -46,7 +46,16 @@ export interface ParamBayangan {
   putusS: number;
   /** Kembali ke Max Pressure setelah semua kamera sehat selama ini (detik berturut-turut). */
   pulihS: number;
+  /**
+   * Cara Max Pressure memilih fase: 'tekanan' = fase bertekanan terbesar (bawaan produksi, 25 Des 2026),
+   * 'tetap' = urutan tetap (perilaku lama, dipakai paritas Python).
+   */
+  urutan: UrutanFase;
+  /** Pengaman tunggu (mode 'tekanan'): kaki merah lebih lama dari ini (detik) dipilih apa pun tekanannya. */
+  tungguMaksS: number;
 }
+
+export type UrutanFase = 'tetap' | 'tekanan';
 
 /** Sumber nilai: `sumo/pembungkus.py` `ParamLampu` (K9). */
 export const PARAM_LAMPU_BAWAAN: ParamLampu = {
@@ -68,6 +77,8 @@ export interface KeadaanLampu {
   tahap: Tahap;
   lamaTahap: number;
   lamaMerah: number[];
+  /** Fase hijau berikutnya yang dipilih saat hijau berakhir; kosong = urutan tetap (fase + 1). */
+  berikut?: number;
 }
 
 export function lampuAwal(n: number): KeadaanLampu {
@@ -99,7 +110,18 @@ export interface KeputusanMp {
   jMaks: number | null;
   selisih: number;
   ambang: number;
-  aturan: 'hijau-kosong' | 'selisih' | 'pertahankan' | 'satu-kaki';
+  aturan:
+    | 'hijau-kosong'
+    | 'selisih'
+    | 'pertahankan'
+    | 'satu-kaki'
+    | 'tekanan'
+    | 'pengaman-tunggu'
+    | 'hijau-maks';
+  /** Fase yang dipilih (hanya mode 'tekanan'). */
+  ke?: number;
+  /** Lama (detik) yang relevan: tunggu kaki `ke` ('pengaman-tunggu') atau hijau berjalan ('hijau-maks'). */
+  lamaS?: number;
 }
 
 export interface KeputusanWaktuTetap {
@@ -121,7 +143,7 @@ export interface HasilLangkah {
   /** Tahap atau fase berubah pada langkah ini. */
   berubah: boolean;
   /** Hijau diakhiri (masuk kuning) beserta alasannya. */
-  pindah: { fase: number; lamaHijau: number; alasan: AlasanPindah } | null;
+  pindah: { fase: number; ke: number; lamaHijau: number; alasan: AlasanPindah } | null;
   /** Algoritma dipanggil pada langkah ini. */
   keputusan: Keputusan | null;
 }
@@ -131,6 +153,8 @@ export function langkahLampu(
   k: KeadaanLampu,
   p: ParamLampu,
   putuskan: (k: KeadaanLampu) => Keputusan,
+  /** Fase dipilih algoritma (mode 'tekanan'): tanpa pindah paksa hijau maks/merah terlama; keduanya masuk keputusan. */
+  pilihFase = false,
 ): HasilLangkah {
   const tanpa: HasilLangkah = { berubah: false, pindah: null, keputusan: null };
   if (k.tahap === 'kuning') {
@@ -144,7 +168,8 @@ export function langkahLampu(
   }
   if (k.tahap === 'semua_merah') {
     if (k.lamaTahap >= p.semuaMerah - EPS) {
-      k.fase = (k.fase + 1) % k.n;
+      k.fase = k.berikut ?? (k.fase + 1) % k.n;
+      k.berikut = undefined;
       k.tahap = 'hijau';
       k.lamaTahap = 0;
       k.lamaMerah[k.fase] = 0;
@@ -153,25 +178,37 @@ export function langkahLampu(
     return tanpa;
   }
   const g = k.lamaTahap;
-  const pindah = (alasan: AlasanPindah, keputusan: Keputusan | null = null): HasilLangkah => {
+  const pindah = (
+    alasan: AlasanPindah,
+    keputusan: Keputusan | null = null,
+    ke = (k.fase + 1) % k.n,
+  ): HasilLangkah => {
     const fase = k.fase;
     k.tahap = 'kuning';
     k.lamaTahap = 0;
-    return { berubah: true, pindah: { fase, lamaHijau: g, alasan }, keputusan };
+    k.berikut = ke;
+    return { berubah: true, pindah: { fase, ke, lamaHijau: g, alasan }, keputusan };
   };
-  if (g >= p.hijauMaks - EPS) return pindah({ jenis: 'hijau_maks' });
-  if (g < p.hijauMin - EPS) return tanpa;
-  const jeda = p.kuning + p.semuaMerah;
-  for (let d = 1; d < k.n; d++) {
-    const i = (k.fase + d) % k.n;
-    if (k.lamaMerah[i] + jeda + (d - 1) * (p.hijauMin + jeda) >= p.merahMaks - EPS)
-      return pindah({ jenis: 'merah_maks', kaki: i });
-  }
+  if (!pilihFase) {
+    if (g >= p.hijauMaks - EPS) return pindah({ jenis: 'hijau_maks' });
+    if (g < p.hijauMin - EPS) return tanpa;
+    const jeda = p.kuning + p.semuaMerah;
+    for (let d = 1; d < k.n; d++) {
+      const i = (k.fase + d) % k.n;
+      if (k.lamaMerah[i] + jeda + (d - 1) * (p.hijauMin + jeda) >= p.merahMaks - EPS)
+        return pindah({ jenis: 'merah_maks', kaki: i });
+    }
+  } else if (g < p.hijauMin - EPS) return tanpa;
   // Python: (g - hijau_min) % interval; operator % JS untuk bilangan positif sama dengan Python.
   const sisa = (g - p.hijauMin) % p.intervalKeputusan;
-  if (sisa < EPS || p.intervalKeputusan - sisa < EPS) {
+  // Mode 'tekanan': lewat hijau maks tanpa kaki yang perlu dilayani, hijau bertahan dan dicek tiap tick.
+  const lewatMaks = pilihFase && g >= p.hijauMaks - EPS;
+  if (lewatMaks || sisa < EPS || p.intervalKeputusan - sisa < EPS) {
     const kep = putuskan(k);
-    if (kep.pindah) return pindah({ jenis: 'algoritma', keputusan: kep }, kep);
+    if (kep.pindah) {
+      const ke = kep.algoritma === 'max-pressure' ? kep.ke : undefined;
+      return pindah({ jenis: 'algoritma', keputusan: kep }, kep, ke);
+    }
     return { ...tanpa, keputusan: kep };
   }
   return tanpa;
@@ -203,6 +240,56 @@ export function putuskanMaxPressure(
   if (selisih > mp.ambang + EPS)
     return { ...dasar, pindah: true, jMaks, selisih, aturan: 'selisih' };
   return { ...dasar, pindah: false, jMaks, selisih, aturan: 'pertahankan' };
+}
+
+/**
+ * Max Pressure memilih fase (mode 'tekanan'). Urutan aturan:
+ *  1. Pengaman tunggu: kaki merah > `tungguMaksS` dipilih (terlama dulu), apa pun tekanannya.
+ *  2. Hijau maks tercapai dan ada kaki lain bertekanan > 0: pindah ke yang terbesar.
+ *  3. Hijau kosong (tekanan fase sekarang 0) dan ada kaki lain > 0: pindah.
+ *  4. Selisih (terbesar lain - fase sekarang) >= ambang: pindah.
+ * Seri: fase sekarang dipertahankan; antar kaki lain, indeks terkecil (urutan tetap U,T,S,B). Hanya dipanggil pada
+ * titik keputusan, jadi hijau min sudah terpenuhi.
+ */
+export function putuskanTekanan(k: KeadaanLampu, tekanan: number[], p: ParamBayangan): KeputusanMp {
+  const fase = k.fase;
+  const dasar = {
+    algoritma: 'max-pressure' as const,
+    fase,
+    tekanan: [...tekanan],
+    ambang: p.mp.ambang,
+  };
+  let jMaks: number | null = null;
+  let terlama: number | null = null;
+  for (let j = 0; j < tekanan.length; j++) {
+    if (j === fase) continue;
+    if (jMaks === null || tekanan[j] > tekanan[jMaks]) jMaks = j;
+    if (
+      k.lamaMerah[j] > p.tungguMaksS + EPS &&
+      (terlama === null || k.lamaMerah[j] > k.lamaMerah[terlama])
+    )
+      terlama = j;
+  }
+  if (jMaks === null)
+    return { ...dasar, pindah: false, jMaks, selisih: 0, aturan: 'satu-kaki', ke: fase };
+  const selisih = tekanan[jMaks] - tekanan[fase];
+  const hasil = (pindah: boolean, aturan: KeputusanMp['aturan'], ke: number): KeputusanMp => ({
+    ...dasar,
+    pindah,
+    jMaks,
+    selisih,
+    aturan,
+    ke,
+    ...(aturan === 'pengaman-tunggu' ? { lamaS: k.lamaMerah[ke] } : {}),
+    ...(aturan === 'hijau-maks' ? { lamaS: k.lamaTahap } : {}),
+  });
+  if (terlama !== null) return hasil(true, 'pengaman-tunggu', terlama);
+  const adaIsi = !kosong(tekanan[jMaks]);
+  if (adaIsi && k.lamaTahap >= p.lampu.hijauMaks - EPS) return hasil(true, 'hijau-maks', jMaks);
+  if (adaIsi && p.mp.pindahBilaKosong && kosong(tekanan[fase]))
+    return hasil(true, 'hijau-kosong', jMaks);
+  if (selisih > EPS && selisih >= p.mp.ambang - EPS) return hasil(true, 'tekanan', jMaks);
+  return hasil(false, 'pertahankan', fase);
 }
 
 /** Hijau rencana timer dibatasi ke [hijauMin, hijauMaks]. */
@@ -363,6 +450,7 @@ export function perkiraanSisa(k: KeadaanLampu, mode: KeadaanMode, p: ParamBayang
     dasarMin = dasarMaks = Math.max(0, L.semuaMerah - g);
   }
   const [tMin, tMaks] = rentangHijau(mode.target, p);
+  const pilihFase = p.urutan === 'tekanan' && algoritmaAktif(mode) === 'max-pressure';
   const hasil: SisaKaki[] = [];
   for (let i = 0; i < k.n; i++) {
     const warna = warnaKaki(k, i);
@@ -373,6 +461,21 @@ export function perkiraanSisa(k: KeadaanLampu, mode: KeadaanMode, p: ParamBayang
     if (warna === 'kuning') {
       const s = Math.max(0, L.kuning - g);
       hasil.push({ warna, lamaS: g, sisaMinS: s, sisaMaksS: s });
+      continue;
+    }
+    if (pilihFase) {
+      // Mode 'tekanan': giliran tidak berurutan. Kaki pilihan (`berikut`, hanya diketahui sejak kuning) pasti
+      // setelah sisa fase sekarang; kaki lain paling cepat satu hijau min lebih lama (">="), paling lambat
+      // dibatasi pengaman tunggu (`tungguMaksS`, bukan `merahMaks`) ditambah sisa fase sekarang.
+      const pilihan = k.berikut === i;
+      const sMin = pilihan || k.berikut === undefined ? dasarMin : dasarMin + L.hijauMin + jeda;
+      const sMaks = pilihan ? dasarMin : dasarMaks + Math.max(0, p.tungguMaksS - k.lamaMerah[i]);
+      hasil.push({
+        warna,
+        lamaS: k.lamaMerah[i],
+        sisaMinS: sMin,
+        sisaMaksS: Math.max(sMin, sMaks),
+      });
       continue;
     }
     // Kaki merah: berapa hijau lain sebelum gilirannya.
@@ -393,6 +496,8 @@ export function perkiraanSisa(k: KeadaanLampu, mode: KeadaanMode, p: ParamBayang
 export interface Perpindahan {
   detik: number;
   fase: number;
+  /** Fase hijau berikutnya yang dipilih. */
+  ke: number;
   lamaHijau: number;
   mode: ModeBayangan;
   /** Algoritma yang benar-benar memutuskan hijau ini (waktu tetap bila target timer walau mode masih MP). */
@@ -445,7 +550,9 @@ export class MesinBayangan {
   /** Target timer = waktu tetap LANGSUNG di titik keputusan berikut (hijau min tetap ditegakkan pengendali). */
   private putuskan = (k: KeadaanLampu): Keputusan =>
     algoritmaAktif(this.mode) === 'max-pressure'
-      ? putuskanMaxPressure(k.fase, this.antrean, this.p.mp)
+      ? this.p.urutan === 'tekanan'
+        ? putuskanTekanan(k, this.antrean, this.p)
+        : putuskanMaxPressure(k.fase, this.antrean, this.p.mp)
       : putuskanWaktuTetap(k.fase, k.lamaTahap, rencanaTimer(this.p));
 
   /** Satu tick 1 detik. Urutan sama dengan loop Python: arus selama detik itu, `maju`, lalu `langkah`. */
@@ -464,7 +571,12 @@ export class MesinBayangan {
     this.detik += 1;
     perbaruiMode(this.mode, m.status, this.p.pulihS);
     const algoritma = algoritmaAktif(this.mode);
-    const h = langkahLampu(this.lampu, this.p.lampu, this.putuskan);
+    const h = langkahLampu(
+      this.lampu,
+      this.p.lampu,
+      this.putuskan,
+      this.p.urutan === 'tekanan' && algoritma === 'max-pressure',
+    );
     if (h.keputusan) this.keputusanTerakhir = { detik: this.detik, keputusan: h.keputusan };
     if (h.pindah) {
       this.riwayat.push({ detik: this.detik, ...h.pindah, mode: this.mode.mode, algoritma });

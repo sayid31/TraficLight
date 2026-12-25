@@ -15,7 +15,7 @@ import {
   titikKeputusanBerikut,
 } from '../../server/bayangan/mesin';
 
-const P = PARAM_BAYANGAN_BAWAAN;
+const P: ParamBayangan = { ...PARAM_BAYANGAN_BAWAAN, urutan: 'tetap' };
 const sehat = (n: number): StatusKamera[] => Array(n).fill('sehat');
 
 /** Jalankan mesin `detik` tick; `datang(t)` dan `status(t)` per tick. Kembalikan blok hijau (fase, lama) berurutan. */
@@ -310,6 +310,42 @@ describe('perkiraan sisa', () => {
     expect(s[0]).toMatchObject({ sisaMinS: 3, sisaMaksS: 48 });
     expect(s[1]).toMatchObject({ sisaMinS: 8, sisaMaksS: 50 }); // min(53, 150 - 100)
     expect(s[2]).toMatchObject({ sisaMinS: 23, sisaMaksS: 118 });
+  });
+  const modeMp = {
+    mode: 'max-pressure' as const,
+    target: 'max-pressure' as const,
+    sehatBeruntun: 60,
+    tidakSehat: [],
+  };
+  test('mode tekanan: kuning, fase 0, berikut=3 -> Barat pasti, Timur/Selatan lebih lama (>=), batas atas pakai tunggu 120', () => {
+    const k = lampuAwal(4);
+    k.tahap = 'kuning';
+    k.lamaTahap = 1;
+    k.berikut = 3;
+    k.lamaMerah = [0, 30, 100, 10];
+    const s = perkiraanSisa(k, modeMp, { ...P, urutan: 'tekanan' });
+    expect(s[0]).toMatchObject({ warna: 'kuning', sisaMinS: 2, sisaMaksS: 2 });
+    expect(s[3]).toMatchObject({ sisaMinS: 4, sisaMaksS: 4 }); // sisa kuning 2 + semua merah 2
+    expect(s[1]).toMatchObject({ sisaMinS: 19, sisaMaksS: 94 }); // 4 + hijau min 10 + jeda 5; 4 + (120 - 30)
+    expect(s[2]).toMatchObject({ sisaMinS: 19, sisaMaksS: 24 }); // 4 + (120 - 100)
+    expect(s[1].sisaMinS).toBeGreaterThan(s[3].sisaMaksS);
+  });
+  test('mode tekanan saat hijau: pilihan belum diketahui, semua merah paling cepat di sisa hijau', () => {
+    const k = lampuAwal(3);
+    k.lamaTahap = 12;
+    k.lamaMerah = [0, 100, 20];
+    const s = perkiraanSisa(k, modeMp, { ...P, urutan: 'tekanan' });
+    expect(s[1]).toMatchObject({ sisaMinS: 8, sisaMaksS: 48 + 5 + 20 });
+    expect(s[2]).toMatchObject({ sisaMinS: 8 });
+  });
+  test("mode 'tetap' tidak berubah walau kaki pilihan terisi", () => {
+    const k = lampuAwal(4);
+    k.tahap = 'kuning';
+    k.lamaTahap = 1;
+    k.berikut = 3;
+    const s = perkiraanSisa(k, modeMp, P);
+    expect(s[1]).toMatchObject({ sisaMinS: 4 }); // urutan d=1: tepat setelah kuning + semua merah
+    expect(s[3].sisaMinS).toBe(4 + 2 * (10 + 5));
   });
   test('semua merah: kaki fase berjalan menunggu n-1 hijau lain; kuning pasti', () => {
     const k = lampuAwal(3);

@@ -275,7 +275,7 @@ describe('KoordinatorBayangan', () => {
     p = k.potret('simpang-uji');
     expect(p.mode).toBe('max-pressure');
     expect(p.riwayat.length).toBeGreaterThan(0);
-    expect(p.keputusan?.teks).toContain('Max Pressure');
+    expect(p.keputusan?.teks).toContain('dipilih: tekanan');
   });
 
   test('kaki simpang berubah saat live -> instans baru', () => {

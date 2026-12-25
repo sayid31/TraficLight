@@ -11,8 +11,15 @@
  *  - BAYANGAN_HILANG_AWAL 3 dan BAYANGAN_KURAS_KUNING 1: asumsi Python `WAKTU_HILANG_FASE = kuning + semua merah`
  *    ("hilang awal hijau ~ manfaat kuning"), jadi hijau efektif = lama hijau.
  *  - BAYANGAN_PUTUS_S 5 dan BAYANGAN_PULIH_S 30: keputusan pemilik 10 Des.
+ *  - BAYANGAN_URUTAN `tekanan` (bawaan; fase bertekanan terbesar) atau `tetap` (urutan lama) dan
+ *    BAYANGAN_TUNGGU_MAKS 120 detik (pengaman tunggu): keputusan pemilik 25 Des 2026.
  */
-import { PARAM_LAMPU_BAWAAN, type ParamBayangan } from './mesin';
+import { PARAM_LAMPU_BAWAAN, type ParamBayangan, type UrutanFase } from './mesin';
+
+/** Pengaman tunggu (detik): kaki merah lebih lama dari ini dipilih apa pun tekanannya (keputusan pemilik 25 Des 2026). */
+export const TUNGGU_MAKS_S = 120;
+/** Produksi: Max Pressure memilih fase bertekanan terbesar; 'tetap' = urutan lama (paritas Python). */
+export const URUTAN_BAWAAN: UrutanFase = 'tekanan';
 
 export const PARAM_BAYANGAN_BAWAAN: ParamBayangan = {
   lampu: { ...PARAM_LAMPU_BAWAAN },
@@ -21,6 +28,8 @@ export const PARAM_BAYANGAN_BAWAAN: ParamBayangan = {
   antrean: { arusJenuhKendJam: 5100, hilangAwalS: 3, kurasSaatKuning: true },
   putusS: 5,
   pulihS: 30,
+  urutan: URUTAN_BAWAAN,
+  tungguMaksS: TUNGGU_MAKS_S,
 };
 
 type Env = Record<string, string | undefined>;
@@ -38,6 +47,11 @@ function saklar(env: Env, k: string, bawaan: boolean): boolean {
   if (['1', 'true', 'ya', 'on'].includes(v)) return true;
   if (['0', 'false', 'tidak', 'off'].includes(v)) return false;
   return bawaan;
+}
+
+function urutanFase(env: Env, bawaan: UrutanFase): UrutanFase {
+  const v = env.BAYANGAN_URUTAN?.trim().toLowerCase();
+  return v === 'tetap' || v === 'tekanan' ? v : bawaan;
 }
 
 /** Baca parameter. Hijau maks < hijau min = keduanya bawaan (pasangan tidak sah). */
@@ -70,5 +84,7 @@ export function paramBayangan(env: Env = process.env): ParamBayangan {
     },
     putusS: angka(env, 'BAYANGAN_PUTUS_S', b.putusS, 1, 600),
     pulihS: angka(env, 'BAYANGAN_PULIH_S', b.pulihS, 1, 3600),
+    urutan: urutanFase(env, b.urutan),
+    tungguMaksS: angka(env, 'BAYANGAN_TUNGGU_MAKS', b.tungguMaksS, 10, 3600),
   };
 }
