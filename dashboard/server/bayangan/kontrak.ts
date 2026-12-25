@@ -126,6 +126,18 @@ export function teksKeputusan(k: Keputusan, arah: string[]): string {
     return `Timer: hijau ${n(k.fase)} ${fmt1.format(k.lamaHijau)} dtk ${k.pindah ? '>=' : '<'} rencana ${fmt1.format(k.rencana)} dtk -> ${k.pindah ? 'pindah' : 'pertahankan'}`;
   if (k.aturan === 'satu-kaki' || k.jMaks === null)
     return `Max Pressure: hanya satu kaki (${n(k.fase)}) -> pertahankan`;
+  if (k.ke !== undefined) {
+    const t = (i: number) => fmt1.format(k.tekanan[i]);
+    if (k.aturan === 'pengaman-tunggu')
+      return `Pengaman tunggu: ${n(k.ke)} menunggu ${fmt1.format(k.lamaS ?? 0)} dtk`;
+    if (k.aturan === 'hijau-maks')
+      return `Hijau maksimum ${fmt1.format(k.lamaS ?? 0)} dtk, pindah ke ${n(k.ke)}`;
+    if (k.aturan === 'hijau-kosong')
+      return `${n(k.ke)} dipilih: hijau ${n(k.fase)} kosong, ${n(k.ke)} berisi ${t(k.ke)}`;
+    if (k.aturan === 'tekanan')
+      return `${n(k.ke)} dipilih: tekanan ${t(k.ke)} lawan ${n(k.fase)} ${t(k.fase)}`;
+    return `${n(k.fase)} dipertahankan: tekanan ${t(k.fase)} lawan ${n(k.jMaks)} ${t(k.jMaks)} (ambang ${fmt1.format(k.ambang)})`;
+  }
   const dasar =
     `Max Pressure: ${n(k.fase)} ${fmt1.format(k.tekanan[k.fase])} vs terbesar lain ${n(k.jMaks)} ` +
     `${fmt1.format(k.tekanan[k.jMaks])} kend, selisih ${fmt1.format(k.selisih)}, ambang ${fmt1.format(k.ambang)}`;
@@ -147,7 +159,10 @@ export function teksAlasanPindah(a: AlasanPindah, arah: string[]): string {
  */
 export function pilihanTeks(p: Perpindahan, arah: string[], spanduk: string | null): string {
   const n = (i: number) => namaArah(arah[i]);
-  const dasar = `${n((p.fase + 1) % arah.length)} dipilih setelah ${n(p.fase)}: ${teksAlasanPindah(p.alasan, arah)}`;
+  const kep = p.alasan.jenis === 'algoritma' ? p.alasan.keputusan : null;
+  // Mode 'tekanan': teks keputusan sudah menyebut fase pilihan dan alasannya.
+  if (kep?.algoritma === 'max-pressure' && kep.ke !== undefined) return teksKeputusan(kep, arah);
+  const dasar = `${n(p.ke)} dipilih setelah ${n(p.fase)}: ${teksAlasanPindah(p.alasan, arah)}`;
   return p.algoritma === 'waktu-tetap' && spanduk ? `${dasar}. ${spanduk}` : dasar;
 }
 
@@ -221,7 +236,7 @@ function pilihanTerakhir(m: MesinBayangan, arah: string[]): BayanganPantau['pili
   return {
     detik: p.detik,
     dari: arah[p.fase] ?? '?',
-    ke: arah[(p.fase + 1) % arah.length] ?? '?',
+    ke: arah[p.ke] ?? '?',
     mode: p.algoritma === 'max-pressure' ? 'max-pressure' : 'timer',
     // Alasan timer (kamera putus, dst.) tampil terpisah di spanduk kartu; di sini hanya alasan perpindahan.
     teks: pilihanTeks(p, arah, null),

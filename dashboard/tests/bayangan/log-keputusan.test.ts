@@ -18,7 +18,8 @@ const kakiMasukan = (kamera: StatusKamera = 'sehat'): KakiMasukan[] =>
 
 /** Jalankan mesin sampai ada `n` perpindahan; kaki Barat selalu ramai. */
 function jalankan(kamera: StatusKamera, n = 1): MesinBayangan {
-  const m = new MesinBayangan(4, PARAM_BAYANGAN_BAWAAN);
+  // Urutan tetap: tes ini menguji teks alasan Max Pressure lama; pilih-fase di tests/bayangan/pilih-fase.test.ts.
+  const m = new MesinBayangan(4, { ...PARAM_BAYANGAN_BAWAAN, urutan: 'tetap' });
   for (let t = 0; t < 600 && m.riwayat.length < n; t++)
     m.langkah({ datang: [0, 0, 0, 0.5], status: Array(4).fill(kamera) });
   return m;

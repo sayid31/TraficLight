@@ -8,9 +8,26 @@
  * "Tekanan" = antrean MODEL per kaki saat keputusan (angka yang dibandingkan Max Pressure; di mode timer hanya info).
  */
 import { type KakiMasukan, pilihanTeks } from './kontrak';
-import type { MesinBayangan, ModeBayangan } from './mesin';
+import type { MesinBayangan, ModeBayangan, Perpindahan } from './mesin';
 
-export type JenisPindah = 'algoritma' | 'hijau_maks' | 'merah_maks';
+export type JenisPindah =
+  | 'algoritma'
+  | 'hijau_maks'
+  | 'merah_maks'
+  | 'tekanan'
+  | 'pengaman-tunggu'
+  | 'hijau-maks'
+  | 'hijau-kosong';
+
+/** Jenis baris: pada mode pilih-fase (tekanan) pemicu = aturan yang menang; selain itu = jenis alasan mesin. */
+function jenisDari(a: Perpindahan['alasan']): JenisPindah {
+  if (a.jenis === 'algoritma' && a.keputusan.algoritma === 'max-pressure') {
+    const r = a.keputusan.aturan;
+    if (r === 'tekanan' || r === 'pengaman-tunggu' || r === 'hijau-maks' || r === 'hijau-kosong')
+      return r;
+  }
+  return a.jenis;
+}
 
 export interface MasukanKakiLog {
   /** Kendaraan masuk kumulatif sejak instans bayangan dimulai. */
@@ -63,15 +80,14 @@ export function barisDariMesin(
       antrean: r1(mesin.antrean[i]),
     };
   });
-  const berikut = (p.fase + 1) % kaki.length;
   return {
     simpangId,
     waktu: waktuMs,
     detikSimulasi: p.detik,
     mode: p.algoritma === 'max-pressure' ? 'max-pressure' : 'timer',
-    jenis: p.alasan.jenis,
+    jenis: jenisDari(p.alasan),
     fasePrev: arah[p.fase] ?? '?',
-    faseDipilih: arah[berikut] ?? '?',
+    faseDipilih: arah[p.ke] ?? '?',
     lamaHijauS: r1(p.lamaHijau),
     tekanan,
     masukan,
@@ -146,7 +162,7 @@ export interface RingkasanKeputusan {
   detikMode: { maxPressure: number; timer: number };
   /** Jumlah dan persen keputusan per fase hijau yang dipilih. */
   distribusiFase: Record<string, { jumlah: number; persen: number }>;
-  pemicu: Record<JenisPindah, number>;
+  pemicu: Partial<Record<JenisPindah, number>>;
   pertama: number | null;
   terakhir: number | null;
 }
@@ -158,14 +174,19 @@ export type BarisRingkas = Pick<
 
 export function ringkas(baris: BarisRingkas[]): RingkasanKeputusan {
   const detikMode = { maxPressure: 0, timer: 0 };
-  const pemicu: Record<JenisPindah, number> = { algoritma: 0, hijau_maks: 0, merah_maks: 0 };
+  // Tiga jenis lama selalu ada; jenis pilih-fase (tekanan, pengaman-tunggu, ...) muncul bila pernah terjadi.
+  const pemicu: Partial<Record<JenisPindah, number>> = {
+    algoritma: 0,
+    hijau_maks: 0,
+    merah_maks: 0,
+  };
   const fase: Record<string, number> = {};
   let pertama: number | null = null;
   let terakhir: number | null = null;
   for (const b of baris) {
     if (b.mode === 'max-pressure') detikMode.maxPressure += b.lamaHijauS;
     else detikMode.timer += b.lamaHijauS;
-    if (b.jenis in pemicu) pemicu[b.jenis] += 1;
+    pemicu[b.jenis] = (pemicu[b.jenis] ?? 0) + 1;
     fase[b.faseDipilih] = (fase[b.faseDipilih] ?? 0) + 1;
     pertama = pertama === null ? b.waktu : Math.min(pertama, b.waktu);
     terakhir = terakhir === null ? b.waktu : Math.max(terakhir, b.waktu);
