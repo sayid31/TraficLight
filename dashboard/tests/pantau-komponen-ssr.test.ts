@@ -119,6 +119,20 @@ describe('SSR komponen Layar pantau Tahap 1', () => {
     expect(html).toContain('Belum ada pergantian fase');
   });
 
+  test('PanelLampuBayangan: tombol Unduh log keputusan (CSV) berhref benar; nonaktif tanpa id', () => {
+    const ada = bungkus(
+      createElement(PanelLampuBayangan, { b: bayangan, simpangId: 'sp 1', onDetail: () => {} }),
+    );
+    expect(ada).toContain('Unduh log keputusan (CSV)');
+    expect(ada).toContain('Ringkasan');
+    expect(ada).toContain('href="/api/app/simpang/sp%201/bayangan/keputusan?format=csv&amp;');
+    expect(ada).toContain('batas=5000');
+    const tanpa = bungkus(createElement(PanelLampuBayangan, { b: bayangan }));
+    expect(tanpa).toContain('Unduh log keputusan (CSV)');
+    expect(tanpa).not.toContain('/bayangan/keputusan?');
+    expect(tanpa).toContain('data-disabled');
+  });
+
   test('PanelLampuBayangan tidak aktif: tanpa tombol Detail', () => {
     const html = bungkus(
       createElement(PanelLampuBayangan, { b: { ...bayangan, aktif: false, alasan: 'Mati.' } }),
