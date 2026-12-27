@@ -88,3 +88,24 @@ mendapat hijau = kaki dengan kendaraan menunggu terbanyak. Target selesai: 25 De
   galat; biome bersih berkas diubah. DB sementara (preload); `storage/app.db` tidak disentuh.
 - Belum diuji: tampilan di browser, live dengan CCTV nyata, migrasi pada `storage/app.db` (jalan otomatis saat
   server dimulai), beban tulis berjam-jam, suite penuh.
+
+### Hasil L5 (27 Des 2026): skrip ringkasan kriteria 3 dan 4
+
+- Skrip `dashboard/tools/ringkas-uji-mvp.ts` (bun, tanpa dependensi baru, tidak membaca `storage/app.db`; input hanya CSV
+  hasil unduhan). Perintah: `kriteria3 --log <log.csv> --penilaian <penilaian.csv>` dan `kriteria4 --log <log.csv>`,
+  opsi `--format md|json` (bawaan md). Galat masukan (berkas hilang, kolom kurang, CSV rusak, isian `cocok` selain
+  ya/tidak) memberi pesan Indonesia dan kode keluar 1.
+- Kriteria 3: jumlah titik, persen cocok menurut pemilik (target > 80%), rincian per jenis (tekanan, pengaman-tunggu,
+  hijau-maks, hijau-kosong), dan persen "kaki dipilih = tekanan terbesar di log" (titik dinilai dan seluruh log).
+  Titik dicocokkan ke log lewat `waktu` (waktu_iso atau waktu_ms, toleransi 1 dtk). Berlabel uji awal sampel kecil.
+- Kriteria 4: mesin bayangan (`server/bayangan/mesin.ts`, parameter bawaan `konfig.ts`) dijalankan dua kali pada deret
+  kedatangan yang sama: Max Pressure (urutan `tekanan`, pengaman tunggu 120 dtk) vs waktu tetap (mode timer, hijau 20
+  dtk). Keluaran: rata-rata dan p95 antrean model per kaki dan total, selisih persen, tunggu maksimum per kaki, jumlah
+  pemakaian pengaman tunggu. Berlabel model buatan sendiri, arus jenuh 5100 kend/jam asumsi.
+- Batasan: kedatangan direkonstruksi dari `masuk_per_menit` tiap baris (konstan sampai baris berikutnya; log hanya
+  mencatat saat pergantian fase), jadi perkiraan kasar; model mulai dari antrean kosong; log yang melewati restart
+  server (detik_simulasi turun) ditolak; "waktu tetap" saya artikan mode timer (bukan Max Pressure urutan tetap);
+  angka "= tekanan terbesar" pada jenis `tekanan` hampir tautologi (aturannya memang memilih yang terbesar), ukuran yang
+  berarti adalah kolom cocok dari pemilik. Belum dijalankan pada log CCTV nyata.
+- Verifikasi: `bun test tests/tools/ringkas-uji-mvp.test.ts` 11 lulus (CSV sintetis dibuat dengan `keCsv` asli);
+  `tsc --noEmit -p .` 0 galat; biome bersih untuk berkas diubah. Suite penuh tidak dijalankan.
