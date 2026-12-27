@@ -568,6 +568,7 @@ export default function LayarPantauSimpang({ loaderData }: Route.ComponentProps)
           {bagianTile}
           <PanelLampuBayangan
             b={data.bayangan}
+            simpangId={id}
             tile={tileTingkat}
             onDetail={() => setDrawer(true)}
           />
@@ -578,6 +579,7 @@ export default function LayarPantauSimpang({ loaderData }: Route.ComponentProps)
           <Grid.Col span={{ base: 12, lg: 4 }}>
             <PanelLampuBayangan
               b={data.bayangan}
+              simpangId={id}
               tile={tileTingkat}
               onDetail={() => setDrawer(true)}
             />

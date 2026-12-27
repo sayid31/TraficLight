@@ -214,17 +214,20 @@ kaki (angka kendaraan). Server mencatat satu baris tiap hijau berakhir (pindah f
 
 `<id>` = id simpang Denpasar. Lihat di alamat halaman: `http://localhost:3005/app/pantau/<id>`.
 
-Setelah uji 60 menit, tanpa PowerShell, lewat browser yang sudah login:
+Setelah uji 60 menit, tanpa PowerShell, lewat browser yang sudah login. Di kartu Lampu (halaman
+`/app/pantau/<id>`), di bawah ada pilihan rentang ("1 jam terakhir", "24 jam terakhir", "Semua (maks 5000 baris)"),
+tombol "Unduh log keputusan (CSV)", dan tombol "Ringkasan":
 
-1. Ringkasan (jumlah keputusan, persen waktu per mode, distribusi fase, jumlah per jenis keputusan). Buka di tab
-   baru, lalu salin teksnya:
+1. Klik "Ringkasan" di kartu Lampu (jumlah keputusan, persen waktu per mode, distribusi fase, jumlah per pemicu;
+   tampil di jendela kecil berlabel SIMULASI). Cadangan bila tombol bermasalah: buka alamat ini di tab baru, lalu
+   salin teksnya:
 
    ```text
    http://localhost:3005/api/app/simpang/<id>/bayangan/keputusan/ringkasan
    ```
 
-2. Log lengkap sebagai CSV. Membuka alamat ini di tab baru akan mengunduh berkas
-   `keputusan-bayangan-<id>.csv`:
+2. Klik tombol "Unduh log keputusan (CSV)" di kartu Lampu; berkas `keputusan-bayangan-<id>.csv` terunduh. Cadangan
+   (manual): membuka alamat ini di tab baru juga mengunduh berkas yang sama:
 
    ```text
    http://localhost:3005/api/app/simpang/<id>/bayangan/keputusan?format=csv&batas=5000
@@ -277,7 +280,8 @@ video.
 
 **Langkah:**
 
-1. Setelah uji 60 menit, unduh CSV dan ambil ringkasan (lihat bagian C, "Log keputusan dan alasan pilihan").
+1. Setelah uji 60 menit, klik tombol "Unduh log keputusan (CSV)" di kartu Lampu, lalu klik "Ringkasan" (lihat
+   bagian C, "Log keputusan dan alasan pilihan"; alamat manual tetap boleh sebagai cadangan).
 2. Pilih 20 baris CSV. Aturannya tetap dari awal, misalnya tiap baris ke-N sehingga tersebar rata, dan jangan
    memilih baris yang "bagus saja". Bila baris kurang dari 20, pakai semuanya dan tulis jumlahnya.
 3. Tiap baris: catat `waktu_iso`, kaki di `fase_dipilih` (kaki hijau), nilai `pemicu` (tekanan, pengaman tunggu,

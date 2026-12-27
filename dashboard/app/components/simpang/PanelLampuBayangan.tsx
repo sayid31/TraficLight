@@ -13,6 +13,7 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import { FiAlertTriangle, FiInfo, FiList } from 'react-icons/fi';
 import { LencanaTingkat } from '~/components/simpang/LencanaTingkat';
+import { UnduhLogKeputusan } from '~/components/simpang/UnduhLogKeputusan';
 import { Lampu, Lencana, TATA, WARNA } from '~/components/simulasi/DiagramSimpang';
 import {
   type BayanganPantau,
@@ -247,8 +248,11 @@ export function PanelLampuBayangan({
   b,
   onDetail,
   tile,
+  simpangId,
 }: {
   b: BayanganPantau | undefined;
+  /** Id simpang untuk unduh log keputusan; tanpa id, tombol nonaktif. */
+  simpangId?: string;
   /** Keadaan tile per kamera: sumber tingkat macet eksperimental (T4, hanya lewat WS live). */
   tile?: Readonly<Record<string, SumberTingkat | undefined>>;
   /** Membuka Drawer "Detail per kaki" (di luar kartu supaya tinggi kartu tetap). */
@@ -338,6 +342,9 @@ export function PanelLampuBayangan({
           </Button>
         </Stack>
       )}
+      <Stack mt="xs">
+        <UnduhLogKeputusan simpangId={simpangId} />
+      </Stack>
     </Paper>
   );
 }
