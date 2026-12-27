@@ -4,6 +4,20 @@ Dibuat: 25 Des 2026, atas perintah pemilik ("berikan langkah uji lagi di plan/uj
 jelas per bagiannya").
 Acuan: `plan/2026-12-23-mvp-max-pressure-kamera.md` (kriteria 1-5) dan `plan/2026-12-23-pantau-otomatis-adaptif.md`.
 
+## Ringkasan langkah (checklist, 27 Des 2026)
+
+Rincian ada di bagian yang ditunjuk. Urutan dan langkah manajer ada di
+`plan/2026-12-23-mvp-max-pressure-kamera.md` ("Langkah konkret berikutnya").
+
+- [ ] P1 (5 mnt): salin `storage/app.db` sebagai cadangan. Bagian A langkah 6.
+- [ ] P2 (10 mnt): `$env:DETEKSI_PROVIDER="dml"`, lalu `bun run dev` dengan DB biasa. Bagian A.
+- [ ] P3 (60-70 mnt): uji 1 jam pemantauan otomatis; catat FPS tiap 10-15 mnt. Bagian B.
+- [ ] P4 (10 mnt): periksa mode bayangan lewat tombol Ringkasan (target Max Pressure >=90%). Bagian C.
+- [ ] P5 (40-60 mnt): unduh CSV, pilih 20 titik, isi tabel penilaian. Bagian D.
+- [ ] P6 (5 mnt): simpan CSV di `dashboard/storage/uji-mvp/` (diabaikan git), lalu jalankan
+  `bun tools/ringkas-uji-mvp.ts kriteria3 ...` dan `kriteria4 ...`. Bagian F.
+- [ ] P7: kirim hasil ke manajer sebagai angka atau teks saja, tanpa gambar kamera. Bagian F.
+
 Cara pakai: kerjakan bagian A dulu, lalu B, C, D. Isi tabel "Catatan hasil" di tiap bagian. Semua perintah
 dijalankan di PowerShell, dari folder `dashboard`.
 
