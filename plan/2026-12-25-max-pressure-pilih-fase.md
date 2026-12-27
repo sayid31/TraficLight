@@ -1,8 +1,8 @@
 # Max Pressure memilih fase dengan tekanan terbesar (bayangan)
 
-Status: dikerjakan (kode oleh coder pada cabang `fitur/max-pressure-pilih-fase`)
+Status: kode selesai (`45d1656`, merge ke `main` lokal); uji nyata belum
 Tanggal plan: 2026-12-25
-Terakhir diperbarui: 2026-12-25
+Terakhir diperbarui: 2026-12-27
 
 ## Tujuan
 Lampu bayangan (SIMULASI) memilih fase hijau berikutnya berdasarkan tekanan terbesar, bukan urutan tetap Utara,
@@ -78,3 +78,21 @@ mendapat hijau = kaki terpadat") bisa diukur dari log. Tidak mengendalikan lampu
 - Tidak ada klaim akurasi. Hanya satu simpang. Belum diuji di CCTV nyata.
 
 ## Hasil (diisi setelah selesai)
+Ringkasan 27 Des 2026: kode selesai dan di-merge ke `main` lokal (`45d1656`). Belum diuji di CCTV nyata.
+
+- Aturan: fase dengan tekanan terbesar dipilih (bawaan `tekanan`), sesuai bagian "Keputusan hasil diskusi" di atas:
+  hijau min 10 dtk, maks 60 dtk, selisih >= 2 kendaraan, pengaman tunggu 120 dtk, jenis keputusan `tekanan`,
+  `pengaman-tunggu`, `hijau-maks`, `hijau-kosong`.
+- Env (dibaca di `dashboard/server/bayangan/konfig.ts`): `BAYANGAN_URUTAN` = `tekanan` (bawaan) atau `tetap` (urutan
+  lama U, T, S, B); `BAYANGAN_TUNGGU_MAKS` = 120 (detik, rentang 10-3600).
+- Tes: tes mesin dan paritas di `dashboard/tests/bayangan/`; tes terakhir pada `f084d91`: 2326 lulus, 23 dilewati,
+  0 gagal (suite penuh, angka dari manajer).
+- Alat ukur: tombol Unduh log keputusan (CSV) dan Ringkasan (`4cf8efa`); skrip `dashboard/tools/ringkas-uji-mvp.ts`
+  (`f084d91`).
+
+Batasan:
+- `perkiraanSisa` (perkiraan sisa antrean di model) belum diverifikasi pada data nyata.
+- Efisiensi pada dua kaki padat yang bergantian belum diukur.
+- Ambang (10, 60, 2, 120 dtk) adalah asumsi; jangan disetel sebelum ada data nyata.
+- Tekanan = antrean model, bukan antrean kamera; deteksi baru menangkap sekitar 1/3 kendaraan.
+- Tidak ada klaim akurasi atau klaim lebih baik dari waktu tetap.

@@ -1,8 +1,67 @@
 # MVP Max Pressure dari kamera (satu simpang, 4 kamera)
 
-Status: rencana (kriteria menunggu konfirmasi pemilik)
+Status: kode MVP selesai (27 Des 2026); uji nyata belum; bukti nyata 0 dari 5 kriteria
 Tanggal plan: 2026-12-23
-Terakhir diperbarui: 2026-12-23
+Terakhir diperbarui: 2026-12-27
+
+## Status 27 Des 2026
+Ringkasan: kode MVP selesai dan sudah di-merge ke `main` lokal. Bukti nyata: 0 dari 5 kriteria. Belum pernah diuji di
+CCTV dan DML nyata. `main` lokal belum di-push (`origin/main` masih `6c8243f`, jauh di belakang).
+Tes terakhir pada `f084d91`: 2326 lulus, 23 dilewati, 0 gagal; biome bersih; typecheck lulus. Ini tes sintetis, bukan
+bukti uji nyata.
+
+Langkah implementasi:
+
+| Langkah | Isi | Kode | Diuji nyata | Merge ke `main` lokal |
+| --- | --- | --- | --- | --- |
+| L1 | Pemantauan otomatis adaptif | selesai | belum | `67bc5a0`; perbaikan jeda `f9ab33d` |
+| L2 | Log keputusan bayangan | selesai | belum | `60e160c` |
+| L3 | Alasan pilihan di kartu Lampu | selesai | belum | `60e160c` |
+| L4 | Stabilitas 4 kamera (tidak jatuh ke mode timer) | tidak ada commit khusus; diukur lewat uji nyata | belum | belum diverifikasi |
+| L5 | Skrip ringkasan kriteria 3 dan 4 | selesai | belum (belum dijalankan pada log nyata) | `f084d91` |
+| L6 | Laporan | kerangka saja; hasil uji kosong | belum | `f084d91` |
+
+Pendukung: Max Pressure memilih fase `45d1656`; tombol Unduh log keputusan (CSV) dan Ringkasan `4cf8efa`; CLAUDE.md
+MVP baru `e2390d7`; plan awal `7de70b4`.
+
+Kriteria selesai:
+
+| Kriteria | Kode | Diuji nyata |
+| --- | --- | --- |
+| 1. >=1 jam tanpa halaman dibuka; Max Pressure >=90% waktu | selesai (L1) | belum |
+| 2. Tiap keputusan tercatat di log | selesai (L2) | belum |
+| 3. 20 titik diperiksa pemilik, target >80% cocok | alat selesai (`45d1656`, `4cf8efa`, `f084d91`) | belum |
+| 4. Max Pressure vs waktu tetap di model bayangan | skrip selesai (`f084d91`) | belum |
+| 5. Laporan 2-3 halaman | kerangka selesai (`f084d91`) | belum; menunggu hasil uji |
+
+## Langkah konkret berikutnya
+Urutan wajib. Langkah rinci uji ada di `plan/uji.md` (ada checklist di paling atas). Pelaku: Pemilik atau
+Manajer/worker.
+
+| No | Pelaku | Perkiraan waktu | Langkah | Selesai bila | Bergantung pada |
+| --- | --- | --- | --- | --- | --- |
+| P1 | Pemilik | 5 mnt | Salin `dashboard/storage/app.db` sebagai cadangan (server harus mati). Lihat `plan/uji.md` A langkah 6. | Berkas salinan ada di `storage/`. | Tidak ada |
+| P2 | Pemilik | 10 mnt | Di PowerShell, dari folder `dashboard`: `$env:DETEKSI_PROVIDER="dml"`, lalu `bun run dev` (DB biasa; jangan isi `DATABASE_FILE`). | Baris `pantau otomatis: simpang dinyalakan` muncul di log. | P1 |
+| P3 | Pemilik | 60-70 mnt | Uji 1 jam pemantauan otomatis (`plan/uji.md` B). Catat FPS tiap 10-15 mnt. Tutup tab 10 mnt di tengah uji. | Tabel catatan B terisi; tercatat berapa menit simpang jalan tanpa putus. | P2 |
+| P4 | Pemilik | 10 mnt | Periksa mode bayangan lewat tombol Ringkasan di kartu Lampu (`plan/uji.md` C). Target Max Pressure >=90% waktu. | Tabel catatan C terisi; persen Max Pressure tertulis. | P3 (jalan bersamaan) |
+| P5 | Pemilik | 40-60 mnt | Klik "Unduh log keputusan (CSV)"; pilih 20 titik dengan aturan tetap; isi tabel penilaian (`plan/uji.md` D). | 20 baris terisi (atau semua baris bila kurang dari 20); persen cocok tercatat. | P3 |
+| P6 | Pemilik | 5 mnt | Simpan CSV log dan CSV penilaian dalam satu folder. Pakai `dashboard/storage/uji-mvp/` (`dashboard/storage/` ada di `.gitignore`, baris 32). `_eksperimen/uji-mvp/` TIDAK diabaikan git (hanya `_eksperimen/pm-*`), jadi jangan di-commit bila dipakai. Lalu dari folder `dashboard`: `bun tools/ringkas-uji-mvp.ts kriteria3 --log <log.csv> --penilaian <penilaian.csv>` dan `bun tools/ringkas-uji-mvp.ts kriteria4 --log <log.csv>`. | Kedua perintah mencetak ringkasan tanpa galat. | P5 |
+| P7 | Pemilik | 5 mnt | Kirim hasil ke manajer sebagai angka atau teks saja (tabel B, C, D, keluaran skrip). Tanpa gambar kamera, tanpa URL CCTV. | Manajer menerima semua tabel. | P6 |
+| M1 | Manajer + writer | 30 mnt | Isi tabel hasil di `laporan/2026-12-mvp-max-pressure-kamera.md`; periksa ulang angka yang bersumber dari manajer. | Laporan memisahkan "terbukti" dan "asumsi"; tiap angka punya sumber. | P7 |
+| M2 | Releaser (atas perintah pemilik) | belum diperkirakan | Commit dokumen hasil. | Commit ada di cabang dok, lalu merge `--no-ff`. | M1 |
+| M3 | Manajer (HANYA atas perintah pemilik) | belum diperkirakan | Push ke GitHub. Gerbang rahasia dulu: tidak ada `.env`, `urlcctv.csv`, atau host CCTV di yang akan di-push. | Gerbang rahasia lulus; push berhasil. | M2 + perintah pemilik |
+| M4 | Manajer | belum diperkirakan | Perbarui PM dashboard (task 49-54 dan task baru MVP). Cadangkan dulu. | Status task sesuai plan ini. | M2 |
+| M5 | Manajer -> debugger | bila uji gagal | Kirim log (baris `pantau otomatis:` dan `live simpang:`), nilai `DETEKSI_PROVIDER`, dan JSON `/api/app/live-simpang/pantau-otomatis` ke debugger. Penyetelan ambang (2 kendaraan, 120 dtk, 10-60 dtk) hanya setelah ada data nyata. | Penyebab kegagalan tercatat. | P3, P4, atau P5 gagal |
+
+## Keputusan dan isu terbuka
+- Marka Surabi meleset di live (dibekukan, bukan syarat MVP). Hipotesis: sesi live memakai penanda lama, atau
+  lebar/panjang kalibrasi tertukar. Belum terbukti; butuh data pemilik (`plan/uji.md` E).
+- Deteksi baru menangkap sekitar 1/3 motor di antrean padat.
+- Tekanan berasal dari antrean MODEL, bukan antrean kamera. Bobot PCU masih placeholder.
+- Multi-simpang bersamaan ditunda (`maksSimpang = 1`).
+- Fine-tune Denpasar (T8) menunggu keputusan Colab dan privasi.
+- Task 47 (deteksi latar versi lama) digantikan plan pantau otomatis adaptif.
+- Syarat layanan pengelola CCTV Denpasar perlu dicek pemilik.
 
 ## Tujuan
 Keputusan pemilik 23 Des 2026: untuk satu simpang 4 kaki dengan 4 kamera, sistem membaca kondisi lalu lintas dari

@@ -1,8 +1,8 @@
 # Pemantauan otomatis adaptif
 
-Status: rencana (aturan kapasitas menunggu konfirmasi pemilik)
+Status: kode selesai, uji nyata belum (27 Des 2026). Merge ke `main` lokal: L1 `67bc5a0`, perbaikan jeda `f9ab33d`.
 Tanggal plan: 2026-12-23
-Terakhir diperbarui: 2026-12-23
+Terakhir diperbarui: 2026-12-27
 
 ## Tujuan
 Begitu server menyala, simpang yang muat kapasitas langsung dideteksi dan bayangan Max Pressure berjalan sendiri,
@@ -121,3 +121,9 @@ Regresi di mesin pemilik: live "Dijeda sementara" dan tidak jalan. Akar: tenggan
 - Tombol "Mulai live simpang" dihapus dari UI saat pemantauan otomatis aktif; tampil hanya bila `aktif=false` (env `DETEKSI_PANTAU_OTOMATIS=0`) lewat komponen `AksiLiveSimpang.tsx`. "Ganti ke simpang ini" (super-admin) tetap.
 - Klik Mulai/Lanjutkan yang menggantung: `KoleksiLive.serial` memasang POST di belakang `mulai` supervisor (sampai `LIVE_SIBUK` 120 dtk). Kini supervisor menandai `sedangMenyalakan()`; POST Mulai dan Lanjutkan saat itu langsung 409 `PANTAU_MENYALAKAN` ("Server sedang menyalakan ... Tunggu sebentar"). DELETE (Hentikan) tidak diubah dan masih bisa antre.
 - Tes: pantau-otomatis (warm-up lambat, rendah sebentar, henti hanya setelah 180 dtk, jeda habis tidak langsung henti, Lanjutkan), live-simpang-api (lanjutkan, PANTAU_MENYALAKAN, Mulai membatalkan jeda), pantau-komponen-ssr (tombol Mulai/Lanjutkan per status). Belum diuji di CCTV/DML nyata dan browser.
+
+## Ringkasan 27 Des 2026
+- Perbaikan jeda sudah di-merge ke `main` lokal (`f9ab33d`): tenggang 180 dtk, tombol Mulai dihapus saat pemantauan
+  otomatis aktif, tombol Lanjutkan, tombol "Coba nyalakan". L1 sendiri di `67bc5a0`.
+- Uji nyata belum ada. Langkah: `plan/uji.md` bagian B (1 jam, DML, tanpa tombol Mulai, tutup halaman 10 menit di
+  tengah). Jadwal dan urutan: bagian "Langkah konkret berikutnya" di `plan/2026-12-23-mvp-max-pressure-kamera.md`.
