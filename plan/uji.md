@@ -389,6 +389,17 @@ Yang akan saya buat:
   bayangan (berlabel asumsi). Menunggu L2/L5; belum ada.
 - Kriteria 5: laporan 2-3 halaman di `laporan/` yang memisahkan "terbukti" dan "asumsi". Belum ada.
 
+Skrip ringkasan L5 sudah ada (27 Des 2026; belum dijalankan pada log CCTV nyata). Perintah PowerShell dari folder
+`dashboard`; isian tabel D disimpan sebagai CSV dengan kolom `waktu,kaki_dipilih,kaki_terpadat_menurut_pemilik,cocok,catatan`
+(`waktu` = `waktu_iso` dari log, `cocok` = ya atau tidak):
+
+```powershell
+bun tools/ringkas-uji-mvp.ts kriteria3 --log "C:\unduhan\log.csv" --penilaian "C:\unduhan\penilaian.csv"
+bun tools/ringkas-uji-mvp.ts kriteria4 --log "C:\unduhan\log.csv" --format json
+```
+
+Kriteria 4 hanya perkiraan kasar di model buatan sendiri (arus jenuh 5100 kend/jam asumsi), bukan lalu lintas nyata.
+
 ---
 
 ## G. Mematikan dan membersihkan setelah uji
