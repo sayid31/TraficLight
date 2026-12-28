@@ -284,6 +284,11 @@ export class KoleksiLive {
     return a ? { simpangId: a.simpangId, nama: a.nama, kameraIds: [...a.kamera.keys()] } : null;
   }
 
+  /** Pengelola sesi kamera `kameraId` pada simpang aktif, atau null (tanpa memulai apa pun). */
+  pengelolaKamera(kameraId: string): PengelolaLive | null {
+    return this.rapikan()?.kamera.get(kameraId)?.pengelola ?? null;
+  }
+
   /** id pengguna yang memulai simpang aktif (izin henti), atau null. */
   get pemulai(): string | null {
     return this.rapikan()?.konteks.actor?.id ?? null;

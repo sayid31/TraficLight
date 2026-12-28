@@ -83,6 +83,7 @@ import {
   type KebijakanSambung,
   type SumberVideo,
 } from './sumber';
+import type { TapHulu } from './tap-hulu';
 import { lepasUkurKamera, type PenghitungKamera, ukurKamera } from './ukur';
 
 /** Pendengar frame mentah sesi live (pembuat gambar latar menumpang sesi tanpa sambungan kedua). */
@@ -556,6 +557,19 @@ export class PengelolaLive {
     return () => {
       this.pendengar.delete(e);
     };
+  }
+
+  /**
+   * Pasang tap pada aliran fMP4 hulu sesi CCTV kamera `kameraId` (sesi bermode `mse` yang sudah siap). null bila
+   * tidak ada sesi untuk kamera itu, sesi memakai JPEG, atau aliran belum siap. Mengembalikan pelepas.
+   */
+  pasangTapHulu(kameraId: string, t: TapHulu): (() => void) | 'belum-siap' | null {
+    const s = this.sesi;
+    if (!s || s.dihentikan || s.sumber !== 'cctv' || s.kameraId !== kameraId || !s.mse) return null;
+    const sm = s.sumberAktif as Partial<SumberMse> | null;
+    if (!sm) return 'belum-siap'; // sesi mse sedang membuka sumber
+    if (!sm.pasangTapHulu) return null;
+    return sm.pasangTapHulu(t) ?? 'belum-siap'; // init belum diterima (menyambung / sambung ulang)
   }
 
   /**

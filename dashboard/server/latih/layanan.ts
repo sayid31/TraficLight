@@ -21,6 +21,7 @@ import { layananCctv } from '../cctv/layanan';
 import { pesanGalatAman } from '../cctv/penyamaran';
 import { bacaPrivasi, dimensiJpeg } from '../cctv/snapshot';
 import { jalurFfmpeg } from '../deteksi/ffmpeg';
+import { pasangTapHuluLive } from '../deteksi/live-aktif';
 import { gerbangBerat, klipTerkunci, pesanGerbang } from '../deteksi/tugas-berat';
 import { logger } from '../logger';
 import { versiAktif } from '../penanda/layanan';
@@ -1177,6 +1178,11 @@ const catat = (pesan: string, meta?: Record<string, unknown>) => {
   logger.info(aman, pesan);
 };
 
+/** `LATIH_REKAM_MENUMPANG` bernilai 0/false/off/no (tanpa peka huruf besar-kecil) = fitur rekam menumpang mati. */
+export function menumpangMati(nilai: string | undefined): boolean {
+  return ['0', 'false', 'off', 'no'].includes((nilai ?? '').trim().toLowerCase());
+}
+
 /** Rakitan nyata: daftar CCTV, privasi, audit, ffmpeg dari env. */
 export function buatLayananLatihNyata(): LayananLatih {
   const dir = dirLatih();
@@ -1198,6 +1204,9 @@ export function buatLayananLatihNyata(): LayananLatih {
     relay: mulaiRelayHls,
     konfig: () => konfigLatihDariEnv(),
     snapshotAktif: () => layananCctv().snapshot.kameraAktif,
+    // Rekam menumpang aliran live simpang; LATIH_REKAM_MENUMPANG = 0/false/off/no (tanpa peka huruf besar-kecil)
+    // = selalu sambungan sendiri (perilaku lama).
+    ...(menumpangMati(process.env.LATIH_REKAM_MENUMPANG) ? {} : { pasangTap: pasangTapHuluLive }),
     log: catat,
     python: new AlatPython({ python: () => jalurPython(), log: catat }),
     indonesia: () => foldersIndonesia(),

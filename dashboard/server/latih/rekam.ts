@@ -12,8 +12,10 @@ import { GalatCctv } from '../cctv/galat';
 import { pesanGalatAman, turunanRahasia } from '../cctv/penyamaran';
 import { type AreaPrivasi, filterPrivasi } from '../cctv/snapshot';
 import { ambilKunci, lepasKunci } from '../deteksi/kunci-kamera';
+import type { HasilPasangTap, TapHulu } from '../deteksi/tap-hulu';
 import { jalurKlip, jalurSementara, siapkanFolder } from './jalur';
 import { namaDasar, namaUnik } from './nama';
+import { TapRekam } from './rekam-tap';
 import type { RelayHls } from './relay-hls';
 import { hitungKuota, type KonfigLatih, type MetaKlip } from './retensi';
 
@@ -33,6 +35,11 @@ export interface OpsiArgsRekam {
   protokol?: string;
   /** Batas ukuran keluaran (byte), mis. sisa kuota. */
   maksByte?: number;
+  /**
+   * Mode menumpang: masukan fMP4 dari stdin (`pipe:0`), bukan alamat; `url` diabaikan. Tanpa protokol jaringan.
+   * Dengan filter privasi (encode) dibatasi 2 thread supaya deteksi live tidak kehabisan CPU.
+   */
+  dariPipa?: boolean;
 }
 
 /** Argumen ffmpeg rekam (murni). Tanpa `-nostdin`: perintah batal ("q") dikirim lewat stdin. */
@@ -42,12 +49,16 @@ export function argsRekam(o: OpsiArgsRekam): string[] {
     '-nostats',
     '-loglevel',
     'error',
-    '-protocol_whitelist',
-    o.protokol ?? PROTOKOL_JARINGAN,
-    '-rw_timeout',
-    '15000000',
-    '-i',
-    o.url,
+    ...(o.dariPipa
+      ? ['-f', 'mp4', '-i', 'pipe:0']
+      : [
+          '-protocol_whitelist',
+          o.protokol ?? PROTOKOL_JARINGAN,
+          '-rw_timeout',
+          '15000000',
+          '-i',
+          o.url,
+        ]),
     '-t',
     String(o.durasiDetik),
     '-an',
@@ -65,6 +76,7 @@ export function argsRekam(o: OpsiArgsRekam): string[] {
           '20',
           '-pix_fmt',
           'yuv420p',
+          ...(o.dariPipa ? ['-threads', '2'] : []),
         ]
       : ['-c', 'copy']),
     ...(o.maksByte && o.maksByte > 0 ? ['-fs', String(Math.floor(o.maksByte))] : []),
@@ -104,13 +116,28 @@ export function argsProbe(berkas: string): string[] {
   return ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', berkas];
 }
 
+/** Bungkus pelepas supaya aman dipanggil berulang. */
+function lepasSekali(f: () => void): () => void {
+  let sudah = false;
+  return () => {
+    if (sudah) return;
+    sudah = true;
+    f();
+  };
+}
+
 /** Proses anak untuk perekam: seperti `ProsesAnak` plus stdout dan `berhenti()` (kirim "q" ke stdin). */
 export interface ProsesRekam {
   stdout: ReadableStream<Uint8Array> | null;
   stderr: ReadableStream<Uint8Array> | null;
   exited: Promise<number>;
   kill(): void;
+  /** Mode sendiri: kirim "q" ke stdin. Mode menumpang (stdin = data): pakai `akhiriMasukan`. */
   berhenti(): void;
+  /** Mode menumpang: tulis fMP4 ke stdin; Promise = tekanan balik (selesai saat sudah di-flush). */
+  tulis?(data: Uint8Array): void | Promise<void>;
+  /** Mode menumpang: tutup stdin (ffmpeg menyelesaikan klip dari yang sudah diterima). Tidak melempar. */
+  akhiriMasukan?(): void;
 }
 export type PemijahRekam = (biner: string, args: string[]) => ProsesRekam;
 
@@ -125,6 +152,19 @@ export const pemijahRekamBun: PemijahRekam = (biner, args) => {
       try {
         p.stdin.write('q');
         p.stdin.flush();
+      } catch {
+        // proses sudah berakhir
+      }
+    },
+    tulis: (data) => {
+      p.stdin.write(data);
+      return Promise.resolve(p.stdin.flush()).then(() => undefined);
+    },
+    akhiriMasukan: () => {
+      try {
+        void Promise.resolve(p.stdin.end()).catch(() => {
+          // proses sudah berakhir: masukan memang sudah tertutup
+        });
       } catch {
         // proses sudah berakhir
       }
@@ -195,7 +235,11 @@ export interface StatusTugas {
   pesan: string | null;
   /** Kode penyebab gagal yang aman (mis. SERTIFIKAT, DITOLAK, CODEC, DURASI_PENDEK); null bila tidak gagal. */
   alasan: string | null;
+  /** `menumpang` = diambil dari aliran live yang berjalan (tanpa sambungan baru); `sendiri` = sambungan sendiri ke sumber. */
+  mode: ModeRekam;
 }
+
+export type ModeRekam = 'menumpang' | 'sendiri';
 
 export interface KonteksRekam {
   actor: { id: string; email?: string | null } | null;
@@ -228,6 +272,11 @@ export interface DepRekam {
   snapshotAktif(): string | null;
   /** true bila tugas lain yang berbagi kunci tunggal (ambil frame) sedang berjalan. */
   tugasLainAktif?(): boolean;
+  /**
+   * Opsional: menumpang aliran fMP4 live simpang yang berjalan. Tanpa dep ini (atau `LATIH_REKAM_MENUMPANG=0`) rekam
+   * selalu lewat sambungan sendiri. Hasil `tidak-live` = jalur lama; `kamera-lain`/`tanpa-video` = ditolak (409).
+   */
+  pasangTap?(kameraId: string, tap: TapHulu): HasilPasangTap;
   log?(pesan: string, meta?: Record<string, unknown>): void;
   sekarang?(): number;
   durasiMin?: number;
@@ -249,6 +298,9 @@ interface Aktif {
   ts: string;
   proses: ProsesRekam | null;
   selesai: Promise<void>;
+  /** Mode menumpang: tap yang menyalurkan aliran live ke ffmpeg, dan pelepasnya (idempoten). */
+  tap: TapRekam | null;
+  lepasTap: () => void;
 }
 
 export class PerekamKlip {
@@ -310,8 +362,9 @@ export class PerekamKlip {
         `Durasi harus bilangan bulat ${min}-${maks} detik.`,
       );
     const lokasi = this.dep.lokasi(kameraId);
-    const url = lokasi === null ? null : this.dep.urlUntuk(kameraId);
-    if (lokasi === null || !url)
+    // Mode menumpang tidak memakai alamat: dengan `pasangTap` alamat baru dibaca bila jatuh ke jalur sendiri.
+    const urlAwal = lokasi === null || this.dep.pasangTap ? null : this.dep.urlUntuk(kameraId);
+    if (lokasi === null || (!urlAwal && !this.dep.pasangTap))
       throw new GalatCctv(404, 'KAMERA_TIDAK_ADA', 'Kamera tidak ada di daftar CCTV.');
     if (this.aktif || this.dep.tugasLainAktif?.())
       throw new GalatCctv(
@@ -327,19 +380,61 @@ export class PerekamKlip {
         'KUOTA_PENUH',
         'Kuota penyimpanan klip penuh. Hapus klip lama lebih dulu.',
       );
-    if (this.dep.snapshotAktif() !== null)
-      throw new GalatCctv(
-        409,
-        'KAMERA_SIBUK',
-        'Satu kamera sedang diambil gambarnya. Coba lagi sebentar lagi.',
-      );
-    const privasi = this.dep.privasi(kameraId); // melempar bila berkas privasi rusak
-    if (!ambilKunci(kameraId, PEMILIK_REKAM))
-      throw new GalatCctv(
-        409,
-        'KAMERA_SIBUK',
-        'Kamera lain sedang dipakai. Tunggu sampai selesai, lalu coba lagi.',
-      );
+    // Menumpang live simpang yang berjalan: nol sambungan baru ke sumber, jadi tanpa kunci kamera dan alamat.
+    let privasi: AreaPrivasi | null = null;
+    // Filter dihitung SEBELUM tap/kunci/`aktif` dipasang: bila melempar, tidak ada yang perlu dilepas.
+    let filter: string | null = null;
+    let tap: TapRekam | null = null;
+    let lepasTap = () => {};
+    if (this.dep.pasangTap) {
+      privasi = this.dep.privasi(kameraId); // melempar bila berkas privasi rusak (sebelum tap terpasang)
+      filter = filterPrivasi(privasi);
+      const kandidat = new TapRekam();
+      const h = this.dep.pasangTap(kameraId, kandidat);
+      if (h.ok) {
+        tap = kandidat;
+        lepasTap = lepasSekali(h.lepas);
+      } else if (h.sebab === 'kamera-lain')
+        throw new GalatCctv(
+          409,
+          'LIVE_KAMERA_LAIN',
+          'Rekam hanya untuk kamera yang sedang dipantau. Hentikan pantau dulu, atau pilih kamera yang sedang live.',
+        );
+      else if (h.sebab === 'belum-siap')
+        throw new GalatCctv(
+          409,
+          'LIVE_BELUM_SIAP',
+          'Live kamera ini sedang menyambung. Coba lagi beberapa saat.',
+        );
+      else if (h.sebab === 'tanpa-video')
+        throw new GalatCctv(
+          409,
+          'LIVE_TANPA_VIDEO',
+          'Live kamera ini memakai tampilan gambar (JPEG) sehingga rekaman tidak bisa menumpang. Hentikan pantau simpang ini, lalu coba lagi.',
+        );
+    }
+    const menumpang = tap !== null;
+    let url: string | null = null;
+    if (!menumpang) {
+      url = this.dep.pasangTap ? this.dep.urlUntuk(kameraId) : urlAwal;
+      if (!url) throw new GalatCctv(404, 'KAMERA_TIDAK_ADA', 'Kamera tidak ada di daftar CCTV.');
+      if (this.dep.snapshotAktif() !== null)
+        throw new GalatCctv(
+          409,
+          'KAMERA_SIBUK',
+          'Satu kamera sedang diambil gambarnya. Coba lagi sebentar lagi.',
+        );
+      if (!this.dep.pasangTap) {
+        privasi = this.dep.privasi(kameraId); // melempar bila berkas privasi rusak
+        filter = filterPrivasi(privasi);
+      }
+      if (!ambilKunci(kameraId, PEMILIK_REKAM))
+        throw new GalatCctv(
+          409,
+          'KAMERA_SIBUK',
+          'Kamera lain sedang dipakai. Tunggu sampai selesai, lalu coba lagi.',
+        );
+    }
 
     let a: Aktif;
     try {
@@ -370,16 +465,20 @@ export class PerekamKlip {
           kode: null,
           pesan: null,
           alasan: null,
+          mode: menumpang ? 'menumpang' : 'sendiri',
         },
-        rahasia: turunanRahasia(url),
+        rahasia: url ? turunanRahasia(url) : [],
         mulaiMs,
         batal: false,
         ts,
         proses: null,
         selesai: Promise.resolve(),
+        tap,
+        lepasTap,
       };
     } catch (e) {
-      lepasKunci(PEMILIK_REKAM);
+      lepasTap();
+      if (!menumpang) lepasKunci(PEMILIK_REKAM);
       throw e;
     }
     this.aktif = a;
@@ -400,18 +499,20 @@ export class PerekamKlip {
           durasiDetik,
           hitunganManual,
           privasi: privasi !== null,
+          mode: a.status.mode,
         },
       });
     const status = { ...a.status };
     a.selesai = this.jalankan(
       a,
       url,
-      filterPrivasi(privasi),
+      filter,
       Math.max(0, kuota.sisaByte),
       privasi !== null,
       auditRekam,
     ).finally(() => {
-      lepasKunci(PEMILIK_REKAM);
+      a.lepasTap();
+      if (!menumpang) lepasKunci(PEMILIK_REKAM);
       const akhir = this.status();
       if (this.aktif === a) this.aktif = null;
       this.terakhir = akhir ? { ...akhir, sisaDetik: null } : null;
@@ -429,7 +530,9 @@ export class PerekamKlip {
       konteks,
       meta: { kameraId: a.status.kameraId, nama: a.status.nama },
     });
-    a.proses?.berhenti();
+    // Menumpang: stdin ffmpeg berisi data (bukan perintah), jadi "q" tidak dipakai; masukan ditutup.
+    if (a.tap) a.proses?.akhiriMasukan?.();
+    else a.proses?.berhenti();
     const jeda = this.dep.jedaBatalMs ?? 5000;
     const t = setTimeout(() => a.proses?.kill(), jeda);
     (t as { unref?: () => void }).unref?.();
@@ -455,7 +558,7 @@ export class PerekamKlip {
 
   private async jalankan(
     a: Aktif,
-    url: string,
+    url: string | null,
     filter: string | null,
     sisaByte: number,
     adaPrivasi: boolean,
@@ -468,7 +571,7 @@ export class PerekamKlip {
       for (const f of [a.ts, mp4Sementara]) rmSync(f, { force: true });
     };
     try {
-      if (this.dep.validasiAlamat) {
+      if (this.dep.validasiAlamat && !a.tap) {
         try {
           await this.dep.validasiAlamat(a.status.kameraId);
         } catch {
@@ -508,8 +611,14 @@ export class PerekamKlip {
               filter,
               protokol: this.dep.protokol,
               maksByte: sisaByte,
+              dariPipa: a.tap !== null,
             }),
           );
+          const p = a.proses;
+          a.tap?.sambung({
+            tulis: (d) => p.tulis?.(d),
+            akhiri: () => p.akhiriMasukan?.(),
+          });
         } catch (e) {
           this.dep.log?.('latih: ffmpeg tidak bisa dijalankan', {
             galat: this.aman(String(e instanceof Error ? e.message : e), a, 200),
@@ -530,10 +639,13 @@ export class PerekamKlip {
           return { kode: k, ekor: e, habisWaktu };
         } finally {
           clearTimeout(timer);
+          // ffmpeg sudah berakhir: berhenti menerima aliran live (selesai/putusnya live setelah ini bukan pemotongan).
+          a.tap?.berhenti();
+          a.lepasTap();
         }
       };
 
-      let hasilRekam = await rekamSekali(url);
+      let hasilRekam = await rekamSekali(url ?? '');
       if (!hasilRekam) {
         this.gagal(
           a,
@@ -546,6 +658,7 @@ export class PerekamKlip {
       // Rantai sertifikat server tidak lengkap: ffmpeg gagal, tetapi relay lokal (AIA) bisa menyambung.
       if (
         !a.batal &&
+        url &&
         ukuranTsSaatIni() === 0 &&
         this.dep.relay &&
         klasifikasiGalat(hasilRekam.ekor).alasan === 'SERTIFIKAT'
@@ -624,6 +737,7 @@ export class PerekamKlip {
         return;
       }
       const ukuran = statSync(mp4Sementara).size;
+      const terpotongLive = a.tap?.terpotong === true;
       const meta: MetaKlip = {
         kameraId: a.status.kameraId,
         nama,
@@ -632,7 +746,7 @@ export class PerekamKlip {
         ukuranByte: ukuran,
         privasi: adaPrivasi,
         gt: a.status.hitunganManual,
-        status: kode === 0 && !habisWaktu ? 'ok' : 'terpotong',
+        status: kode === 0 && !habisWaktu && !terpotongLive ? 'ok' : 'terpotong',
         frameDiambil: null,
       };
       const j = jalurKlip(dir, nama);
@@ -643,6 +757,9 @@ export class PerekamKlip {
       rmSync(a.ts, { force: true });
       a.status.keadaan = 'selesai';
       a.status.ukuranByte = ukuran;
+      if (terpotongLive)
+        a.status.pesan =
+          'Live berhenti atau tersambung ulang di tengah rekam; klip lebih pendek dari yang diminta.';
       this.dep.log?.('latih: rekam selesai', {
         nama,
         durasi: meta.durasiDetik,

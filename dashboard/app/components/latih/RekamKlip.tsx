@@ -106,8 +106,9 @@ export function RekamKlip({ tugas, kuotaPenuh, sibukLain = false, onUbah }: Prop
             {p.maks} MB.
           </Text>
           <Text size="sm">
-            Selama merekam, kamera lain tidak bisa ditayangkan live. Kamera yang sama boleh tetap
-            ditonton (sambungan kedua ke CCTV).
+            Bila kamera ini sedang live (dipantau), rekaman diambil dari aliran live yang sama tanpa
+            sambungan baru dan live tetap berjalan. Bila tidak sedang live, server membuka sambungan
+            sendiri ke kamera; selama itu kamera lain tidak bisa ditayangkan live.
           </Text>
         </Stack>
       ),
@@ -218,6 +219,11 @@ export function RekamKlip({ tugas, kuotaPenuh, sibukLain = false, onUbah }: Prop
               {namaKamera(tugas.kameraId)} - {teksDurasi(tugas.durasiDetik)}
               {tugas.hitunganManual ? ' - hitungan manual' : ''}
             </Text>
+            {tugas.mode === 'menumpang' ? (
+              <Text size="sm" data-testid="rekam-menumpang">
+                Merekam dari live yang sedang berjalan (tanpa sambungan baru).
+              </Text>
+            ) : null}
             {aktif ? (
               <>
                 <Progress
@@ -236,6 +242,11 @@ export function RekamKlip({ tugas, kuotaPenuh, sibukLain = false, onUbah }: Prop
             ) : null}
             {tugas.keadaan === 'selesai' ? (
               <Text size="sm">Klip tersimpan ({teksUkuran(tugas.ukuranByte)}).</Text>
+            ) : null}
+            {tugas.keadaan === 'selesai' && tugas.pesan ? (
+              <Text size="sm" c="orange" data-testid="rekam-terpotong">
+                Klip terpotong: {tugas.pesan}
+              </Text>
             ) : null}
           </Stack>
         </Alert>

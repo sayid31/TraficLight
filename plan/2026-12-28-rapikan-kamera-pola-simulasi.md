@@ -118,6 +118,7 @@ Tahap 3 - Menu Simulasi: batal atas keputusan pemilik (28 Des 2026). Tidak ada p
 - Warna batang memakai aturan baru (75% dari jam tersibuk); belum diuji pada data nyata.
 - Mode Gabungan yang hanya menampilkan jam lengkap bisa membuat grafik berlubang bila satu kaki sering tanpa data.
 - Fakta dasar berasal dari telaah, bukan dari run; baris kode bisa bergeser.
+- Rekam klip di Latih ditolak (409 `KAMERA_SIBUK`) saat live jalan; rancangan perbaikan: `2026-12-28-rekam-menumpang-live.md` (status rencana).
 
 ## Hasil (diisi setelah selesai)
 

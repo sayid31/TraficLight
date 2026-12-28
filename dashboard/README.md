@@ -112,6 +112,8 @@ memberi peran admin hanya oleh super-admin). Belum ada UI untuk ini.
 **Alat latih (`/app/latih`, khusus super-admin)**: halaman Latih berisi 6 langkah bernomor: 1 Rekam klip, 2 Ambil
 frame, 3 Galeri frame, 4 Label (membuka editor tab "Label frame"), 5 Dataset + petunjuk Colab, 6 Model (baru
 unggah, banding, dan pemasangan model ONNX; lihat di bawah). Melatih tetap di Google Colab (GPU); komputer server hanya CPU.
+Rekam klip menumpang live simpang yang sedang dipantau (tanpa sambungan baru ke CCTV; matikan dengan env
+`LATIH_REKAM_MENUMPANG=0`; kamera di luar live berjalan ditolak `LIVE_KAMERA_LAIN`, live JPEG `LIVE_TANPA_VIDEO`, keduanya 409).
 Pelabelan sepenuhnya di UI; ekspor/impor CVAT sudah dihapus dari UI dan server (3 Des 2026).
 
 - **Galeri:** thumbnail per klip, pilih banyak lalu hapus, gambar penuh, tanda hitungan manual (GT), lencana status label
