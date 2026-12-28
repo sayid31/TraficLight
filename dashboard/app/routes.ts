@@ -21,6 +21,8 @@ export default [
     route('app/latih', 'routes/app/latih.tsx'),
     // Simulasi lampu SUMO: khusus super-admin (guard requireAnyRole di loader).
     route('app/simulasi', 'routes/app/simulasi.tsx'),
+    // Server log (baca-saja): khusus super-admin (guard requireAnyRole di loader).
+    route('app/server-log', 'routes/app/server-log.tsx'),
     // Kelola pengguna (daftar izin): admin dan super-admin (guard requireAnyRole di loader).
     route('app/pengguna', 'routes/app/pengguna.tsx'),
     // Tautan lama (menu CCTV digabung ke halaman Kamera): alihkan ke /app.

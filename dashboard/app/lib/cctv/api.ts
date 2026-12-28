@@ -190,7 +190,10 @@ export function teksTanggalWaktu(iso: string | null): string {
 
 const LABEL_ALASAN: Record<string, string> = {
   'batas-waktu': 'tidak menjawab (batas waktu)',
+  'http-403': 'ditolak server kamera (403, akses dilarang)',
+  'http-429': 'terlalu banyak permintaan ke server kamera (429)',
   'http-4xx': 'ditolak server kamera',
+  dns: 'nama host kamera tidak ditemukan (DNS)',
   'http-5xx': 'server kamera bermasalah',
   jaringan: 'tidak terjangkau',
   'bukan-daftar-putar': 'bukan siaran HLS yang valid',
