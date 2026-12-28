@@ -233,8 +233,8 @@ describe('SSR komponen Layar pantau Tahap 1', () => {
       }),
     );
     expect(html).toContain('Pola per jam');
-    expect(html).toContain('hitungan mesin, belum dikoreksi');
-    expect(html).toContain('indeks macet eksperimental');
+    expect(html).toContain('aria-label="Tentang angka pola per jam"');
+    expect(html).not.toContain('indeks macet eksperimental');
     expect(html).toContain('Gabungan');
     expect(html).toContain('Timur');
     expect(html).toContain('30 hari');
