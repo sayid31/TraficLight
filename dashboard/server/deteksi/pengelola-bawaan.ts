@@ -217,6 +217,7 @@ export function buatDepBawaan(): DepPengelola {
         sumber: Hls({
           url,
           label: kameraId,
+          kameraId,
           fpsMaks,
           kapasitas: 1,
           kebijakan: 'terbaru',
@@ -254,6 +255,7 @@ export function buatDepBawaan(): DepPengelola {
                 sumber: url,
                 jenis: 'hls',
                 label: kameraId,
+                kameraId,
                 fpsMaks,
                 filterPrivasi,
                 sambung: SAMBUNG_LIVE,

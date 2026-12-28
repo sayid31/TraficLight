@@ -767,8 +767,11 @@ describe('PengelolaLive', () => {
     const k = new KlienPalsu();
     const p = buat(r.dep, { sambung: { awalMs: 20, maksMs: 40, faktor: 2, maksPercobaan: 1e9 } });
     await p.mulai(k, { kameraId: 'cam-a', sumber: 'cctv' }, konteks);
-    await tunggu(() => r.buatSumber.n >= 2, 3000);
+    // 403 = ditolak: jeda panjang (5 menit), jadi tidak ada percobaan kedua; tutupSemua membangunkan tidur
+    await tunggu(() => r.log.some((l) => l.startsWith('live: sumber gagal')), 3000);
+    await tunggu(() => k.status().some((s) => s.t === 'status' && /403/.test(s.pesan ?? '')), 3000);
     await p.tutupSemua();
+    expect(r.buatSumber.n).toBe(1);
     const baris = r.log.find((l) => l.startsWith('live: sumber gagal')) ?? '';
     expect(baris).toContain('"jenis":"http-403"');
     expect(baris).toContain('"kodeHttp":403');
@@ -777,6 +780,52 @@ describe('PengelolaLive', () => {
       .map((s) => (s.t === 'status' ? (s.pesan ?? '') : ''))
       .join('\n');
     expect(pesan).toContain('ditolak server kamera (403)');
+    expect(pesan).toContain('mencoba lagi dalam 5 menit');
+  });
+
+  test('pulih dari 403: penonton baru membangunkan sesi, sumber kini hidup, status kembali berjalan', async () => {
+    const r = rakit({
+      sumber: (n) =>
+        n === 0
+          ? new SumberPalsu({
+              gagalBuka: new Error('Server returned 403 Forbidden (access denied)'),
+            })
+          : new SumberPalsu({ tanpaAkhir: true }),
+    });
+    const k = new KlienPalsu();
+    const p = buat(r.dep);
+    await p.mulai(k, { kameraId: 'denpasar-atcs-a045-surabi', sumber: 'cctv' }, konteks);
+    await tunggu(() => k.keadaan().includes('menyambung-ulang'));
+    await p.mulai(
+      new KlienPalsu(),
+      { kameraId: 'denpasar-atcs-a045-surabi', sumber: 'cctv' },
+      konteks,
+    );
+    await tunggu(() => k.keadaan().includes('berjalan') && k.frame().length >= 2);
+    expect(r.buatSumber.n).toBe(2);
+  });
+
+  test('sesi tidur karena 403: penonton yang bergabung membangunkannya, paling sering sekali per 60 dtk', async () => {
+    const r = rakit({
+      sumber: () =>
+        new SumberPalsu({ gagalBuka: new Error('Server returned 403 Forbidden (access denied)') }),
+    });
+    let geser = 0;
+    const p = buat(r.dep, { sekarang: () => Date.now() + geser });
+    const mulai = () =>
+      p.mulai(new KlienPalsu(), { kameraId: 'denpasar-atcs-a045-surabi', sumber: 'cctv' }, konteks);
+    await mulai();
+    await tunggu(
+      () => r.buatSumber.n === 1 && r.log.some((l) => l.startsWith('live: sumber gagal')),
+    );
+    await mulai(); // bergabung: sesi dibangunkan sekali
+    await tunggu(() => r.buatSumber.n === 2, 3000);
+    await mulai(); // dalam 60 dtk: tidak dibangunkan lagi
+    await tidur(150);
+    expect(r.buatSumber.n).toBe(2);
+    geser += 61_000;
+    await mulai();
+    await tunggu(() => r.buatSumber.n === 3, 3000);
   });
 
   test('klien yang sibuk (antrean kirim penuh): frame dilewati, bukan ditumpuk', async () => {

@@ -16,6 +16,7 @@ import {
   parseDaftarPutar,
   sebabGalatFetch,
 } from '../../tools/pilih-cctv';
+import { headerFetch } from './header-sumber';
 
 export type KodeUrl = 'URL_TIDAK_VALID' | 'HOST_DILARANG' | 'TIDAK_HIDUP';
 
@@ -254,6 +255,8 @@ export interface HasilProbe {
 }
 
 export interface OpsiProbe {
+  /** Id kamera: header Referer/Origin per sumber. */
+  kameraId?: string;
   fetchFn?: typeof fetch;
   resolver?: Penyelesai;
   timeoutMs?: number;
@@ -326,6 +329,7 @@ export async function probeDaftarPutar(mentah: unknown, o: OpsiProbe = {}): Prom
         headers: {
           'user-agent': 'pemeriksa-cctv/1.0',
           accept: 'application/vnd.apple.mpegurl,*/*',
+          ...headerFetch(o.kameraId),
         },
       });
       if (res.status >= 300 && res.status < 400) {

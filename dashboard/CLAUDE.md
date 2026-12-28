@@ -25,6 +25,7 @@ Bagian yang tidak berlaku dipindah ke "Arsip" di bagian bawah. Bila ragu, kode a
   pantau-otomatis-adaptif); live satu
   kamera (halaman kamera, Latih/rekam) tetap berlaku di luar mode simpang; JANGAN melihat isi snapshot/frame CCTV di
   percakapan (hanya angka/status).
+- Header per sumber (28 Des 2026): `server/cctv/header-sumber.ts` memetakan awalan id kamera ke `Referer`/`Origin` (bawaan `denpasar-atcs-` → domain situs ATCS; ditambah/ditimpa env `CCTV_HEADER_SUMBER`, JSON `{"<awalan>":{"referer","origin","userAgent?"}}`, rusak = diabaikan). Dipasang di ffmpeg live, MSE hulu, probe ffmpeg, snapshot, dan probe fetch lewat opsi `kameraId`; kamera tanpa entri tidak kirim header. Nilai header jangan dicatat ke log. Galat 403 beruntun → jeda sambung ulang 5, 10, 30 menit (`jedaSambungSebab`, `server/deteksi/sumber.ts`), galat lain tetap 2..60 dtk.
 - Simpang yang dipantau otomatis membuat tugas berat yang butuh `adaLiveAktif` (pra-label, hitung, ganti model, simulasi) tertolak selama live aktif; menjeda: tombol "Hentikan" (jeda 60 menit) atau env `DETEKSI_PANTAU_OTOMATIS=0`.
 - Rute produk (semua di bawah layout `routes/app/layout.tsx`, butuh login):
   - `/app` (Kamera, `routes/app/home.tsx`): daftar kamera CCTV NYATA dari `GET /api/app/cctv` (semua peran yang login; tanpa URL). Tidak ada menu CCTV terpisah.

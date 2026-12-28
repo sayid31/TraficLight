@@ -1,4 +1,5 @@
 // Antarmuka SumberVideo + logika murni (tanpa ffmpeg, tanpa Bun/Node API) yang bisa diuji sendiri.
+import { argsHeaderFfmpeg } from '../cctv/header-sumber';
 
 export type StatusSumber = 'baru' | 'menyambung' | 'berjalan' | 'putus' | 'selesai' | 'ditutup';
 
@@ -138,6 +139,22 @@ export function jedaSambung(percobaan: number, k: KebijakanSambung = SAMBUNG_BAW
   return Math.min(k.maksMs, k.awalMs * k.faktor ** (percobaan - 1));
 }
 
+/** Jeda sambung ulang bila server kamera menolak (403) berturut-turut: 5, 10, lalu 30 menit (tidak naik lagi). */
+export const JEDA_403_MS: readonly number[] = [5 * 60_000, 10 * 60_000, 30 * 60_000];
+
+/**
+ * Jeda sebelum percobaan berikutnya. `beruntun403` = jumlah galat 403 beruntun terakhir (0 = bukan 403, jeda biasa).
+ * 403 berarti ditolak (bukan putus sesaat), jadi mengulang tiap beberapa detik hanya membebani server kamera.
+ */
+export function jedaSambungSebab(
+  percobaan: number,
+  k: KebijakanSambung,
+  beruntun403: number,
+): number {
+  if (beruntun403 > 0) return JEDA_403_MS[Math.min(beruntun403, JEDA_403_MS.length) - 1];
+  return jedaSambung(percobaan, k);
+}
+
 /** Ganti URL (dan kredensial di dalamnya) pada teks dengan penanda; aman untuk log/galat. */
 export function sembunyikanKredensial(teks: string, rahasia: readonly string[] = []): string {
   let hasil = teks;
@@ -165,6 +182,8 @@ export function parseUkuranStderr(stderr: string): UkuranProbe | null {
 export interface OpsiArgs {
   sumber: string;
   jenis: 'berkas' | 'hls';
+  /** Id kamera: memilih header Referer/Origin per sumber (hanya HLS). */
+  kameraId?: string;
   stride?: number;
   fpsMaks?: number;
   /** Berkas: baca sesuai laju video asli (-re). */
@@ -200,6 +219,7 @@ export function bangunArgsFfmpeg(o: OpsiArgs): string[] {
     // hanya protokol jaringan: daftar putar dari luar tidak boleh menunjuk berkas lokal
     args.push('-protocol_whitelist', 'http,https,tcp,tls,crypto');
     args.push('-rw_timeout', String(Math.round((o.timeoutDetik ?? 15) * 1_000_000)));
+    args.push(...argsHeaderFfmpeg(o.kameraId));
     if (o.pacingHls) {
       args.push(...(o.pacingHls === 'readrate' ? ['-readrate', '1'] : ['-re']));
       args.push('-live_start_index', '-1');

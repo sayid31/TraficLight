@@ -1,11 +1,13 @@
 // Adapter umum: ffmpeg sebagai proses anak -> frame rgb24 mentah. Dipakai oleh berkas.ts dan hls.ts.
+import { argsHeaderFfmpeg } from '../cctv/header-sumber';
+import { klasifikasiGalat } from '../log/format';
 import { type KodekVideo, kodekDariStderr } from './fmp4';
 import {
   AntreanBingkai,
   bangunArgsFfmpeg,
   type FrameMentah,
   type InfoSumber,
-  jedaSambung,
+  jedaSambungSebab,
   type KebijakanSambung,
   type OpsiArgs,
   PemecahFrame,
@@ -68,13 +70,22 @@ async function bacaSemua(s: ReadableStream<Uint8Array> | null, maksByte = 64_000
   return bagian.join('');
 }
 
-type OpsiProbe = { ffmpeg?: string; pemijah?: Pemijah; timeoutMs?: number; hls?: boolean };
+type OpsiProbe = {
+  ffmpeg?: string;
+  pemijah?: Pemijah;
+  timeoutMs?: number;
+  hls?: boolean;
+  /** Id kamera: header Referer/Origin per sumber (hanya HLS). */
+  kameraId?: string;
+};
 
 export async function probeStderr(sumber: string, opsi: OpsiProbe): Promise<string> {
   const biner = opsi.ffmpeg ?? jalurFfmpeg();
   const args = ['-hide_banner', '-nostdin'];
-  if (opsi.hls)
+  if (opsi.hls) {
     args.push('-protocol_whitelist', 'http,https,tcp,tls,crypto', '-rw_timeout', '10000000');
+    args.push(...argsHeaderFfmpeg(opsi.kameraId));
+  }
   args.push('-i', sumber);
   const p = (opsi.pemijah ?? pemijahBun)(biner, args);
   const timer = setTimeout(() => p.kill(), opsi.timeoutMs ?? 20_000);
@@ -178,6 +189,7 @@ export class SumberFfmpeg implements SumberVideo {
     if (!this.lebar || !this.tinggi) {
       const p = await probeUkuran(this.o.sumber, {
         ffmpeg: this.o.ffmpeg,
+        kameraId: this.o.kameraId,
         pemijah: this.o.pemijah,
         hls: this.o.jenis === 'hls',
       });
@@ -234,12 +246,14 @@ export class SumberFfmpeg implements SumberVideo {
     const stride = this.o.jenis === 'berkas' ? (this.o.stride ?? 1) : 1;
     const t0 = sekarang();
     let gagalBeruntun = 0;
+    let beruntun403 = 0;
 
     while (!this.ditutup) {
       this.statusSaatIni = 'menyambung';
       const pemecah = new PemecahFrame(ukuranFrame);
       let adaFrame = false;
       let kode = -1;
+      this.galat = null; // galat putaran lalu tidak boleh dihitung lagi (mis. 403 lama pada putaran tanpa stderr)
       let stderrTxt = '';
       try {
         const p = pemijah(biner, args);
@@ -286,12 +300,14 @@ export class SumberFfmpeg implements SumberVideo {
         break;
       }
       if (!adaFrame) gagalBeruntun++;
+      beruntun403 =
+        !adaFrame && klasifikasiGalat(this.galat ?? '').jenis === 'http-403' ? beruntun403 + 1 : 0;
       if (gagalBeruntun >= kebijakan.maksPercobaan) {
         this.statusSaatIni = 'putus';
         break;
       }
       this.sambungUlangKe++;
-      await tidur(jedaSambung(Math.max(1, gagalBeruntun), kebijakan));
+      await tidur(jedaSambungSebab(Math.max(1, gagalBeruntun), kebijakan, beruntun403));
     }
     this.antrean.tutup();
   }

@@ -110,8 +110,8 @@ export function buatLayananCctv(o: OpsiLayananCctv = {}): LayananCctv {
       // Kamera asal 'ui': probe berpagar SSRF (redirect manual, host divalidasi ulang). Kamera berkas: perilaku lama.
       periksa: (url, id) =>
         daftar.cari(id)?.asal === 'ui'
-          ? periksaDaftarPutarAman(url)
-          : periksaDaftarPutar(url, { timeoutMs: TIMEOUT_PERIKSA_MS }),
+          ? periksaDaftarPutarAman(url, { kameraId: id })
+          : periksaDaftarPutar(url, { timeoutMs: TIMEOUT_PERIKSA_MS, kameraId: id }),
       ...o.status,
     }),
     snapshot,

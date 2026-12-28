@@ -8,6 +8,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { jalurFfmpeg, type Pemijah, pemijahBun } from '../deteksi/ffmpeg';
 import { GalatCctv } from './galat';
+import { argsHeaderFfmpeg } from './header-sumber';
 import { pesanGalatAman, turunanRahasia } from './penyamaran';
 
 export const BATAS_WAKTU_SNAPSHOT_MS = 15_000;
@@ -89,7 +90,7 @@ export function filterPrivasi(p: AreaPrivasi | null): string | null {
   return bagian.length ? bagian.join(',') : null;
 }
 
-export function argsSnapshot(url: string, filter: string | null): string[] {
+export function argsSnapshot(url: string, filter: string | null, kameraId?: string): string[] {
   return [
     '-hide_banner',
     '-loglevel',
@@ -100,6 +101,7 @@ export function argsSnapshot(url: string, filter: string | null): string[] {
     'http,https,tcp,tls,crypto',
     '-rw_timeout',
     '10000000',
+    ...argsHeaderFfmpeg(kameraId),
     '-i',
     url,
     '-an',
@@ -287,7 +289,7 @@ export class PengambilSnapshot {
     const biner = (this.o.ffmpeg ?? jalurFfmpeg)();
     let proses: ReturnType<Pemijah>;
     try {
-      proses = (this.o.pemijah ?? pemijahBun)(biner, argsSnapshot(url, filter));
+      proses = (this.o.pemijah ?? pemijahBun)(biner, argsSnapshot(url, filter, id));
     } catch (e) {
       this.o.log?.(id, `ffmpeg tidak bisa dijalankan: ${pesanGalatAman(e, rahasia)}`);
       throw new GalatCctv(

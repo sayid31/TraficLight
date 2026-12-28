@@ -142,7 +142,8 @@ export class PemantauStatus {
       } else {
         try {
           hasil = await (
-            this.o.periksa ?? ((u) => periksaDaftarPutar(u, { timeoutMs: TIMEOUT_PERIKSA_MS }))
+            this.o.periksa ??
+            ((u, kid) => periksaDaftarPutar(u, { timeoutMs: TIMEOUT_PERIKSA_MS, kameraId: kid }))
           )(url, id);
         } catch (e) {
           this.o.log?.(id, `pemeriksaan gagal: ${pesanGalatAman(e, turunanRahasia(url))}`, {

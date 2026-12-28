@@ -11,6 +11,8 @@
  * Stempel waktu: B memakai `-copyts` dan `select` (bukan `fps`) sehingga `pts_time` dari `showinfo` = waktu pada
  * garis waktu fMP4 yang dikirim ke klien (= `video.currentTime` pada mode `segments`).
  */
+import { argsHeaderFfmpeg } from '../cctv/header-sumber';
+import { klasifikasiGalat } from '../log/format';
 import { jalurFfmpeg, probeSumber } from './ffmpeg';
 import {
   fragmenKunci,
@@ -26,7 +28,7 @@ import {
   AntreanBingkai,
   type FrameMentah,
   type InfoSumber,
-  jedaSambung,
+  jedaSambungSebab,
   type KebijakanSambung,
   PemecahFrame,
   pacingHlsAktif,
@@ -82,6 +84,8 @@ const FRAG_DURASI_US = '100000';
 export interface OpsiArgsMse {
   sumber: string;
   jenis: 'berkas' | 'hls';
+  /** Id kamera: memilih header Referer/Origin per sumber (hanya HLS). */
+  kameraId?: string;
   /** Laju frame untuk deteksi (maksimum). */
   fpsMaks: number;
   filterPrivasi: string | null;
@@ -100,6 +104,7 @@ export function argsHulu(o: OpsiArgsMse): string[] {
     // hanya protokol jaringan: daftar putar dari luar tidak boleh menunjuk berkas lokal
     args.push('-protocol_whitelist', 'http,https,tcp,tls,crypto');
     args.push('-rw_timeout', String(Math.round((o.timeoutDetik ?? 15) * 1_000_000)));
+    args.push(...argsHeaderFfmpeg(o.kameraId));
   }
   args.push('-re');
   if (o.jenis === 'hls' && o.hlsTepiLive) args.push('-live_start_index', '-1');
@@ -211,7 +216,7 @@ interface SinkMini {
   end(): unknown;
 }
 
-interface ProsesMse {
+export interface ProsesMse {
   stdin: SinkMini;
   stdout: ReadableStream<Uint8Array>;
   stderr: ReadableStream<Uint8Array>;
@@ -317,6 +322,8 @@ export interface OpsiSumberMse {
   jenis: 'berkas' | 'hls';
   /** Nama untuk log/galat (JANGAN URL). */
   label: string;
+  /** Id kamera untuk header per sumber (bukan URL). */
+  kameraId?: string;
   fpsMaks: number;
   filterPrivasi: string | null;
   ffmpeg?: string;
@@ -325,6 +332,9 @@ export interface OpsiSumberMse {
   sambungUlang: boolean;
   timeoutDetik?: number;
   sekarang?: () => number;
+  /** Hanya uji: pengganti `Bun.spawn` (juga dipakai probe) dan tidur sambung ulang. Bawaan: proses dan jeda nyata. */
+  pemijah?: (biner: string, args: string[], denganStdin: boolean) => ProsesMse;
+  tidur?: (ms: number) => Promise<void>;
   /**
    * Encode ulang (privasi/kodek) malas: ffmpeg C hanya jalan selagi `perluVideo(true)`. Selama mati, video TIDAK
    * dikirim ke klien (tidak pernah mengirim aliran asli tanpa penutup privasi). Bawaan mati (C jalan terus).
@@ -411,7 +421,9 @@ export class SumberFfmpegMse implements SumberMse {
     if (this.pembaca) return;
     const p = await probeSumber(this.o.sumber, {
       ffmpeg: this.o.ffmpeg,
+      kameraId: this.o.kameraId,
       hls: this.o.jenis === 'hls',
+      ...(this.o.pemijah ? { pemijah: (b, a) => this.o.pemijah?.(b, a, false) as ProsesMse } : {}),
     });
     this.lebar = p.lebar;
     this.tinggi = p.tinggi;
@@ -486,6 +498,7 @@ export class SumberFfmpegMse implements SumberMse {
     const opsiArgs: OpsiArgsMse = {
       sumber: this.o.sumber,
       jenis: this.o.jenis,
+      kameraId: this.o.kameraId,
       fpsMaks: this.o.fpsMaks,
       filterPrivasi: this.o.filterPrivasi,
       timeoutDetik: this.o.timeoutDetik,
@@ -495,18 +508,20 @@ export class SumberFfmpegMse implements SumberMse {
     };
     const ukuranFrame = this.lebar * this.tinggi * 3;
     let gagalBeruntun = 0;
+    let beruntun403 = 0;
 
     while (!this.ditutup) {
       this.status = 'menyambung';
       let adaFrame = false;
       let kode = -1;
+      this.galat = null; // galat putaran lalu tidak boleh dihitung lagi (mis. 403 lama pada putaran tanpa stderr)
       const stderrTail: string[] = [];
       try {
-        const hulu = spawnPipa(biner, argsHulu(opsiArgs), false);
-        const deteksi = spawnPipa(biner, argsDeteksi(opsiArgs), true);
+        const spawn = this.o.pemijah ?? spawnPipa;
+        const hulu = spawn(biner, argsHulu(opsiArgs), false);
+        const deteksi = spawn(biner, argsDeteksi(opsiArgs), true);
         const malas = this.encodeUlang && this.o.enkodeMalas === true;
-        const enkode =
-          this.encodeUlang && !malas ? spawnPipa(biner, argsEncode(opsiArgs), true) : null;
+        const enkode = this.encodeUlang && !malas ? spawn(biner, argsEncode(opsiArgs), true) : null;
         const proses = enkode ? [hulu, deteksi, enkode] : [hulu, deteksi];
         this.proses = proses;
         // hanya proses PUTARAN INI (pewaktu lama tidak boleh membunuh putaran berikutnya)
@@ -540,7 +555,7 @@ export class SumberFfmpegMse implements SumberMse {
           if (!malas || enkodeMalas || !initHulu || this.ditutup) return;
           let e: ProsesMse;
           try {
-            e = spawnPipa(biner, argsEncode(opsiArgs), true);
+            e = spawn(biner, argsEncode(opsiArgs), true);
           } catch (err) {
             // gagal-nyala: dicatat tanpa URL; deteksi dan penonton lain tidak terganggu (dicoba lagi saat diminta).
             this.galat = sembunyikanKredensial(
@@ -719,13 +734,22 @@ export class SumberFfmpegMse implements SumberMse {
         break;
       }
       if (!adaFrame) gagalBeruntun++;
+      beruntun403 =
+        !adaFrame && klasifikasiGalat(this.galat ?? '').jenis === 'http-403' ? beruntun403 + 1 : 0;
       if (gagalBeruntun >= kebijakan.maksPercobaan) {
         this.status = 'putus';
         break;
       }
       this.sambungUlangKe++;
+      if (this.o.tidur) {
+        await this.o.tidur(jedaSambungSebab(Math.max(1, gagalBeruntun), kebijakan, beruntun403));
+        continue;
+      }
       await new Promise<void>((r) => {
-        const t = setTimeout(r, jedaSambung(Math.max(1, gagalBeruntun), kebijakan));
+        const t = setTimeout(
+          r,
+          jedaSambungSebab(Math.max(1, gagalBeruntun), kebijakan, beruntun403),
+        );
         this.wakeTidur = () => {
           clearTimeout(t);
           r();
