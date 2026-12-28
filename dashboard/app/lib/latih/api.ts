@@ -25,6 +25,8 @@ export interface TugasRekam {
   pesan: string | null;
   /** Kode penyebab gagal yang aman (mis. SERTIFIKAT, DITOLAK); null bila tidak gagal. */
   alasan?: string | null;
+  /** `menumpang` = diambil dari aliran live yang berjalan (tanpa sambungan baru); `sendiri` = sambungan sendiri. */
+  mode?: 'menumpang' | 'sendiri';
 }
 
 export interface TugasFrame {
@@ -207,6 +209,11 @@ const PESAN: Record<string, string> = {
   RASIO_TIDAK_VALID: 'Maks rasio harus 0 sampai 0,9.',
   FORBIDDEN: 'Hanya pengelola (super-admin) yang boleh memakai alat latih.',
   UNAUTHORIZED: 'Sesi berakhir. Silakan masuk lagi.',
+  LIVE_KAMERA_LAIN:
+    'Rekam hanya untuk kamera yang sedang dipantau. Hentikan pantau dulu, atau pilih kamera yang sedang live.',
+  LIVE_TANPA_VIDEO:
+    'Live kamera ini memakai tampilan gambar (JPEG) sehingga rekaman tidak bisa menumpang. Hentikan pantau simpang ini, lalu coba lagi.',
+  LIVE_BELUM_SIAP: 'Live kamera ini sedang menyambung. Coba lagi beberapa saat.',
   KAMERA_SIBUK: 'Kamera lain sedang dipakai. Tunggu sampai selesai, lalu coba lagi.',
   KUOTA_PENUH: 'Kuota penyimpanan klip penuh. Hapus klip lama lebih dulu.',
   TUGAS_BERJALAN: 'Masih ada tugas alat latih yang berjalan. Tunggu atau batalkan.',

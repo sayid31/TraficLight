@@ -39,7 +39,11 @@ function Lencana({ k }: { k: InfoKlip }) {
         </Badge>
       ) : null}
       {k.terpotong ? (
-        <Badge color="orange" variant="light">
+        <Badge
+          color="orange"
+          variant="light"
+          title="Rekaman terputus di tengah; klip lebih pendek dari yang diminta."
+        >
           Terpotong
         </Badge>
       ) : null}
