@@ -6,6 +6,9 @@ Semua perubahan penting di project ini dicatat di sini. Format mengikuti
 
 ## [Unreleased]
 
+### Added
+- Rekam klip di menu Latih kini bisa menumpang live simpang yang sedang dipantau (28 Des 2026; belum dilihat di browser): rekaman diambil dari aliran live yang sama tanpa sambungan baru ke CCTV dan live tetap berjalan, dengan keterangan "Merekam dari live yang sedang berjalan". Bila live berhenti di tengah, klip diberi tanda "Terpotong" beserta alasannya. Pesan baru bila kamera bukan bagian live yang berjalan atau live memakai tampilan gambar (JPEG).
+
 ### Changed
 - Kartu "Pola per jam" di halaman simpang dirapikan (28 Des 2026; belum dilihat di browser): satu grafik batang kendaraan masuk per jam (sumbu berlabel kend/jam, jam padat oranye bertepi tebal = di atas 75% jam tersibuk, garis merah tipis = sering macet; bila arus merata sepanjang hari tidak ada jam padat), satu kalimat ringkasan jam puncak, satu ikon info menggantikan enam lencana, komposisi jenis hanya tampil bila minimal 200 kendaraan, jam yang hanya sebagian kaki berdata (mode Gabungan) tidak lagi digambar sebagai batang rendah, dan tidak ada lagi kolom pendek atau ruang kosong.
 - Halaman satu kamera dirapikan (28 Des 2026; belum dilihat di browser): kini hanya status, "Periksa ulang", "Atur penanda", dan pratinjau live kecil. Snapshot, Gambar acuan, dan Gambar latar dihapus dari sini; gambar acuan dibuat dari menu Latih ("Jadikan gambar acuan"). Grafik "Angka tersimpan" pindah ke halaman simpang sebagai bagian "Riwayat angka per kamera" (tertutup, dibuka bila perlu).
