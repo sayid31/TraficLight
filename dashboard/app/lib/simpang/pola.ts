@@ -90,3 +90,115 @@ export function teksGalatPola(e: unknown): string {
 }
 
 export const URUTAN_JENIS = ['motor', 'mobil', 'bus', 'truk', 'lain'] as const;
+
+/** Jam padat = arus di atas 75% dari jam tersibuk (di antara jam yang datanya lengkap). */
+export const AMBANG_PADAT = 0.75;
+/** Pola per jam baru ditampilkan bila minimal sekian jam berdata lengkap dan sekian hari (sama dengan server). */
+export const JAM_LENGKAP_MIN = 6;
+export const HARI_POLA_MIN = 2;
+/** Bila sekian jam atau lebih "padat" (atau semua jam lengkap), arus dianggap merata. */
+export const JAM_PADAT_MERATA = 20;
+
+/**
+ * Batas atas sumbu Y yang "bagus" >= maks (setengahnya juga bulat); 0 bila maks <= 0. Di bawah 20 = bilangan genap
+ * terdekat; selebihnya 1, 1,2, 1,6, 2, 3, 4, 5, 6, 8 x pangkat 10.
+ */
+export function batasSumbu(maks: number): number {
+  if (!(maks > 0)) return 0;
+  if (maks <= 20) return Math.max(2, Math.ceil(maks / 2) * 2);
+  const pangkat = 10 ** Math.floor(Math.log10(maks));
+  const r = maks / pangkat;
+  const langkah = [1, 1.2, 1.6, 2, 3, 4, 5, 6, 8, 10].find((l) => r <= l + 1e-9) ?? 10;
+  return Math.round(langkah * pangkat * 100) / 100;
+}
+
+export interface AnalisisPola {
+  /** Cukup data untuk grafik dan kalimat ringkasan. */
+  cukup: boolean;
+  /** Per jam 0-23: true bila jam padat (hanya jam berdata lengkap). */
+  padat: boolean[];
+  /** Jam yang datanya lengkap dari semua kaki. */
+  jamLengkap: number;
+  /** Jam berdata tetapi hanya dari sebagian kaki (tidak digambar sebagai batang). */
+  jamSebagian: number;
+  kalimat: string | null;
+  alasan: string | null;
+}
+
+/** "07–08" untuk jam awal 7 dan akhir 8 (eksklusif, modulo 24). */
+const teksJendelaJam = (dari: number, sampai: number) => `${dua(dari)}–${dua(sampai % 24)}`;
+
+/**
+ * Ringkasan murni dari profil: jam padat (ambang relatif), kalimat satu baris, atau alasan data belum cukup.
+ * Jam sebagian kaki (mode gabungan) tidak ikut dihitung karena angkanya lebih rendah dari arus sebenarnya.
+ */
+export function analisisPola(
+  profil: readonly JamProfil[],
+  hariBerdata: number,
+  zona = '',
+): AnalisisPola {
+  const padat: boolean[] = Array.from({ length: 24 }, () => false);
+  const lengkap = profil.filter((p) => p.arus !== null && p.penuh);
+  const jamSebagian = profil.filter((p) => p.arus !== null && !p.penuh).length;
+  const dasar = { padat, jamLengkap: lengkap.length, jamSebagian };
+  if (lengkap.length < JAM_LENGKAP_MIN || hariBerdata < HARI_POLA_MIN) {
+    const alasan =
+      lengkap.length === 0 && hariBerdata === 0
+        ? 'Belum ada data. Pola per jam muncul setelah live menyala beberapa hari.'
+        : `Data belum cukup untuk pola per jam: baru ${lengkap.length} jam berdata lengkap dari ${hariBerdata} hari (butuh minimal ${JAM_LENGKAP_MIN} jam dan ${HARI_POLA_MIN} hari).`;
+    return { ...dasar, cukup: false, kalimat: null, alasan };
+  }
+  const nilai = lengkap.map((p) => p.arus as number);
+  const maks = Math.max(...nilai);
+  if (!(maks > 0))
+    return {
+      ...dasar,
+      cukup: false,
+      kalimat: null,
+      alasan: 'Belum ada kendaraan tercatat pada jam-jam ini.',
+    };
+  const rata = nilai.reduce((s, x) => s + x, 0) / nilai.length;
+  const rataTeks = angka(Math.round(rata));
+  for (const p of lengkap) padat[p.jam] = (p.arus as number) > maks * AMBANG_PADAT;
+  const jumlahPadat = padat.filter(Boolean).length;
+  // Hampir semua jam "padat" = arus merata: tidak ada puncak yang berarti, jangan beri warna padat.
+  if (jumlahPadat >= JAM_PADAT_MERATA || jumlahPadat === lengkap.length) {
+    padat.fill(false);
+    return {
+      ...dasar,
+      cukup: true,
+      kalimat: `Arus merata sepanjang hari (sekitar ${rataTeks} kend/jam).`,
+      alasan: null,
+    };
+  }
+  const jendela: Array<{ dari: number; sampai: number; puncak: number }> = [];
+  for (const p of lengkap) {
+    if (!padat[p.jam]) continue;
+    const arus = p.arus as number;
+    const akhir = jendela[jendela.length - 1];
+    if (akhir && akhir.sampai === p.jam) {
+      akhir.sampai = p.jam + 1;
+      akhir.puncak = Math.max(akhir.puncak, arus);
+    } else jendela.push({ dari: p.jam, sampai: p.jam + 1, puncak: arus });
+  }
+  // Jendela yang melewati tengah malam (jam 23 dan 00) digabung jadi satu.
+  const awal = jendela[0];
+  const akhirJ = jendela[jendela.length - 1];
+  if (jendela.length > 1 && awal && akhirJ && awal.dari === 0 && akhirJ.sampai === 24) {
+    akhirJ.sampai = awal.sampai;
+    akhirJ.puncak = Math.max(akhirJ.puncak, awal.puncak);
+    jendela.shift();
+  }
+  const dipilih = [...jendela]
+    .sort((a, b) => b.puncak - a.puncak)
+    .slice(0, 2)
+    .sort((a, b) => a.dari - b.dari)
+    .map((w) => teksJendelaJam(w.dari, w.sampai));
+  const zonaTeks = zona ? ` ${zona}` : '';
+  return {
+    ...dasar,
+    cukup: true,
+    kalimat: `Paling padat jam ${dipilih.join(' dan ')}${zonaTeks}, rata-rata ${rataTeks} kend/jam.`,
+    alasan: null,
+  };
+}

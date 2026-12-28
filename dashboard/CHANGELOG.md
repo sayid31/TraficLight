@@ -7,6 +7,7 @@ Semua perubahan penting di project ini dicatat di sini. Format mengikuti
 ## [Unreleased]
 
 ### Changed
+- Kartu "Pola per jam" di halaman simpang dirapikan (28 Des 2026; belum dilihat di browser): satu grafik batang kendaraan masuk per jam (sumbu berlabel kend/jam, jam padat oranye bertepi tebal = di atas 75% jam tersibuk, garis merah tipis = sering macet; bila arus merata sepanjang hari tidak ada jam padat), satu kalimat ringkasan jam puncak, satu ikon info menggantikan enam lencana, komposisi jenis hanya tampil bila minimal 200 kendaraan, jam yang hanya sebagian kaki berdata (mode Gabungan) tidak lagi digambar sebagai batang rendah, dan tidak ada lagi kolom pendek atau ruang kosong.
 - Halaman satu kamera dirapikan (28 Des 2026; belum dilihat di browser): kini hanya status, "Periksa ulang", "Atur penanda", dan pratinjau live kecil. Snapshot, Gambar acuan, dan Gambar latar dihapus dari sini; gambar acuan dibuat dari menu Latih ("Jadikan gambar acuan"). Grafik "Angka tersimpan" pindah ke halaman simpang sebagai bagian "Riwayat angka per kamera" (tertutup, dibuka bila perlu).
 
 ### Added

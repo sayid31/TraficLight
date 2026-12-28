@@ -1,13 +1,12 @@
 import {
-  Accordion,
+  ActionIcon,
   Alert,
-  Badge,
   Button,
   Group,
   Paper,
+  Popover,
   ScrollArea,
   SegmentedControl,
-  SimpleGrid,
   Skeleton,
   Stack,
   Text,
@@ -17,6 +16,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { FiAlertTriangle, FiInfo, FiRefreshCw } from 'react-icons/fi';
 import {
   ambilPola,
+  analisisPola,
   type PolaSimpang as DataPola,
   type HariPola,
   labelKaki,
@@ -25,7 +25,6 @@ import {
 } from '~/lib/simpang/pola';
 import { BatangJam } from './BatangJam';
 import { KomposisiJam } from './KomposisiJam';
-import { StripMacet } from './StripMacet';
 
 export interface KakiPilihan {
   kameraId: string;
@@ -101,22 +100,10 @@ export function PolaSimpang({
     <Paper withBorder radius="md" p="sm" data-testid="pola-simpang">
       <Stack gap="sm">
         <Group justify="space-between" align="flex-start" wrap="wrap" gap="xs">
-          <Stack gap={4}>
+          <Group gap={6} wrap="nowrap">
             <Title order={4}>Pola per jam</Title>
-            <Group gap={6} wrap="wrap">
-              <Badge variant="light" color="gray" size="sm">
-                hitungan mesin, belum dikoreksi
-              </Badge>
-              <Badge variant="light" color="orange" size="sm">
-                indeks macet eksperimental
-              </Badge>
-              {data && (
-                <Badge variant="light" color="blue" size="sm">
-                  jam {data.labelZona}
-                </Badge>
-              )}
-            </Group>
-          </Stack>
+            <InfoPola data={data} />
+          </Group>
           <Group gap="xs" wrap="wrap" justify="flex-end">
             <ScrollArea type="never" maw="100%">
               <SegmentedControl
@@ -185,70 +172,69 @@ export function IsiPola({
   berubah: boolean;
   jumlahKaki: number;
 }) {
-  const { cakupan } = data;
+  const analisis = analisisPola(data.profil, data.cakupan.hariBerdata, data.labelZona);
+  // Server mengisi `persen` per jam hanya bila jam itu >= 200 kendaraan; tanpa satu pun jam, komposisi disembunyikan.
+  const adaKomposisi = data.komposisi.some((k) => k.persen !== null);
   return (
-    <Stack gap="md" style={{ opacity: berubah ? 0.6 : 1 }}>
-      <Alert
-        variant="light"
-        color={cakupan.status === 'cukup' ? 'blue' : 'yellow'}
-        icon={<FiInfo />}
-        p="xs"
-      >
-        <Text size="sm">{data.kalimat ?? data.alasanTanpaKalimat ?? ''}</Text>
-        <Text size="xs" c="dimmed" mt={cakupan.status === 'cukup' && data.kalimat ? 2 : 0}>
-          {cakupan.status === 'kosong'
-            ? `${cakupan.pesan} Data per jenis kendaraan baru ada sejak 15 Des 2026, jadi grafik di bawah mungkin masih kosong.`
-            : cakupan.pesan}
-        </Text>
-      </Alert>
-
-      <SimpleGrid cols={{ base: 1, md: 2 }} spacing="md">
-        <Stack gap="xs">
-          <Judul catatan="Median antarhari, kendaraan masuk per jam. Jam berpola garis = belum ada data cukup, bukan nol.">
-            Profil arus per jam
-          </Judul>
-          <BatangJam profil={data.profil} zona={data.labelZona} jumlahKaki={jumlahKaki} />
-        </Stack>
-        <Stack gap="xs">
-          <Judul catatan="Makin pekat = makin sering macet di jam itu (eksperimental).">
-            Jam macet
-          </Judul>
-          <StripMacet macet={data.macet} zona={data.labelZona} />
-          <Text size="xs" c="dimmed">
-            Arus saat macet bisa tampak turun karena deteksi bisa kurang dari jumlah sebenarnya,
-            terutama motor di antrean padat, jadi profil arus dan jam macet bisa tampak
-            bertentangan.
-          </Text>
-        </Stack>
-      </SimpleGrid>
-
-      <Stack gap="xs">
-        <Judul catatan="Persen jenis kendaraan masuk per jam; baru tampil bila minimal 200 kendaraan tercatat.">
-          Komposisi kendaraan per jam
-        </Judul>
-        <KomposisiJam komposisi={data.komposisi} zona={data.labelZona} />
-      </Stack>
-
-      <Accordion variant="contained" radius="sm">
-        <Accordion.Item value="catatan">
-          <Accordion.Control>
-            <Text size="xs">Catatan dan keterbatasan</Text>
-          </Accordion.Control>
-          <Accordion.Panel>
-            <Stack gap={4}>
-              {data.catatan.map((c) => (
-                <Text key={c} size="xs" c="dimmed">
-                  {c}
-                </Text>
-              ))}
-              <Text size="xs" c="dimmed">
-                Ambang indeks macet: macet {data.ambang.macet}, minimal {data.ambang.menitMacet}{' '}
-                menit berturut-turut (belum disepakati).
-              </Text>
+    <Stack gap="sm" style={{ opacity: berubah ? 0.6 : 1 }}>
+      <Text size="sm" fw={500} data-testid="ringkasan-pola">
+        {analisis.kalimat ?? analisis.alasan}
+      </Text>
+      {analisis.cukup && (
+        <>
+          {analisis.jamSebagian > 0 && (
+            <Text size="xs" c="dimmed">
+              {analisis.jamSebagian} jam berpola garis karena hanya sebagian kaki yang berdata
+              (tidak ditampilkan agar tidak tampak sepi).
+            </Text>
+          )}
+          <BatangJam
+            profil={data.profil}
+            macet={data.macet}
+            padat={analisis.padat}
+            zona={data.labelZona}
+            jumlahKaki={jumlahKaki}
+          />
+          {adaKomposisi && (
+            <Stack gap="xs">
+              <Judul catatan="Persen jenis kendaraan masuk per jam.">
+                Komposisi kendaraan per jam
+              </Judul>
+              <KomposisiJam komposisi={data.komposisi} zona={data.labelZona} />
             </Stack>
-          </Accordion.Panel>
-        </Accordion.Item>
-      </Accordion>
+          )}
+        </>
+      )}
     </Stack>
+  );
+}
+
+/** Satu ikon info: penjelasan angka mesin, indeks macet eksperimental, zona waktu, dan catatan keterbatasan. */
+export function InfoPola({ data }: { data: DataPola | null }) {
+  return (
+    <Popover width={320} position="bottom-start" withArrow shadow="md">
+      <Popover.Target>
+        <ActionIcon variant="subtle" color="gray" size="sm" aria-label="Tentang angka pola per jam">
+          <FiInfo />
+        </ActionIcon>
+      </Popover.Target>
+      <Popover.Dropdown p="xs">
+        <Stack gap={4}>
+          <Text size="xs">
+            Hitungan mesin, belum dikoreksi: angka kendaraan datang dari deteksi kamera dan bisa
+            kurang dari jumlah sebenarnya, terutama motor di antrean padat.
+          </Text>
+          <Text size="xs">
+            Garis merah (indeks macet) masih eksperimental; ambangnya belum disepakati.
+          </Text>
+          {data && <Text size="xs">Semua jam memakai zona waktu {data.labelZona}.</Text>}
+          {data?.catatan.map((c) => (
+            <Text key={c} size="xs" c="dimmed">
+              {c}
+            </Text>
+          ))}
+        </Stack>
+      </Popover.Dropdown>
+    </Popover>
   );
 }

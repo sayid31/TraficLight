@@ -33,7 +33,7 @@ export function KomposisiJam({
         width="100%"
         role="img"
         aria-label={`Komposisi jenis kendaraan per jam (${zona})`}
-        style={{ display: 'block', maxHeight: 220 }}
+        style={{ display: 'block', maxWidth: 520 }}
       >
         <PolaKosong id={idPola} />
         {komposisi.map((k) => {
