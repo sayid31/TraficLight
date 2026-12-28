@@ -1,6 +1,6 @@
 # Rapikan menu Kamera dan Pola per jam
 
-Status: dikerjakan (tahap 1 selesai di kode 28 Des 2026, belum diuji visual; tahap 2 belum)
+Status: dikerjakan (tahap 1 dan 2 selesai di kode 28 Des 2026, belum diuji visual)
 Tanggal plan: 2026-12-28
 Terakhir diperbarui: 2026-12-28
 
@@ -122,7 +122,34 @@ Tahap 3 - Menu Simulasi: batal atas keputusan pemilik (28 Des 2026). Tidak ada p
 ## Hasil (diisi setelah selesai)
 
 Tahap 1 (Menu Kamera): dikerjakan 28 Des 2026 di cabang `fitur/rapikan-kamera` (belum di-commit; belum diuji visual).
-Tahap 2: belum dikerjakan.
+Tahap 2 (Pola per jam): dikerjakan 28 Des 2026 di cabang `fitur/rapikan-pola` (belum di-commit; belum diuji visual).
+- `app/lib/simpang/pola.ts`: fungsi murni `analisisPola` (ambang `AMBANG_PADAT` 0,75 dari jam tersibuk di antara jam
+  berdata lengkap; kalimat "Paling padat jam 07–08 dan 16–17, rata-rata N kend/jam."; alasan satu kalimat bila < 6 jam
+  lengkap atau < 2 hari). Server `pola.ts` tidak diubah (penanda `penuh` sudah ada).
+- `BatangJam.tsx`: grafik utama dengan sumbu Y berlabel + "kend/jam", batang oranye = padat, garis merah tipis di bawah
+  tiap batang = frekuensi macet (StripMacet digabung, berkas `StripMacet.tsx` dihapus), jam sebagian kaki berpola garis
+  (bukan batang), tanpa `maxHeight`. `KomposisiJam` hanya dirender bila total >= 200 kendaraan.
+- `PolaSimpang.tsx`: enam lencana + Alert + Accordion catatan diganti satu ikon info (`InfoPola`, Popover: hitungan mesin,
+  indeks macet eksperimental, zona waktu, catatan server); `SimpleGrid` dibuang (satu kolom). Data kurang: hanya satu
+  kalimat, tanpa grafik. `pantau-simpang.tsx`: `align` Grid atas tidak berubah (lihat perbaikan di bawah).
+- Tes: `tests/pola-komponen-ssr.test.ts` (ringkasan, ambang 75%, keadaan kosong, jam sebagian, komposisi),
+  `tests/pantau-komponen-ssr.test.ts` disesuaikan.
+- Perbaikan temuan reviewer (28 Des 2026, belum dilihat di browser):
+  - Semua jam lengkap bernilai 0: `cukup:false`, "Belum ada kendaraan tercatat pada jam-jam ini.", tanpa grafik.
+  - Arus merata (>= 20 jam padat atau semua jam lengkap padat): "Arus merata sepanjang hari (sekitar N kend/jam).",
+    tanpa warna padat. Jendela padat lewat tengah malam digabung (mis. "23–02"). Zona waktu ikut di kalimat (WIB/WITA/WIT)
+    dan di bawah grafik.
+  - Gerbang komposisi = `komposisi.some(k => k.persen !== null)` (sama dengan server: persen hanya terisi bila jam
+    itu >= 200 kendaraan); total tersebar tidak lagi memunculkan grafik penuh garis.
+  - Ukuran: `BatangJam` `maxWidth` 760 (tinggi ±220) dengan dua viewBox (batang 20 / 13 unit pada <= 36em lewat
+    `useMediaQuery`) agar teks sumbu terbaca di ponsel dan tidak membengkak di layar lebar; `KomposisiJam` `maxWidth` 520
+    (±170). Konsekuensi: di layar sangat lebar grafik rata kiri dan sisi kanan kartu kosong; dipilih daripada teks
+    raksasa. Sumbu Y memakai angka bulat (`batasSumbu`), tanpa label ganda.
+  - Penanda "Hitungan mesin, belum dikoreksi" satu baris di bawah grafik; jam padat juga bertepi tebal (bukan hanya
+    warna) dan legenda diperbarui.
+  - `align` Grid atas `pantau-simpang.tsx` DIKEMBALIKAN ke `stretch`: dengan `flex-start` kartu Lampu (`h="100%"`)
+    lebih pendek dari tile dan meninggalkan celah kosong di bawahnya di luar bingkai; dengan `stretch` bingkai kedua
+    kartu sama tinggi. Belum bisa dipastikan apakah isi kartu Lampu penuh; perlu dicek pemilik di browser.
 
 Tahap 1 - perubahan (path relatif `dashboard/`):
 - `app/routes/app/kamera.tsx`: PengaturanKamera dan GrafikSampel dihapus; `PanelLive` dibungkus `Box maw={720}` sebagai
