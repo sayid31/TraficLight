@@ -6,6 +6,7 @@
 import { layananCctv } from '../cctv/layanan';
 import type { StatusKoleksi } from '../deteksi/koleksi-live';
 import { liveSimpangAktif } from '../deteksi/live-aktif';
+import { catatModul } from '../log/catat';
 import { logger } from '../logger';
 import { repoSimpang } from '../simpang/bawaan';
 import { paramBayangan } from './konfig';
@@ -54,7 +55,7 @@ export function depKoordinatorBawaan(): DepKoordinator {
       (t as { unref?: () => void }).unref?.();
       return () => clearInterval(t);
     },
-    log: (pesan, meta) => logger.info(meta ?? {}, pesan),
+    log: catatModul(logger, 'bayangan'),
     simpanKeputusan,
   };
 }

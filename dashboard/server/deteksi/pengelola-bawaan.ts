@@ -20,6 +20,7 @@ import { bacaPrivasi } from '../cctv/snapshot';
 import { opsiAntreanIoDariEnv } from '../lalin/antrean-io';
 import { type Citra, citraDariBytes } from '../lalin/citra';
 import { dedupDariEnv } from '../lalin/dedup';
+import { catatModul } from '../log/catat';
 import { logger } from '../logger';
 import { type ModelTerpilih, modelAktif, ukuranMasukan } from '../model/simpan';
 import { versiAktif } from '../penanda/layanan';
@@ -304,7 +305,7 @@ export function buatDepBawaan(): DepPengelola {
         },
       });
     },
-    log: (pesan, meta) => logger.info(meta ?? {}, pesan),
+    log: catatModul(logger, 'live'),
     sampel: penulisSampelBawaan(),
   };
 }

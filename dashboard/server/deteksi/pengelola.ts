@@ -46,6 +46,7 @@ import { ByteTrack, type Deteksi, KONFIG_BYTETRACK_PADAT } from '../lalin/pelaca
 import { skalaSah } from '../lalin/skala';
 import { PelacakStatusKotak, ringkasPenandaLive } from '../lalin/status-kotak';
 import { type AmbangTingkat, ambangEfektif } from '../lalin/tingkat-meter';
+import { type JenisGalat, klasifikasiGalat, LABEL_JENIS_GALAT } from '../log/format';
 import type { KaitSampel } from '../sampel/penulis';
 import {
   langkahTingkat,
@@ -325,6 +326,8 @@ interface Sesi {
   konteks: KonteksLive;
   keadaan: KeadaanLive;
   pesan?: string;
+  /** Jenis galat sumber terakhir (kategori saja, tanpa teks asli); dipakai pesan status. */
+  jenisGalat?: JenisGalat;
   percobaan: number;
   dasarSambung: number;
   dihentikan: boolean;
@@ -912,6 +915,11 @@ export class PengelolaLive {
     return samarkan(teks, s?.rahasia ?? []).slice(0, 200);
   }
 
+  /** ` (penyebab)` dari jenis galat terakhir; kosong bila belum diketahui atau tidak terklasifikasi. */
+  private akhiranSebab(s: Sesi): string {
+    return s.jenisGalat && s.jenisGalat !== 'lain' ? ` (${LABEL_JENIS_GALAT[s.jenisGalat]})` : '';
+  }
+
   private statusDiam(): PesanServer {
     return {
       t: 'status',
@@ -1202,7 +1210,17 @@ export class PengelolaLive {
             s.fatal = e;
             return;
           }
-          this.dep.log?.('live: sumber gagal', { kameraId: s.kameraId, galat: this.aman(s, e) });
+          const galat = this.aman(s, e);
+          const galatTerakhir = samarkan(sumber?.info.galatTerakhir ?? '', s.rahasia).slice(0, 200);
+          const { jenis, kodeHttp } = klasifikasiGalat(`${galat} ${galatTerakhir}`);
+          s.jenisGalat = jenis;
+          this.dep.log?.('live: sumber gagal', {
+            kameraId: s.kameraId,
+            galat,
+            jenis,
+            ...(kodeHttp !== null ? { kodeHttp } : {}),
+            ...(galatTerakhir ? { galatTerakhir } : {}),
+          });
           // detektor yang mati diganti pada putaran berikutnya
           if (detektor && /detektor|worker|deteksi/i.test(e instanceof Error ? e.message : '')) {
             await detektor.tutup().catch(() => {});
@@ -1224,7 +1242,7 @@ export class PengelolaLive {
         this.setKeadaan(
           s,
           'menyambung-ulang',
-          `Sumber belum bisa dihubungi, mencoba lagi (percobaan ${s.percobaan}).`,
+          `Sumber belum bisa dihubungi${this.akhiranSebab(s)}, mencoba lagi (percobaan ${s.percobaan}).`,
         );
         await this.tidur(s, jedaSambung(s.percobaan, this.sambung));
       }

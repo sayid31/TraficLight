@@ -8,9 +8,11 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { periksaDaftarPutar } from '../../tools/pilih-cctv';
 import { kameraLiveAktif } from '../deteksi/kunci-kamera';
+import { catatModul } from '../log/catat';
 import { logger } from '../logger';
 import { DaftarCctv, type SumberTambahan } from './daftar';
 import { GalatCctv } from './galat';
+import { daftarkanRahasia } from './penyamaran';
 import { bacaPrivasi, PengambilSnapshot } from './snapshot';
 import { PemantauStatus, TIMEOUT_PERIKSA_MS } from './status';
 import { sumberTambahanDb } from './tambahan';
@@ -46,7 +48,9 @@ export interface OpsiLayananCctv {
   snapshot?: Partial<ConstructorParameters<typeof PengambilSnapshot>[0]>;
 }
 
-const catat = (id: string, pesan: string) => logger.info({ cctvId: id }, `cctv: ${pesan}`);
+const catatCctv = catatModul(logger, 'cctv');
+const catat = (id: string, pesan: string, meta?: Record<string, unknown>) =>
+  catatCctv(`cctv: ${pesan}`, { cctvId: id, ...meta });
 
 export function buatLayananCctv(o: OpsiLayananCctv = {}): LayananCctv {
   const daftar = new DaftarCctv({
@@ -60,7 +64,12 @@ export function buatLayananCctv(o: OpsiLayananCctv = {}): LayananCctv {
   const jalurPrivasi =
     o.jalurPrivasi ??
     (() => env('CCTV_PRIVASI') || path.resolve(DIR_DASHBOARD, 'storage/privasi-cctv.json'));
-  const urlUntuk = (id: string) => daftar.urlUntuk(id);
+  const urlUntuk = (id: string) => {
+    const url = daftar.urlUntuk(id);
+    // Setiap alamat yang dibaca didaftarkan agar potongannya (host, jalur, kunci) tersamar di semua log.
+    if (url) daftarkanRahasia(url);
+    return url;
+  };
   const pastikanAlamatAman = async (id: string): Promise<void> => {
     if (daftar.cari(id)?.asal !== 'ui') return;
     const url = daftar.urlUntuk(id);

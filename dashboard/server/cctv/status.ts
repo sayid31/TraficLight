@@ -27,6 +27,8 @@ export interface KeadaanStatus {
   status: 'hidup' | 'mati' | 'belum';
   memeriksa: boolean;
   alasan: AlasanStatus | null;
+  /** Kode HTTP jawaban terakhir bila ada (mis. 403), selain itu null. */
+  kodeHttp: number | null;
   /** epoch ms pemeriksaan selesai terakhir. */
   diperiksaMs: number | null;
   /** epoch ms pemeriksaan otomatis berikutnya (hanya untuk kamera mati). */
@@ -43,8 +45,8 @@ export interface OpsiStatus {
   periksa?: (url: string, id: string) => Promise<HasilPeriksa>;
   sekarang?: () => number;
   maksParalel?: number;
-  /** Log tanpa URL: hanya id dan kategori. */
-  log?: (id: string, pesan: string) => void;
+  /** Log tanpa URL: hanya id dan kategori; `meta` memuat `{ cctvId, alasan, kodeHttp }` untuk status. */
+  log?: (id: string, pesan: string, meta?: Record<string, unknown>) => void;
 }
 
 export class PemantauStatus {
@@ -69,6 +71,7 @@ export class PemantauStatus {
         status: 'belum',
         memeriksa: false,
         alasan: null,
+        kodeHttp: null,
         diperiksaMs: null,
         berikutnyaMs: null,
       };
@@ -122,6 +125,7 @@ export class PemantauStatus {
       status: 'belum',
       memeriksa: false,
       alasan: null,
+      kodeHttp: null,
       diperiksaMs: null,
       berikutnyaMs: null,
       gagalBeruntun: 0,
@@ -141,7 +145,11 @@ export class PemantauStatus {
             this.o.periksa ?? ((u) => periksaDaftarPutar(u, { timeoutMs: TIMEOUT_PERIKSA_MS }))
           )(url, id);
         } catch (e) {
-          this.o.log?.(id, `pemeriksaan gagal: ${pesanGalatAman(e, turunanRahasia(url))}`);
+          this.o.log?.(id, `pemeriksaan gagal: ${pesanGalatAman(e, turunanRahasia(url))}`, {
+            cctvId: id,
+            alasan: 'jaringan',
+            kodeHttp: null,
+          });
           hasil = { hidup: false, alasan: 'jaringan', kodeHttp: null, fakta: null };
         }
       }
@@ -150,15 +158,21 @@ export class PemantauStatus {
       if (hasil.hidup) {
         r.status = 'hidup';
         r.alasan = null;
+        r.kodeHttp = null;
         r.gagalBeruntun = 0;
         r.berikutnyaMs = null;
       } else {
         r.status = 'mati';
         r.alasan = url ? hasil.alasan : 'tidak-ada-url';
+        r.kodeHttp = url ? hasil.kodeHttp : null;
         r.gagalBeruntun++;
         r.berikutnyaMs = now + jedaBackoff(r.gagalBeruntun);
       }
-      this.o.log?.(id, `status ${r.status}${r.alasan ? ` (${r.alasan})` : ''}`);
+      this.o.log?.(id, `status ${r.status}${r.alasan ? ` (${r.alasan})` : ''}`, {
+        cctvId: id,
+        alasan: r.alasan,
+        kodeHttp: r.kodeHttp,
+      });
     } finally {
       r.memeriksa = false;
       this.lepasSlot();

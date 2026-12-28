@@ -72,6 +72,38 @@ describe('penyamaran', () => {
   });
 });
 
+describe('status: kodeHttp dan log terstruktur', () => {
+  test('kamera mati menyimpan kodeHttp dan log membawa meta { cctvId, alasan, kodeHttp }', async () => {
+    const meta: Array<Record<string, unknown> | undefined> = [];
+    const s = new PemantauStatus({
+      urlUntuk: () => 'http://x/a.m3u8',
+      periksa: async () => ({ hidup: false, alasan: 'http-403', kodeHttp: 403, fakta: null }),
+      log: (_id, _p, m) => meta.push(m),
+    });
+    expect(s.keadaan('a').kodeHttp).toBeNull();
+    const k = await s.periksaSekarang('a', false);
+    expect(k).toMatchObject({ status: 'mati', alasan: 'http-403', kodeHttp: 403 });
+    expect(meta.at(-1)).toEqual({ cctvId: 'a', alasan: 'http-403', kodeHttp: 403 });
+  });
+
+  test('kamera hidup mengosongkan kodeHttp; tanpa alamat kodeHttp null', async () => {
+    let hidup = false;
+    const s = new PemantauStatus({
+      urlUntuk: (id) => (id === 'a' ? 'http://x/a.m3u8' : null),
+      periksa: async () =>
+        hidup ? hasilHidup : { hidup: false, alasan: 'http-429', kodeHttp: 429, fakta: null },
+      sekarang: () => 1_000_000,
+    });
+    expect((await s.periksaSekarang('a', false)).kodeHttp).toBe(429);
+    hidup = true;
+    expect((await s.periksaSekarang('a', false)).kodeHttp).toBeNull();
+    expect(await s.periksaSekarang('b', false)).toMatchObject({
+      alasan: 'tidak-ada-url',
+      kodeHttp: null,
+    });
+  });
+});
+
 describe('backoff status', () => {
   test('30 dtk, 60, 120, 240, 480, lalu mentok 10 menit', () => {
     expect([1, 2, 3, 4, 5, 6, 7, 20].map(jedaBackoff)).toEqual([

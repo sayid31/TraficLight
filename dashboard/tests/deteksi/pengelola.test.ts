@@ -759,6 +759,26 @@ describe('PengelolaLive', () => {
     expect(r.log.join('\n')).toContain('live: sumber gagal');
   });
 
+  test('sumber gagal: log membawa jenis dan kodeHttp, status klien menyebut jenis galat', async () => {
+    const r = rakit({
+      sumber: () =>
+        new SumberPalsu({ gagalBuka: new Error('Server returned 403 Forbidden (access denied)') }),
+    });
+    const k = new KlienPalsu();
+    const p = buat(r.dep, { sambung: { awalMs: 20, maksMs: 40, faktor: 2, maksPercobaan: 1e9 } });
+    await p.mulai(k, { kameraId: 'cam-a', sumber: 'cctv' }, konteks);
+    await tunggu(() => r.buatSumber.n >= 2, 3000);
+    await p.tutupSemua();
+    const baris = r.log.find((l) => l.startsWith('live: sumber gagal')) ?? '';
+    expect(baris).toContain('"jenis":"http-403"');
+    expect(baris).toContain('"kodeHttp":403');
+    const pesan = k
+      .status()
+      .map((s) => (s.t === 'status' ? (s.pesan ?? '') : ''))
+      .join('\n');
+    expect(pesan).toContain('ditolak server kamera (403)');
+  });
+
   test('klien yang sibuk (antrean kirim penuh): frame dilewati, bukan ditumpuk', async () => {
     const r = rakit({ detektor: { jedaMs: 5 } });
     const k = new KlienPalsu();

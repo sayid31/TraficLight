@@ -244,6 +244,7 @@ describe('daftar, status, periksa ulang', () => {
       'asal',
       'diperiksaPada',
       'id',
+      'kodeHttp',
       'lokasi',
       'memeriksa',
       'nama',
@@ -251,7 +252,7 @@ describe('daftar, status, periksa ulang', () => {
       'status',
     ]);
     if (ada) expect(per['cam-hidup'].status).toBe('hidup');
-    expect(per['cam-mati']).toMatchObject({ status: 'mati', alasan: 'http-4xx' });
+    expect(per['cam-mati']).toMatchObject({ status: 'mati', alasan: 'http-4xx', kodeHttp: 404 });
     expect(per['cam-tutup']).toMatchObject({ status: 'mati', alasan: 'jaringan' });
     expect(per['cam-tanpa-csv']).toMatchObject({ status: 'mati', alasan: 'tidak-ada-url' });
     // kamera mati punya jadwal periksa otomatis berikutnya (backoff 30 dtk)
