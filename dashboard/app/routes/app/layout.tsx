@@ -2,7 +2,15 @@ import { frameInfo } from '@server/app-info';
 import { requireUser } from '@server/guard';
 import { isAdminRole, ROLES } from '@server/permissions';
 import { getSidebarCollapsed } from '@server/sidebar';
-import { FiEdit3, FiFilm, FiLayers, FiMonitor, FiSliders, FiUsers } from 'react-icons/fi';
+import {
+  FiEdit3,
+  FiFilm,
+  FiLayers,
+  FiMonitor,
+  FiSliders,
+  FiTerminal,
+  FiUsers,
+} from 'react-icons/fi';
 import { Outlet } from 'react-router';
 import { AppFrame, type NavItem } from '~/components/AppFrame';
 import { AreaErrorBoundary } from '~/components/errors/AreaErrorBoundary';
@@ -20,10 +28,16 @@ const NAV: NavItem[] = [
   { to: '/app/latih', label: 'Latih', icon: FiFilm },
   { to: '/app/simulasi', label: 'Simulasi', icon: FiSliders },
   { to: '/app/pengguna', label: 'Pengguna', icon: FiUsers },
+  { to: '/app/server-log', label: 'Server log', icon: FiTerminal },
 ];
 
 /** Menu khusus super-admin (penegakan tetap di loader dan endpoint). */
-const KHUSUS_SUPER_ADMIN = new Set(['/app/penanda', '/app/latih', '/app/simulasi']);
+const KHUSUS_SUPER_ADMIN = new Set([
+  '/app/penanda',
+  '/app/latih',
+  '/app/simulasi',
+  '/app/server-log',
+]);
 /** Menu khusus admin dan super-admin. */
 const KHUSUS_ADMIN = new Set(['/app/pengguna']);
 

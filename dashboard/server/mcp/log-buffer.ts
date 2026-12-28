@@ -135,5 +135,5 @@ export class LogBuffer {
 // Process-wide singleton: the Vite-built SSR bundle carries its own copy of this
 // module, and both copies must feed the same buffer that /dev/server-logs reads.
 const g = globalThis as typeof globalThis & { __makuroLogBuffer?: LogBuffer };
-g.__makuroLogBuffer ??= new LogBuffer(1000);
+g.__makuroLogBuffer ??= new LogBuffer(2000);
 export const logBuffer: LogBuffer = g.__makuroLogBuffer;

@@ -43,6 +43,7 @@ function publik(
     status: s.status,
     memeriksa: s.memeriksa,
     alasan: s.alasan,
+    kodeHttp: s.kodeHttp,
     diperiksaPada: iso(s.diperiksaMs),
     periksaBerikutnya: iso(s.berikutnyaMs),
   };

@@ -10,7 +10,12 @@
  * Sisa risiko yang diakui: DNS rebinding antara pemeriksaan dan koneksi, dan daftar putar yang berubah belakangan.
  */
 import { lookup } from 'node:dns/promises';
-import { type HasilPeriksa, parseDaftarPutar } from '../../tools/pilih-cctv';
+import {
+  alasanDariKodeHttp,
+  type HasilPeriksa,
+  parseDaftarPutar,
+  sebabGalatFetch,
+} from '../../tools/pilih-cctv';
 
 export type KodeUrl = 'URL_TIDAK_VALID' | 'HOST_DILARANG' | 'TIDAK_HIDUP';
 
@@ -30,10 +35,13 @@ export const penyelesaiDns: Penyelesai = async (host) =>
 
 export class GalatUrl extends Error {
   readonly kode: KodeUrl;
-  constructor(kode: KodeUrl) {
+  /** Sebab teknis yang boleh dilaporkan (tanpa host): DNS gagal atau batas waktu DNS. */
+  readonly sebab: 'dns' | 'batas-waktu' | null;
+  constructor(kode: KodeUrl, sebab: 'dns' | 'batas-waktu' | null = null) {
     super(kode); // pesan = kode saja, tanpa URL/host
     this.name = 'GalatUrl';
     this.kode = kode;
+    this.sebab = sebab;
   }
 }
 
@@ -217,12 +225,15 @@ export async function periksaHost(
         timer = setTimeout(() => tolak(new Error('dns-timeout')), timeoutDnsMs);
       }),
     ]);
-  } catch {
-    throw new GalatUrl('TIDAK_HIDUP');
+  } catch (e) {
+    throw new GalatUrl(
+      'TIDAK_HIDUP',
+      e instanceof Error && e.message === 'dns-timeout' ? 'batas-waktu' : 'dns',
+    );
   } finally {
     clearTimeout(timer);
   }
-  if (alamat.length === 0) throw new GalatUrl('TIDAK_HIDUP');
+  if (alamat.length === 0) throw new GalatUrl('TIDAK_HIDUP', 'dns');
   if (alamat.some((a) => ipDilarang(a))) throw new GalatUrl('HOST_DILARANG');
   return sah;
 }
@@ -234,6 +245,8 @@ export interface HasilProbe {
   /** Kode kategori bila gagal; null bila hidup. */
   kode: KodeUrl | null;
   kodeHttp: number | null;
+  /** Sebab teknis bila gagal sebelum/tanpa jawaban HTTP: DNS gagal atau batas waktu. */
+  sebab?: 'dns' | 'batas-waktu' | null;
   jenis: 'master' | 'media' | null;
   jumlahSegmen: number | null;
   targetDurasiDetik: number | null;
@@ -248,10 +261,15 @@ export interface OpsiProbe {
   maksByte?: number;
 }
 
-const gagal = (kode: KodeUrl, kodeHttp: number | null = null): HasilProbe => ({
+const gagal = (
+  kode: KodeUrl,
+  kodeHttp: number | null = null,
+  sebab: 'dns' | 'batas-waktu' | null = null,
+): HasilProbe => ({
   hidup: false,
   kode,
   kodeHttp,
+  sebab,
   jenis: null,
   jumlahSegmen: null,
   targetDurasiDetik: null,
@@ -345,8 +363,9 @@ export async function probeDaftarPutar(mentah: unknown, o: OpsiProbe = {}): Prom
       };
     }
   } catch (e) {
-    if (e instanceof GalatUrl) return gagal(e.kode);
-    return gagal('TIDAK_HIDUP');
+    if (e instanceof GalatUrl) return gagal(e.kode, null, e.sebab);
+    const abort = ctl.signal.aborted || (e instanceof Error && e.name === 'AbortError');
+    return gagal('TIDAK_HIDUP', null, abort ? 'batas-waktu' : sebabGalatFetch(e));
   } finally {
     clearTimeout(timer);
   }
@@ -373,12 +392,10 @@ export async function periksaDaftarPutarAman(
     };
   const k = h.kodeHttp;
   const alasan: HasilPeriksa['alasan'] =
-    k !== null && k >= 500
-      ? 'http-5xx'
-      : k !== null && k >= 400
-        ? 'http-4xx'
-        : k === 200
-          ? 'bukan-daftar-putar'
-          : 'jaringan';
+    k !== null && k >= 400
+      ? alasanDariKodeHttp(k)
+      : k === 200
+        ? 'bukan-daftar-putar'
+        : (h.sebab ?? 'jaringan');
   return { hidup: false, alasan, kodeHttp: k, fakta: null };
 }

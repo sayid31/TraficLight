@@ -20,6 +20,7 @@ import { cctvTambahanApi } from './cctv-tambahan';
 import { latihApi } from './latih';
 import { liveApi } from './live';
 import { liveSimpangApi } from './live-simpang';
+import { logServerApi } from './log-server';
 import { pantauApi } from './pantau';
 import { penandaApi } from './penanda';
 import { sampelApi } from './sampel';
@@ -39,6 +40,8 @@ export const appApi = new Elysia({ prefix: '/app' })
   /** CCTV: daftar, status, snapshot (khusus super-admin). */
   .use(cctvTambahanApi)
   .use(cctvApi)
+  /** Server log: baca-saja atas logBuffer (khusus super-admin). */
+  .use(logServerApi)
   /** Simpang dan kaki (baca: semua peran login; tulis: super-admin). */
   .use(simpangApi)
   /** Alat latih: rekam klip CCTV, daftar, hapus (khusus super-admin). */

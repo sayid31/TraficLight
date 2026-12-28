@@ -220,6 +220,9 @@ export function parseDaftarPutar(teks: string): FaktaDaftarPutar {
 
 export type AlasanMati =
   | 'batas-waktu'
+  | 'dns'
+  | 'http-403'
+  | 'http-429'
   | 'http-4xx'
   | 'http-5xx'
   | 'jaringan'
@@ -256,6 +259,31 @@ async function bacaTeksTerbatas(res: Response, maksByte: number): Promise<string
   return teks.slice(0, maksByte);
 }
 
+/** Alasan mati dari kode status HTTP >= 400. */
+export function alasanDariKodeHttp(k: number): AlasanMati {
+  if (k === 403) return 'http-403';
+  if (k === 429) return 'http-429';
+  return k >= 500 ? 'http-5xx' : 'http-4xx';
+}
+
+/**
+ * Sebab galat fetch yang bisa dibedakan: DNS (kode `ENOTFOUND`/`EAI_AGAIN` atau pesan getaddrinfo) dan batas waktu.
+ * Bentuk `code` galat fetch Bun untuk DNS belum terverifikasi di mesin nyata; yang diuji hanya objek galat sintetis.
+ */
+export function sebabGalatFetch(e: unknown): 'dns' | 'batas-waktu' | null {
+  const code = (e as { code?: unknown } | null)?.code;
+  const teks = e instanceof Error ? e.message : '';
+  if (
+    code === 'ENOTFOUND' ||
+    code === 'EAI_AGAIN' ||
+    /ENOTFOUND|EAI_AGAIN|getaddrinfo|resolve host/i.test(teks)
+  )
+    return 'dns';
+  if (e instanceof Error && (e.name === 'AbortError' || e.name === 'TimeoutError'))
+    return 'batas-waktu';
+  return null;
+}
+
 /** Satu GET teks daftar putar. Galat HANYA berupa kategori (tidak membawa URL/pesan asli). */
 export async function periksaDaftarPutar(url: string, o: OpsiPeriksa = {}): Promise<HasilPeriksa> {
   const f = o.fetchFn ?? fetch;
@@ -269,7 +297,7 @@ export async function periksaDaftarPutar(url: string, o: OpsiPeriksa = {}): Prom
     if (res.status >= 400) {
       return {
         hidup: false,
-        alasan: res.status >= 500 ? 'http-5xx' : 'http-4xx',
+        alasan: alasanDariKodeHttp(res.status),
         kodeHttp: res.status,
         fakta: null,
       };
@@ -282,7 +310,7 @@ export async function periksaDaftarPutar(url: string, o: OpsiPeriksa = {}): Prom
     const abort = ctl.signal.aborted || (e instanceof Error && e.name === 'AbortError');
     return {
       hidup: false,
-      alasan: abort ? 'batas-waktu' : 'jaringan',
+      alasan: abort ? 'batas-waktu' : (sebabGalatFetch(e) ?? 'jaringan'),
       kodeHttp: null,
       fakta: null,
     };

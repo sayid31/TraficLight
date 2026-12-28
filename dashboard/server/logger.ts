@@ -1,4 +1,5 @@
 import pino from 'pino';
+import { samarkanLog } from './cctv/penyamaran';
 import { env, isProd } from './env';
 import { logBuffer } from './mcp/log-buffer';
 import { registerProcessLogger } from './ssr-log';
@@ -12,12 +13,63 @@ const isStandalone = Bun.isStandaloneExecutable;
 // recent lifecycle lines and errors without shell access.
 const bufferStream = { stream: logBuffer.asWritable(), level: 'info' as const };
 
+const KEDALAMAN_MAKS = 3;
+const KUNCI_TERSTRUKTUR = new Set(['modul', 'jenis', 'level', 'kodeHttp']);
+
+/** Samarkan nilai meta: string sampai kedalaman 3, Error jadi `Nama: pesan` (tanpa stack), sisanya dilepas. */
+function samarkanNilai(v: unknown, dalam: number): unknown {
+  if (typeof v === 'string') return samarkanLog(v);
+  if (v instanceof Error) return samarkanLog(`${v.name}: ${v.message}`);
+  if (v === null || typeof v !== 'object') return v;
+  if (dalam >= KEDALAMAN_MAKS) return '[dalam]';
+  if (Array.isArray(v)) return v.map((x) => samarkanNilai(x, dalam + 1));
+  const proto = Object.getPrototypeOf(v);
+  if (proto !== Object.prototype && proto !== null) {
+    if (v instanceof Date) return v;
+    // Objek non-polos (kelas, Map, URL) akan di-stringify pino setelah hook: ubah jadi teks tersamar sekarang.
+    if (v instanceof URL) return samarkanLog(v.href);
+    let teks: string;
+    try {
+      teks = JSON.stringify(v) ?? String(v);
+    } catch {
+      teks = String(v);
+    }
+    return samarkanLog(teks);
+  }
+  const hasil: Record<string, unknown> = {};
+  for (const [k, x] of Object.entries(v)) {
+    // Field terstruktur yang dipakai penyaring Server log tidak pernah disamarkan di tingkat atas.
+    hasil[k] = dalam === 0 && KUNCI_TERSTRUKTUR.has(k) ? x : samarkanNilai(x, dalam + 1);
+  }
+  return hasil;
+}
+
+/** Argumen pemanggilan logger setelah disamarkan: msg, string di meta (kedalaman 3), dan Error. */
+export function samarkanArgumenLog(args: unknown[]): unknown[] {
+  const [a, ...sisa] = args;
+  if (typeof a === 'string') return [samarkanLog(a), ...sisa.map((x) => samarkanNilai(x, 1))];
+  const [msg, ...lain] = sisa;
+  const pesan = typeof msg === 'string' ? samarkanLog(msg) : undefined;
+  if (a instanceof Error) {
+    const teks = samarkanLog(`${a.name}: ${a.message}`);
+    return [{ galat: teks }, pesan ?? teks, ...lain];
+  }
+  return [samarkanNilai(a, 0), pesan, ...lain];
+}
+
+/** Hook pino: setiap msg dan meta disamarkan sebelum sampai ke stdout, berkas, maupun logBuffer. */
+const hooks = {
+  logMethod(this: pino.Logger, args: unknown[], method: pino.LogFn) {
+    return (method as (...a: unknown[]) => void).apply(this, samarkanArgumenLog(args));
+  },
+};
+
 async function createLogger() {
   if (isStandalone) {
     // Binary mode: stdout-only JSON logging — no worker threads, no FS writes.
     // Log rotation at the process-manager / container layer (systemd, Docker, etc.).
     return pino(
-      { level: 'info', base: { env: env.NODE_ENV } },
+      { level: 'info', base: { env: env.NODE_ENV }, hooks },
       pino.multistream([{ stream: process.stdout, level: 'info' as const }, bufferStream]),
     );
   }
@@ -34,7 +86,7 @@ async function createLogger() {
       mkdir: true,
     });
     return pino(
-      { level: 'info', base: { env: env.NODE_ENV } },
+      { level: 'info', base: { env: env.NODE_ENV }, hooks },
       pino.multistream([
         { stream: process.stdout, level: 'info' as const },
         { stream: rollStream, level: 'warn' as const },
@@ -42,10 +94,27 @@ async function createLogger() {
       ]),
     );
   }
-  // Dev: pretty console (worker thread) layered with the MCP buffer via multistream.
+  // Dev: pretty console (worker thread) layered with the MCP buffer via multistream. Log warn ke atas juga
+  // ditulis ke logs/app.log (seperti prod) supaya tahan restart; di tes tidak ada berkas.
+  const berkas =
+    env.NODE_ENV === 'test'
+      ? []
+      : [
+          {
+            stream: await (await import('pino-roll')).default({
+              file: 'logs/app.log',
+              frequency: 'daily',
+              size: '10m',
+              limit: { count: 7 },
+              mkdir: true,
+            }),
+            level: 'warn' as const,
+          },
+        ];
   return pino(
-    { level: 'debug', base: { env: env.NODE_ENV } },
+    { level: 'debug', base: { env: env.NODE_ENV }, hooks },
     pino.multistream([
+      ...berkas,
       {
         stream: pino.transport({
           target: 'pino-pretty',

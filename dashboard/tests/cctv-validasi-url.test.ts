@@ -461,4 +461,43 @@ describe('perbaikan review', () => {
     });
     expect(h404).toMatchObject({ hidup: false, alasan: 'http-4xx', kodeHttp: 404 });
   });
+
+  test('alasan rinci: 403, 429, DNS gagal, batas waktu, galat fetch ENOTFOUND (objek galat sintetis)', async () => {
+    const dengan = (o: Parameters<typeof periksaDaftarPutarAman>[1]) =>
+      periksaDaftarPutarAman('https://cctv.example.org/a.m3u8', { resolver: resolverPublik, ...o });
+    expect(
+      await dengan({ fetchFn: (async () => teksRes('x', 403)) as unknown as typeof fetch }),
+    ).toMatchObject({ alasan: 'http-403', kodeHttp: 403 });
+    expect(
+      await dengan({ fetchFn: (async () => teksRes('x', 429)) as unknown as typeof fetch }),
+    ).toMatchObject({ alasan: 'http-429', kodeHttp: 429 });
+    expect(
+      await dengan({
+        resolver: async () => {
+          throw new Error('NXDOMAIN');
+        },
+      }),
+    ).toMatchObject({ hidup: false, alasan: 'dns', kodeHttp: null });
+    expect(
+      await dengan({
+        resolver: () => new Promise(() => {}),
+        timeoutDnsMs: 10,
+      }),
+    ).toMatchObject({ alasan: 'batas-waktu' });
+    const galatDns = Object.assign(new Error('getaddrinfo ENOTFOUND host'), { code: 'ENOTFOUND' });
+    expect(
+      await dengan({
+        fetchFn: (async () => {
+          throw galatDns;
+        }) as unknown as typeof fetch,
+      }),
+    ).toMatchObject({ alasan: 'dns' });
+    expect(
+      await dengan({
+        fetchFn: (async () => {
+          throw new Error('connection refused');
+        }) as unknown as typeof fetch,
+      }),
+    ).toMatchObject({ alasan: 'jaringan' });
+  });
 });

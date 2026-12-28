@@ -12,6 +12,7 @@
 import { koordinatorBayangan } from '../bayangan';
 import { teeSampel } from '../bayangan/koordinator';
 import { layananCctv } from '../cctv/layanan';
+import { catatModul } from '../log/catat';
 import { logger } from '../logger';
 import { modelAktif } from '../model/simpan';
 import { repoSimpang } from '../simpang/bawaan';
@@ -63,7 +64,7 @@ export function kolamDetektor(): KolamDetektor {
     buatWorker: (p) => detektorUntuk(modelAktif(), konfigDeteksi().thread, 0.1, p),
     batasFrameMs: angkaAtauNull('DETEKSI_BATAS_FRAME_MS', 1000, 120_000) ?? BATAS_FRAME_BERSAMA_MS,
     provider: () => providerDariEnv(process.env.DETEKSI_PROVIDER).provider,
-    log: (pesan, meta) => logger.info(meta ?? {}, pesan),
+    log: catatModul(logger, 'deteksi'),
   });
   return g.__kolamDetektor;
 }
@@ -122,7 +123,7 @@ export function buatDepKoleksi(): DepKoleksi {
       await kolam.tutupPaksa();
       lepasKunciGrup(`simpang:${simpangId}`);
     },
-    log: (pesan, meta) => logger.info(meta ?? {}, pesan),
+    log: catatModul(logger, 'live'),
   };
 }
 
@@ -138,7 +139,7 @@ export function pantauOtomatis(): PantauOtomatis {
     aktif: () => pantauOtomatisAktif() && process.env.NODE_ENV !== 'test',
     daftarSimpang: () => repoSimpang().daftar(),
     koleksi: koleksiLive,
-    log: (pesan, meta) => logger.info(meta ?? {}, pesan),
+    log: catatModul(logger, 'pantau-otomatis'),
   });
   return g.__pantauOtomatis;
 }

@@ -8,6 +8,7 @@ import { AUDIT_ACTIONS, audit } from '../audit';
 import { Hls } from '../deteksi/hls';
 import { adaKunciGrup, kameraLiveAktif, setKameraLiveAktif } from '../deteksi/kunci-kamera';
 import { pengelolaLive } from '../deteksi/pengelola-bawaan';
+import { catatModul } from '../log/catat';
 import { logger } from '../logger';
 import { type DepLatar, PembuatLatar } from './latar';
 import { layananCctv } from './layanan';
@@ -70,7 +71,7 @@ export function buatDepLatar(): DepLatar {
         meta: { ...e.meta, hasil: e.hasil },
       });
     },
-    log: (pesan, meta) => logger.info(meta ?? {}, pesan),
+    log: catatModul(logger, 'latar'),
   };
 }
 

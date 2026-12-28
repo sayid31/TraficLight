@@ -11,6 +11,10 @@ import routes from '../app/routes';
 type Entry = { file: string; path?: string; children?: Entry[] };
 const APP_DIR = path.join(import.meta.dir, '../app');
 
+/** Daftar menu khusus super-admin (satu baris atau beberapa baris, sesuai format Biome). */
+const KHUSUS_SUPER_ADMIN_RE =
+  /KHUSUS_SUPER_ADMIN = new Set\(\[\s*'\/app\/penanda',\s*'\/app\/latih',\s*'\/app\/simulasi',\s*'\/app\/server-log',?\s*\]\)/;
+
 function flatten(entries: Entry[]): Entry[] {
   return entries.flatMap((e) => [e, ...flatten(e.children ?? [])]);
 }
@@ -45,9 +49,7 @@ describe('/app area', () => {
     expect(halaman).toMatch(/requireAnyRole\(request, \[ROLES\.SUPER_ADMIN\]\)/);
     expect(halaman).not.toMatch(/ROLES\.ADMIN/);
     const tata = readFileSync(path.join(APP_DIR, 'routes/app/layout.tsx'), 'utf8');
-    expect(tata).toMatch(
-      /KHUSUS_SUPER_ADMIN = new Set\(\['\/app\/penanda', '\/app\/latih', '\/app\/simulasi'\]\)/,
-    );
+    expect(tata).toMatch(KHUSUS_SUPER_ADMIN_RE);
     expect(tata).toMatch(/!KHUSUS_SUPER_ADMIN\.has\(n\.to\) \|\| role === ROLES\.SUPER_ADMIN/);
   });
 
@@ -59,9 +61,7 @@ describe('/app area', () => {
     expect(halaman).toMatch(/pageTitle\('Latih'\)/);
     const tata = readFileSync(path.join(APP_DIR, 'routes/app/layout.tsx'), 'utf8');
     expect(tata).toMatch(/to: '\/app\/latih', label: 'Latih'/);
-    expect(tata).toMatch(
-      /KHUSUS_SUPER_ADMIN = new Set\(\['\/app\/penanda', '\/app\/latih', '\/app\/simulasi'\]\)/,
-    );
+    expect(tata).toMatch(KHUSUS_SUPER_ADMIN_RE);
   });
 
   test('simulasi: terdaftar, loader hanya super-admin, judul "Simulasi", menu hanya untuk super-admin', () => {
@@ -72,9 +72,18 @@ describe('/app area', () => {
     expect(halaman).toMatch(/pageTitle\('Simulasi'\)/);
     const tata = readFileSync(path.join(APP_DIR, 'routes/app/layout.tsx'), 'utf8');
     expect(tata).toMatch(/to: '\/app\/simulasi', label: 'Simulasi'/);
-    expect(tata).toMatch(
-      /KHUSUS_SUPER_ADMIN = new Set\(\['\/app\/penanda', '\/app\/latih', '\/app\/simulasi'\]\)/,
-    );
+    expect(tata).toMatch(KHUSUS_SUPER_ADMIN_RE);
+  });
+
+  test('server log: terdaftar, loader hanya super-admin, judul "Server log", menu hanya untuk super-admin', () => {
+    expect(layout?.children?.map((c) => c.path)).toContain('app/server-log');
+    const halaman = readFileSync(path.join(APP_DIR, 'routes/app/server-log.tsx'), 'utf8');
+    expect(halaman).toMatch(/requireAnyRole\(request, \[ROLES\.SUPER_ADMIN\]\)/);
+    expect(halaman).not.toMatch(/ROLES\.ADMIN/);
+    expect(halaman).toMatch(/pageTitle\('Server log'\)/);
+    const tata = readFileSync(path.join(APP_DIR, 'routes/app/layout.tsx'), 'utf8');
+    expect(tata).toMatch(/to: '\/app\/server-log', label: 'Server log'/);
+    expect(tata).toMatch(KHUSUS_SUPER_ADMIN_RE);
   });
 
   test('pengguna: loader admin dan super-admin, menu hanya untuk admin dan super-admin', () => {

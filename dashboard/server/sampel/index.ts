@@ -3,6 +3,7 @@
  * SQLite + jadwal retensi tiap jam. Env opsional: SAMPEL_REKAMAN=0 = sampel mode rekaman (`klip-uji`) tidak disimpan
  * (bawaan: disimpan dengan sumber 'rekaman').
  */
+import { catatModul } from '../log/catat';
 import { logger } from '../logger';
 import { PenulisSampel } from './penulis';
 import { mulaiJadwalRetensi, simpanBatch } from './penyimpanan';
@@ -17,7 +18,7 @@ export function rekamanDisimpan(): boolean {
 export function penulisSampelBawaan(): PenulisSampel {
   const g = globalThis as G;
   if (!g.__penulisSampel) {
-    const log = (pesan: string, meta?: Record<string, unknown>) => logger.info(meta ?? {}, pesan);
+    const log = catatModul(logger, 'deteksi');
     g.__penulisSampel = new PenulisSampel({
       simpan: simpanBatch,
       ukuranBatch: 10,
