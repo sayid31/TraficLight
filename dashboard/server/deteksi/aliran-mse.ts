@@ -37,6 +37,7 @@ import {
   type SumberVideo,
   sembunyikanKredensial,
 } from './sumber';
+import type { TapHulu } from './tap-hulu';
 
 export interface InfoVideo {
   mime: string;
@@ -73,6 +74,11 @@ export interface SumberMse extends SumberVideo {
    * dimatikan saat false (deteksi tetap jalan). Tanpa `enkodeMalas` tidak berpengaruh.
    */
   perluVideo?(b: boolean): void;
+  /**
+   * Pasang tap pada aliran fMP4 hulu (tanpa sambungan baru ke sumber). Mengembalikan pelepas, atau null bila aliran
+   * belum siap (init belum diterima). Tap menerima init saat ini lebih dulu.
+   */
+  pasangTapHulu?(t: TapHulu): (() => void) | null;
 }
 
 // ------------------------------------------------------------------------------------------------ argumen ffmpeg
@@ -367,9 +373,43 @@ export class SumberFfmpegMse implements SumberMse {
   private jendelaSampel: { t: number; n: number }[] = [];
   private jendelaByte: { t: number; n: number }[] = [];
   private fragmenKlien = 0;
+  /** Tap hulu (perekam klip, dll.) dan init putaran ini (null = belum ada init / putaran berakhir). */
+  private readonly tap = new Set<TapHulu>();
+  private initTap: Uint8Array | null = null;
+  /** Tap yang melempar dilepas; hanya hitungannya yang dicatat (tanpa alamat). */
+  private tapGalat = 0;
 
   constructor(opsi: OpsiSumberMse) {
     this.o = opsi;
+  }
+
+  pasangTapHulu(t: TapHulu): (() => void) | null {
+    const init = this.initTap;
+    if (!init || this.ditutup) return null;
+    this.tap.add(t);
+    this.panggilTap(t, (x) => x.init(init));
+    return () => {
+      this.tap.delete(t);
+    };
+  }
+
+  /** Jumlah tap yang dilepas karena melempar (untuk diagnosa). */
+  get jumlahTapGalat(): number {
+    return this.tapGalat;
+  }
+
+  /** Panggil tap tanpa pernah mengganggu alur: tap yang melempar dilepas dan dihitung. */
+  private panggilTap(t: TapHulu, f: (t: TapHulu) => void): void {
+    try {
+      f(t);
+    } catch {
+      this.tapGalat++;
+      this.tap.delete(t);
+    }
+  }
+
+  private untukSemuaTap(f: (t: TapHulu) => void): void {
+    for (const t of [...this.tap]) this.panggilTap(t, f);
   }
 
   get info(): InfoSumber {
@@ -625,6 +665,12 @@ export class SumberFfmpegMse implements SumberMse {
                 for (const w of penulis) w.tulis(c);
                 const h = pisahHulu.push(c);
                 for (const f of h.fragmen) this.catat(this.jendelaSampel, hitungSampel(f));
+                if (h.init) {
+                  const init = h.init;
+                  this.initTap = init;
+                  this.untukSemuaTap((t) => t.init(init));
+                }
+                for (const f of h.fragmen) this.untukSemuaTap((t) => t.fragmen(f));
                 // Mode malas: aliran asli (tanpa penutup privasi) TIDAK PERNAH diteruskan ke klien.
                 if (malas) {
                   if (h.init) {
@@ -643,6 +689,8 @@ export class SumberFfmpegMse implements SumberMse {
                 } else if (!enkode) this.alirKeKlien(h, siapKlien);
               }
             } finally {
+              this.initTap = null;
+              this.untukSemuaTap((t) => t.selesai());
               for (const w of penulis) w.tutup();
               (penulisMalas as Penulis | null)?.tutup();
               // hilir diberi waktu menyelesaikan sisa data, lalu dihentikan
