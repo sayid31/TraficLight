@@ -107,7 +107,7 @@ function GrafikGaris(p: {
         width="100%"
         role="img"
         aria-label={`${p.judul}, maksimum ${maks}${p.satuan}`}
-        style={{ display: 'block' }}
+        style={{ display: 'block', maxHeight: 220 }}
       >
         <line
           x1={KIRI}
@@ -164,9 +164,12 @@ function GrafikGaris(p: {
 export function GrafikSampel({
   kameraId,
   bolehRekaman,
+  tanpaBingkai = false,
 }: {
   kameraId: string;
   bolehRekaman: boolean;
+  /** true bila sudah berada di dalam kartu/accordion (menghindari batas ganda). */
+  tanpaBingkai?: boolean;
 }) {
   const [rentang, setRentang] = useState<Rentang>('10m');
   const [pilihSumber, setPilihSumber] = useState<'kamera' | 'rekaman'>('kamera');
@@ -214,7 +217,12 @@ export function GrafikSampel({
   const adaIo = titik.some((q) => q.antreanIo !== null && q.antreanIo !== undefined);
 
   return (
-    <Paper withBorder radius="md" p={{ base: 'sm', md: 'md' }}>
+    <Paper
+      withBorder={!tanpaBingkai}
+      radius="md"
+      p={tanpaBingkai ? 0 : { base: 'sm', md: 'md' }}
+      bg={tanpaBingkai ? 'transparent' : undefined}
+    >
       <Stack gap="sm">
         <Group justify="space-between" align="flex-start" wrap="wrap" gap="xs">
           <div style={{ minWidth: 0 }}>

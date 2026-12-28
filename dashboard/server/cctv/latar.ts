@@ -1,5 +1,7 @@
 /**
  * Gambar latar per kamera CCTV untuk pengukur antrean piksel (`server/lalin/antrean.ts`).
+ * Catatan 28 Des 2026: panel "Gambar latar antrean" dihapus dari halaman Kamera (fitur latar antrean dibekukan);
+ * endpoint tetap ada tetapi belum dipakai UI.
  *
  * Cara kerja (keputusan pengguna 25 Nov 2026: boleh menyimpan SATU gambar latar per kamera, area privasi ditutup
  * hitam; pembaruan manual, tanda "basi" setelah 6 jam):
