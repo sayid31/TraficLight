@@ -216,6 +216,64 @@ describe('SumberFfmpeg dengan ffmpeg palsu', () => {
     expect(s.info.galatTerakhir).not.toContain('u:p');
   });
 
+  test('HLS: 403 beruntun -> jeda 5, 10, 30, 30 menit; sukses mengembalikan jeda biasa', async () => {
+    const jeda: number[] = [];
+    const s = new SumberFfmpeg({
+      ...dasar,
+      sumber: 'http://x/a.m3u8',
+      jenis: 'hls',
+      kameraId: 'denpasar-atcs-a045-surabi',
+      sambungUlang: true,
+      sambung: { awalMs: 2000, maksMs: 60_000, faktor: 2, maksPercobaan: 9 },
+      tidur: async (ms) => {
+        jeda.push(ms);
+      },
+      pemijah: palsu(
+        [
+          ...Array.from({ length: 4 }, () => ({
+            frame: 0,
+            kode: 1,
+            err: 'Server returned 403 Forbidden (access denied)',
+          })),
+          { frame: 1, kode: 1 },
+          { frame: 0, kode: 1, err: 'Connection reset' },
+        ],
+        ukuran,
+      ),
+    });
+    await s.buka();
+    await kumpulkan(s, 1);
+    // sesudah satu frame sukses: gagalBeruntun kembali 1 -> jeda biasa 2 dtk (bukan 403)
+    expect(jeda.slice(0, 5)).toEqual([300_000, 600_000, 1_800_000, 1_800_000, 2000]);
+    await s.tutup();
+  });
+
+  test('HLS: putaran gagal tanpa stderr tidak dihitung 403 dari galat putaran lalu', async () => {
+    const jeda: number[] = [];
+    const s: SumberFfmpeg = new SumberFfmpeg({
+      ...dasar,
+      sumber: 'http://x/a.m3u8',
+      jenis: 'hls',
+      sambungUlang: true,
+      sambung: { awalMs: 2000, maksMs: 60_000, faktor: 2, maksPercobaan: 9 },
+      tidur: async (ms) => {
+        jeda.push(ms);
+        if (jeda.length >= 3) await s.tutup();
+      },
+      pemijah: palsu(
+        [
+          { frame: 0, kode: 1, err: 'Server returned 403 Forbidden (access denied)' },
+          { frame: 0, kode: 1, err: 'Server returned 403 Forbidden (access denied)' },
+          { frame: 0, kode: 1 },
+        ],
+        ukuran,
+      ),
+    });
+    await s.buka();
+    await kumpulkan(s);
+    expect(jeda).toEqual([300_000, 600_000, 8000]);
+  });
+
   test('HLS: setelah ada frame, hitungan gagal direset dan stream tersambung lagi', async () => {
     const s = new SumberFfmpeg({
       ...dasar,

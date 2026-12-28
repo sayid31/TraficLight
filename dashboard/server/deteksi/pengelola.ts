@@ -79,7 +79,7 @@ import type { FabrikPengode, PengodeJpeg } from './pengode-jpeg';
 import {
   type FrameMentah,
   type InfoSumber,
-  jedaSambung,
+  jedaSambungSebab,
   type KebijakanSambung,
   type SumberVideo,
 } from './sumber';
@@ -122,6 +122,9 @@ export function filterTile(privasi: string | null, lebar: number, tinggi: number
 /** Batas byte GOP yang disimpan untuk penonton terlambat; lebih dari ini penonton baru menunggu keyframe. */
 export const BATAS_GOP_BYTE = 8 * 1024 * 1024;
 const PERAN_SUPER_ADMIN = 'super-admin';
+
+/** Batas frekuensi penonton membangunkan sesi yang tidur lama karena 403. */
+const JEDA_BANGUN_403_MS = 60_000;
 
 /** Jeda sambung ulang sesi live: 2 -> 4 -> 8 ... maks 60 detik, tanpa menyerah. */
 export const SAMBUNG_LIVE: KebijakanSambung = {
@@ -329,6 +332,10 @@ interface Sesi {
   /** Jenis galat sumber terakhir (kategori saja, tanpa teks asli); dipakai pesan status. */
   jenisGalat?: JenisGalat;
   percobaan: number;
+  /** Galat 403 beruntun pada sambungan sumber (0 = galat terakhir bukan 403 atau sudah pulih); menentukan jeda panjang. */
+  beruntun403: number;
+  /** Kapan penonton terakhir membangunkan sesi yang tidur lama karena 403 (batas satu kali per menit). */
+  bangun403Ms: number;
   dasarSambung: number;
   dihentikan: boolean;
   alasan: AlasanHenti;
@@ -631,6 +638,8 @@ export class PengelolaLive {
       konteks,
       keadaan: 'menghubungkan',
       percobaan: 0,
+      beruntun403: 0,
+      bangun403Ms: Number.NEGATIVE_INFINITY,
       dasarSambung: 0,
       dihentikan: false,
       alasan: 'galat',
@@ -805,6 +814,13 @@ export class PengelolaLive {
     mintaMse: boolean,
     tile = false,
   ): void {
+    // Sesi yang tidur lama karena 403: penonton yang bergabung mencoba lagi (server kamera mungkin sudah pulih),
+    // paling sering sekali per menit agar muat ulang cepat tidak membanjiri sumber.
+    if (s.beruntun403 > 0 && s.bangun && this.sekarang() - s.bangun403Ms >= JEDA_BANGUN_403_MS) {
+      s.bangun403Ms = this.sekarang();
+      s.beruntun403 = 0;
+      s.bangun();
+    }
     // Penonton tile boleh `mse` hanya bila sesi bermode mse DAN slot penonton masih ada; selain itu dijawab mode
     // `jpeg` (klien jatuh ke tile JPEG). Penonton satu kamera (bukan tile) tidak dibatasi (perilaku lama).
     let bolehMse = mintaMse && s.mse;
@@ -1214,6 +1230,7 @@ export class PengelolaLive {
           const galatTerakhir = samarkan(sumber?.info.galatTerakhir ?? '', s.rahasia).slice(0, 200);
           const { jenis, kodeHttp } = klasifikasiGalat(`${galat} ${galatTerakhir}`);
           s.jenisGalat = jenis;
+          s.beruntun403 = jenis === 'http-403' ? s.beruntun403 + 1 : 0;
           this.dep.log?.('live: sumber gagal', {
             kameraId: s.kameraId,
             galat,
@@ -1239,12 +1256,17 @@ export class PengelolaLive {
           continue;
         }
         s.percobaan++;
+        const jeda = jedaSambungSebab(s.percobaan, this.sambung, s.beruntun403);
+        const kapan =
+          s.beruntun403 > 0
+            ? `mencoba lagi dalam ${Math.round(jeda / 60_000)} menit`
+            : 'mencoba lagi';
         this.setKeadaan(
           s,
           'menyambung-ulang',
-          `Sumber belum bisa dihubungi${this.akhiranSebab(s)}, mencoba lagi (percobaan ${s.percobaan}).`,
+          `Sumber belum bisa dihubungi${this.akhiranSebab(s)}, ${kapan} (percobaan ${s.percobaan}).`,
         );
-        await this.tidur(s, jedaSambung(s.percobaan, this.sambung));
+        await this.tidur(s, jeda);
       }
     } finally {
       await detektor?.tutup().catch(() => {});
@@ -1485,6 +1507,7 @@ export class PengelolaLive {
       }
       if (s.keadaan !== 'berjalan') {
         s.percobaan = 0;
+        s.beruntun403 = 0;
         s.dasarSambung = sumber.info.sambungUlang;
         this.setKeadaan(s, 'berjalan');
       }

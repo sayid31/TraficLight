@@ -319,7 +319,9 @@ export class LayananTambahan {
     this.jatah(pelaku.id);
     const url = bacaUrl(id);
     if (url === null) throw new GalatTambahan('KAMERA_TIDAK_ADA');
-    const h = await this.denganSlotProbe(() => probeDaftarPutar(url, this.opsiProbe()));
+    const h = await this.denganSlotProbe(() =>
+      probeDaftarPutar(url, { ...this.opsiProbe(), kameraId: id }),
+    );
     this.o.log?.(id, `uji cctv tambahan: ${h.hidup ? 'hidup' : (h.kode ?? 'mati')}`);
     return h;
   }

@@ -14,6 +14,7 @@
 // URL tidak pernah ditulis ke hasil, log, atau galat: yang dicatat hanya `id`.
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
+import { headerFetch } from '../server/cctv/header-sumber';
 
 export interface BarisCctv {
   kelompok: string;
@@ -235,6 +236,8 @@ export interface HasilPeriksa {
 }
 
 export interface OpsiPeriksa {
+  /** Id kamera: header Referer/Origin per sumber. */
+  kameraId?: string;
   fetchFn?: typeof fetch;
   timeoutMs?: number;
   maksByte?: number;
@@ -292,7 +295,11 @@ export async function periksaDaftarPutar(url: string, o: OpsiPeriksa = {}): Prom
   try {
     const res = await f(url, {
       signal: ctl.signal,
-      headers: { 'user-agent': 'pemeriksa-cctv/1.0', accept: 'application/vnd.apple.mpegurl,*/*' },
+      headers: {
+        'user-agent': 'pemeriksa-cctv/1.0',
+        accept: 'application/vnd.apple.mpegurl,*/*',
+        ...headerFetch(o.kameraId),
+      },
     });
     if (res.status >= 400) {
       return {
