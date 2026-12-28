@@ -6,6 +6,9 @@ Semua perubahan penting di project ini dicatat di sini. Format mengikuti
 
 ## [Unreleased]
 
+### Changed
+- Halaman satu kamera dirapikan (28 Des 2026; belum dilihat di browser): kini hanya status, "Periksa ulang", "Atur penanda", dan pratinjau live kecil. Snapshot, Gambar acuan, dan Gambar latar dihapus dari sini; gambar acuan dibuat dari menu Latih ("Jadikan gambar acuan"). Grafik "Angka tersimpan" pindah ke halaman simpang sebagai bagian "Riwayat angka per kamera" (tertutup, dibuka bila perlu).
+
 ### Added
 - Menu "Server log" (khusus super-admin, `/app/server-log`; 28 Des 2026; belum dilihat di browser): membaca catatan server terbaru dengan filter level, modul, kamera, dan pencarian, segarkan manual atau otomatis tiap 5 detik, detail per baris (jenis galat seperti "Ditolak server kamera (403)", "Terlalu banyak permintaan (429)", "DNS gagal", kode HTTP, tombol Salin), dan unduh NDJSON (maks 2000 baris). Alamat kamera selalu disamarkan. Log disimpan di memori (2000 entri), hilang saat server dimulai ulang.
 - Skrip `tools/ringkas-uji-mvp.ts` (27 Des 2026; belum dijalankan pada log CCTV nyata): `kriteria3` meringkas penilaian 20 titik keputusan pemilik terhadap log keputusan (persen cocok, rincian per jenis keputusan), `kriteria4` membandingkan antrean model Max Pressure dengan waktu tetap pada deret kedatangan yang direkonstruksi dari log (perkiraan kasar, asumsi, bukan lalu lintas nyata). Masukan berkas CSV unduhan, keluaran `--format md|json`.

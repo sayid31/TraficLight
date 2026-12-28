@@ -29,6 +29,7 @@ import { AksiLiveSimpang } from '~/components/simpang/AksiLiveSimpang';
 import { DrawerKaki } from '~/components/simpang/DrawerKaki';
 import { PanelLampuBayangan } from '~/components/simpang/PanelLampuBayangan';
 import { FooterCatatan } from '~/components/simpang/PanelRingkasan';
+import { RiwayatKamera } from '~/components/simpang/RiwayatKamera';
 import { TileKamera } from '~/components/simpang/TileKamera';
 import { KUNCI_CAT } from '~/lib/live/cat-jalan';
 import { STATUS_AWAL, type StatusKlien } from '~/lib/live/klien-live';
@@ -587,6 +588,7 @@ export default function LayarPantauSimpang({ loaderData }: Route.ComponentProps)
         </Grid>
       )}
       <PolaSimpang simpangId={id} kaki={kaki} />
+      <RiwayatKamera kaki={kaki} bolehRekaman={superAdmin} />
       <DrawerKaki
         opened={drawer}
         onClose={() => setDrawer(false)}

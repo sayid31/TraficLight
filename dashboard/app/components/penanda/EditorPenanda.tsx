@@ -88,6 +88,7 @@ import { klikMistar as klikMistarLib } from '~/lib/penanda/mistar';
 import { usePakaiKalibrasi } from '~/lib/penanda/pakai-kalibrasi';
 import { keadaanAwal, reducerPenanda } from '~/lib/penanda/reducer';
 import { useHydrated, useTimeFormat } from '~/lib/time-format';
+import { AlertAcuanKosong } from './AlertAcuanKosong';
 import { PanelKalibrasi } from './PanelKalibrasi';
 import { PanelPenanda } from './PanelPenanda';
 import { PanelRiwayat } from './PanelRiwayat';
@@ -714,29 +715,7 @@ export function EditorPenanda({
           {CATATAN_KLIP_UJI}
         </Alert>
       )}
-      {!adaFrame && (
-        <Alert
-          variant="light"
-          color="yellow"
-          icon={<FiAlertTriangle />}
-          title="Gambar acuan belum ada"
-        >
-          Kamera ini belum punya gambar acuan. Buka halaman kamera, ambil snapshot, lalu Jadikan
-          gambar acuan.{' '}
-          {kameraId !== KAMERA_UJI && (
-            <Text
-              component={Link}
-              to={`/app/kamera/${encodeURIComponent(kameraId)}`}
-              inherit
-              td="underline"
-            >
-              Buka halaman kamera
-            </Text>
-          )}{' '}
-          Penanda dari klip uji tidak berlaku untuk kamera CCTV. Tanpa gambar, penanda tetap bisa
-          diedit di atas latar gelap.
-        </Alert>
-      )}
+      {!adaFrame && <AlertAcuanKosong />}
       {ukuranBeda && versiAwal && ukuranAcuan && (
         <Alert
           variant="light"

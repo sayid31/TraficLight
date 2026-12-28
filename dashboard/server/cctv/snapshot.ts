@@ -4,6 +4,8 @@
  * singkat). Satu kamera aktif pada satu waktu (mutex global; yang kedua ditolak 409 KAMERA_SIBUK) dan jeda
  * minimum 5 detik per kamera (dalam jeda itu gambar cache dikembalikan tanpa membuka ffmpeg lagi).
  * Area privasi (lingkaran/kotak ternormalisasi) ditutup hitam oleh filter ffmpeg SEBELUM gambar keluar.
+ * Catatan 28 Des 2026: tombol Snapshot dihapus dari halaman Kamera (penggantinya: rekam klip lalu pilih frame di
+ * Latih); endpoint tetap ada tetapi belum dipakai UI.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { jalurFfmpeg, type Pemijah, pemijahBun } from '../deteksi/ffmpeg';
