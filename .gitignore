@@ -13,6 +13,7 @@ __pycache__/
 *.key
 *token*
 .claude/settings.local.json
+.claude/settings.*.local.json
 
 # Cadangan
 *.bak-*
@@ -30,9 +31,9 @@ models/
 *.zip
 
 # Data proyek dan data besar
-dashboard/storage/
-dashboard/dataset_baru/
-dashboard/logs/
+/storage/
+/dataset_baru/
+/logs/
 latih/rekaman/
 latih/gt/
 latih/frame/
@@ -46,12 +47,23 @@ riset/datasets/
 
 # Log, build, sementara
 *.log
-dashboard/build/
+/build/
 .react-router/
 tmp/
 latih/dataset_eks0/
 latih/dataset*/
-/
+.DS_Store
+
+# Biner hasil build (scripts/build-binary.ts), data Postgres lokal, cadangan, unit systemd
+/makuro-template
+/makuro-template-demo
+/dist/
+makuro.exe
+/makuro
+/makuro-linux-*
+/data/
+/backups/
+*.service
 
 # Alamat stream CCTV (bisa memuat token); jangan masuk git. Salin urlcctv.contoh.csv lalu isi sendiri.
 urlcctv.csv
