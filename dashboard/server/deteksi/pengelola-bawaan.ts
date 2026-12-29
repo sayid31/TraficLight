@@ -337,3 +337,19 @@ export function pengelolaLive(): PengelolaLive {
 export function gantiPengelolaLive(p: PengelolaLive | null): void {
   g.__pengelolaLive = p;
 }
+
+/**
+ * Kamera CCTV diubah/dihapus: hentikan (atau mulai ulang bila `ulang`) sesi live kamera itu, baik live satu kamera
+ * maupun simpang. Hanya membaca singleton yang sudah ada di `globalThis` (tidak membuat atau menyalakan apa pun).
+ * true bila ada sesi yang terkena.
+ */
+export async function hentikanKamera(kameraId: string, ulang: boolean): Promise<boolean> {
+  const koleksi = (
+    globalThis as {
+      __koleksiLive?: { hentikanKamera(id: string, ulang: boolean): Promise<boolean> } | null;
+    }
+  ).__koleksiLive;
+  const a = (await g.__pengelolaLive?.hentikanKamera(kameraId, ulang)) ?? false;
+  const b = (await koleksi?.hentikanKamera(kameraId, ulang)) ?? false;
+  return a || b;
+}

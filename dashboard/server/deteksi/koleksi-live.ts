@@ -466,6 +466,20 @@ export class KoleksiLive {
     return dimulai;
   }
 
+  /**
+   * Kamera `kameraId` diubah/dihapus: bila bagian simpang yang live, `ulang` memulai ulang simpang itu (alamat/header
+   * baru terpakai); tanpa `ulang` hanya sesi kamera itu yang dihentikan. true bila kamera ada di simpang aktif.
+   */
+  async hentikanKamera(kameraId: string, ulang: boolean): Promise<boolean> {
+    const k = this.rapikan()?.kamera.get(kameraId);
+    if (!k) return false;
+    if (ulang) {
+      await this.mulaiUlang();
+      return true;
+    }
+    return k.pengelola.hentikanKamera(kameraId, false);
+  }
+
   /** Status ringkas. `provider` hanya bila `superAdmin`. */
   status(superAdmin = false): StatusKoleksi {
     const a = this.rapikan();

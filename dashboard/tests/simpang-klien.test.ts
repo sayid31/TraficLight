@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import type { KameraCctv } from '../app/lib/cctv/api';
 import {
   badanTambah,
+  badanUbah,
   daerahSah,
   formTambahKosong,
   GalatApp,
@@ -142,6 +143,63 @@ describe('alamat CCTV tidak bocor', () => {
     expect(form).toContain('<PasswordInput');
     expect(form).toContain('setForm(formTambahKosong())');
     expect(form).not.toMatch(/notifications\.show\([^)]*form\.url/s);
+  });
+});
+
+describe('kelola CCTV semua kamera', () => {
+  const k = { nama: 'A', lokasi: 'L', aktif: true };
+  const f = { ...k, url: '', referer: '', hapusReferer: false };
+  test('badanUbah: tanpa perubahan kosong; alamat/Referer kosong tidak dikirim', () => {
+    expect(badanUbah(k, f)).toEqual({});
+    expect(
+      badanUbah(k, { ...f, nama: ' B ', url: ' https://h/x.m3u8 ', referer: 'https://s' }),
+    ).toEqual({
+      nama: 'B',
+      url: 'https://h/x.m3u8',
+      referer: 'https://s',
+    });
+  });
+  test('badanUbah: hapusReferer hanya bila Referer kosong', () => {
+    expect(badanUbah(k, { ...f, hapusReferer: true })).toEqual({ hapusReferer: true });
+    expect(badanUbah(k, { ...f, hapusReferer: true, referer: 'https://s' })).toEqual({
+      referer: 'https://s',
+    });
+  });
+  test('badanTambah: Referer isian, atau penanda otomatis bila Referer kosong', () => {
+    const dasar = { nama: 'N', url: 'https://h/x.m3u8', lokasi: '' };
+    expect(badanTambah({ ...dasar, referer: ' https://s ' }, true)).toEqual({
+      nama: 'N',
+      url: 'https://h/x.m3u8',
+      referer: 'https://s',
+    });
+    expect(badanTambah({ ...dasar, referer: '' }, true).refererOtomatis).toBe(true);
+    expect('refererOtomatis' in badanTambah(dasar)).toBe(false);
+  });
+  test('teksHasilUji 403 memberi petunjuk Referer; galat 409 simpang memakai pesan server', () => {
+    const h = {
+      hidup: false,
+      kode: 'TIDAK_HIDUP',
+      kodeHttp: 403,
+      jenis: null,
+      jumlahSegmen: null,
+      targetDurasiDetik: null,
+      resolusi: null,
+    };
+    expect(teksHasilUji(h)).toContain('Ditolak (403)');
+    const pesan = 'Dipakai simpang "X". Lepaskan dulu di Kelola simpang.';
+    expect(teksGalat(new GalatApp(409, 'KAMERA_TERTAUT', pesan))).toBe(pesan);
+    expect(teksGalat(new GalatApp(409, 'KAMERA_TERTAUT', 'lain'))).toBe(
+      'Kamera masih menjadi kaki simpang. Lepaskan dari simpang dulu.',
+    );
+  });
+  test('komponen tidak memuat nilai Referer otomatis dan hapus lewat konfirmasi', () => {
+    const src = readFileSync(
+      new URL('../app/components/simpang/KelolaCctvTambahan.tsx', import.meta.url),
+      'utf8',
+    );
+    expect(src).toContain('Referer otomatis aktif');
+    expect(src).toContain('openConfirmModal');
+    expect(src).not.toMatch(/\b(kamera|k)\.(referer|origin)\b/);
   });
 });
 

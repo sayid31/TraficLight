@@ -15,6 +15,9 @@ process.env.BETTER_AUTH_SECRET ||= 'rahasia-hanya-untuk-tes-0123456789abcdef';
 process.env.BETTER_AUTH_URL ||= 'http://localhost:3005';
 // Tes tidak boleh menyalakan deteksi nyata/menghubungi CCTV: pemantauan otomatis dimatikan.
 process.env.DETEKSI_PANTAU_OTOMATIS = '0';
+// Singleton `layananCctv()` di tes membaca kamera dari berkas sintetis (env CCTV_CSV/CCTV_PILIHAN), bukan DB bersama
+// satu proses; tes jalur DB memakai `buatLayananCctv({ db })` secara eksplisit.
+process.env.CCTV_SUMBER ||= 'berkas';
 
 const dir = mkdtempSync(path.join(tmpdir(), 'dashboard-test-'));
 process.env.DATABASE_FILE = path.join(dir, 'tes.db');

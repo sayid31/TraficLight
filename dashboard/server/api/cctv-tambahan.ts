@@ -1,5 +1,5 @@
 /**
- * CCTV tambahan (/api/app/cctv/tambahan...): HANYA super-admin (anonim 401, lainnya 403), `no-store`.
+ * Kelola semua kamera CCTV (/api/app/cctv/tambahan...; GET semua kamera, POST, PATCH, DELETE): HANYA super-admin (anonim 401, lainnya 403), `no-store`.
  * Body diterima sebagai `unknown` dan divalidasi manual (tanpa skema Elysia agar galat validasi tidak memantulkan
  * nilai). Respons dan galat TIDAK pernah memuat alamat atau host; galat = pesan generik + kode. Didaftarkan di
  * server/api/app.ts sebelum cctvApi (rute statis `tambahan` didahulukan atas `/cctv/:id/...`).
@@ -60,7 +60,7 @@ export const cctvTambahanApi = new Elysia({ prefix: '/cctv/tambahan' })
         action: AUDIT_ACTIONS.CCTV_TAMBAH,
         targetType: 'kamera',
         targetId: k.id,
-        summary: `CCTV tambahan ${k.id} ditambah`,
+        summary: `CCTV ${k.id} ditambah`,
         meta: { kameraId: k.id },
       });
       return status(201, { kamera: k });
@@ -77,17 +77,17 @@ export const cctvTambahanApi = new Elysia({ prefix: '/cctv/tambahan' })
       return keGalat(e, status as Jawab);
     }
   })
-  .patch('/:id', ({ actor, params, body, request, status }) => {
+  .patch('/:id', async ({ actor, params, body, request, status }) => {
     const a = actor as NonNullable<typeof actor>;
     try {
-      const k = layananTambahan().ubah(params.id, body as unknown);
+      const k = await layananTambahan().ubah(params.id, body as unknown);
       void audit({
         actor: a.user,
         headers: request.headers,
         action: AUDIT_ACTIONS.CCTV_UBAH,
         targetType: 'kamera',
         targetId: k.id,
-        summary: `CCTV tambahan ${k.id} diubah`,
+        summary: `CCTV ${k.id} diubah`,
         meta: { kameraId: k.id },
       });
       return { kamera: k };
@@ -105,7 +105,7 @@ export const cctvTambahanApi = new Elysia({ prefix: '/cctv/tambahan' })
         action: AUDIT_ACTIONS.CCTV_HAPUS,
         targetType: 'kamera',
         targetId: params.id,
-        summary: `CCTV tambahan ${params.id} dihapus`,
+        summary: `CCTV ${params.id} dihapus`,
         meta: { kameraId: params.id },
       });
       return { dihapus: true };

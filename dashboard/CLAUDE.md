@@ -17,8 +17,11 @@ Bagian yang tidak berlaku dipindah ke "Arsip" di bagian bawah. Bila ragu, kode a
   `/api/app/live/ws` (semua peran yang login; Origin harus sama dengan `BETTER_AUTH_URL`; nonton bareng: satu sesi
   untuk banyak penonton). Snapshot, gambar acuan, gambar latar (`server/cctv/latar.ts`,
   `POST/GET /api/app/cctv/:id/latar`, `storage/frame/<id>/latar.png`), dan penanda tetap khusus super-admin.
-- Aturan CCTV: hanya baca; tanpa video/segmen ke disk (live dan deteksi tidak pernah menulis video/frame; hanya Latih yang menulis klip rekam); alamat (URL) CCTV tidak boleh sampai ke browser, log, atau pesan
-  galat; simpang dijalankan otomatis saat server menyala selama kapasitas mesin cukup (minimal 3 deteksi/dtk per kamera;
+- Aturan CCTV: hanya baca; tanpa video/segmen ke disk (live dan deteksi tidak pernah menulis video/frame; hanya Latih yang menulis klip rekam); alamat (URL) CCTV dan nilai Referer/Origin otomatis tidak boleh sampai ke browser, log, atau pesan
+  galat; sejak 29 Des 2026 (perintah pemilik) SEMUA kamera disimpan di tabel `cctv` di database (sumber kamera tunggal;
+  `urlcctv.csv` tetap katalog rahasia dan hanya bahan impor sekali, `cctv-pilihan.json` hanya bahan impor; env
+  `CCTV_SUMBER=berkas` = jalan mundur ke daftar dari berkas); super-admin menambah/mengedit/menghapus kamera di menu Kamera → Kelola CCTV
+  (hapus ditolak bila kamera tertaut simpang); simpang dijalankan otomatis saat server menyala selama kapasitas mesin cukup (minimal 3 deteksi/dtk per kamera;
   simpang utuh atau tidak sama sekali; prioritas tetap: simpang yang sedang dibuka diutamakan, sisanya urutan tetap;
   yang tidak muat berstatus "Tidak berjalan: kapasitas penuh"); maksimal 4 kamera per simpang (batas
   `DETEKSI_KAMERA_MAKS`; CPU 1 kamera); pemantauan otomatis boleh dimatikan lewat env (nama persis: lihat plan
@@ -32,7 +35,7 @@ Bagian yang tidak berlaku dipindah ke "Arsip" di bagian bawah. Bila ragu, kode a
   live yang sedang berjalan (tanpa koneksi baru ke kamera, tanpa sambungan sumber ketiga) dan tetap boleh membuka
   sambungan sendiri bila tidak ada live; JANGAN melihat isi snapshot/frame CCTV di
   percakapan (hanya angka/status).
-- Header per sumber (28 Des 2026): `server/cctv/header-sumber.ts` memetakan awalan id kamera ke `Referer`/`Origin` (bawaan `denpasar-atcs-` → domain situs ATCS; ditambah/ditimpa env `CCTV_HEADER_SUMBER`, JSON `{"<awalan>":{"referer","origin","userAgent?"}}`, rusak = diabaikan). Dipasang di ffmpeg live, MSE hulu, probe ffmpeg, snapshot, dan probe fetch lewat opsi `kameraId`; kamera tanpa entri tidak kirim header. Nilai header jangan dicatat ke log. Galat 403 beruntun → jeda sambung ulang 5, 10, 30 menit (`jedaSambungSebab`, `server/deteksi/sumber.ts`), galat lain tetap 2..60 dtk.
+- Header per sumber (28 Des 2026): `server/cctv/header-sumber.ts` memetakan awalan id kamera ke `Referer`/`Origin` (bawaan `denpasar-atcs-` → domain situs ATCS; ditambah/ditimpa env `CCTV_HEADER_SUMBER`, JSON `{"<awalan>":{"referer","origin","userAgent?"}}`, rusak = diabaikan). Dipasang di ffmpeg live, MSE hulu, probe ffmpeg, snapshot, dan probe fetch lewat opsi `kameraId`; kamera tanpa entri tidak kirim header. Nilai header jangan dicatat ke log. Sejak 29 Des 2026 (perintah pemilik): Referer/Origin per kamera diambil dari kolom di tabel `cctv` (database), bukan per awalan id; saat sumber menjawab 403, dicoba otomatis sekali dengan Referer/Origin otomatis. Isi Referer otomatis disembunyikan (tidak sampai ke browser, log, atau galat). Galat 403 beruntun → jeda sambung ulang 5, 10, 30 menit (`jedaSambungSebab`, `server/deteksi/sumber.ts`), galat lain tetap 2..60 dtk.
 - Simpang yang dipantau otomatis membuat tugas berat yang butuh `adaLiveAktif` (pra-label, hitung, ganti model, simulasi) tertolak selama live aktif; menjeda: tombol "Hentikan" (jeda 60 menit) atau env `DETEKSI_PANTAU_OTOMATIS=0`.
 - Rute produk (semua di bawah layout `routes/app/layout.tsx`, butuh login):
   - `/app` (Kamera, `routes/app/home.tsx`): daftar kamera CCTV NYATA dari `GET /api/app/cctv` (semua peran yang login; tanpa URL). Tidak ada menu CCTV terpisah.

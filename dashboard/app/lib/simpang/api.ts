@@ -41,6 +41,13 @@ export interface KameraTambahan {
   nama: string;
   lokasi: string;
   aktif: boolean;
+  asal: 'berkas' | 'ui';
+  /** Boolean saja: alamat dan nilai Referer tidak pernah dikirim server. */
+  adaAlamat: boolean;
+  adaReferer: boolean;
+  /** Referer diisi server sendiri setelah 403 (nilainya rahasia, tidak ditampilkan). */
+  refererOtomatis: boolean;
+  simpang: { id: string; nama: string } | null;
   dibuatPada: string;
 }
 
@@ -52,6 +59,8 @@ export interface HasilUji {
   jumlahSegmen: number | null;
   targetDurasiDetik: number | null;
   resolusi: string | null;
+  /** Server menemukan Referer yang cocok sendiri (hanya penanda, tanpa nilai). */
+  refererOtomatis?: boolean;
 }
 
 export class GalatApp extends Error {
@@ -84,6 +93,8 @@ const PESAN_GALAT: Record<string, string> = {
 /** Teks galat Indonesia dari kode; kode asing memakai pesan umum (tidak memantulkan pesan server). */
 export function teksGalat(e: unknown): string {
   const kode = e instanceof GalatApp ? e.code : '';
+  if (e instanceof GalatApp && kode === 'KAMERA_TERTAUT' && e.message.startsWith('Dipakai simpang'))
+    return e.message;
   if (kode && PESAN_GALAT[kode]) return PESAN_GALAT[kode];
   if (e instanceof GalatApp && e.status === 401) return 'Sesi berakhir, masuk lagi.';
   if (e instanceof GalatApp && e.status === 403)
@@ -102,11 +113,14 @@ async function panggil<T>(method: string, jalur: string, badan?: unknown): Promi
   });
   if (!res.ok) {
     let kode = 'GALAT';
+    let pesan = 'Permintaan gagal.';
     try {
-      const b = (await res.json()) as { code?: string };
+      const b = (await res.json()) as { code?: string; error?: string };
       if (typeof b.code === 'string') kode = b.code;
+      // Hanya penolakan hapus (memuat nama simpang, tanpa alamat) yang pesannya dipakai apa adanya.
+      if (kode === 'KAMERA_TERTAUT' && typeof b.error === 'string') pesan = b.error;
     } catch {}
-    throw new GalatApp(res.status, kode, 'Permintaan gagal.');
+    throw new GalatApp(res.status, kode, pesan);
   }
   return (await res.json()) as T;
 }
@@ -133,22 +147,44 @@ export const apiSimpang = {
     panggil<{ simpang: Simpang }>('DELETE', `/api/app/simpang/${enc(id)}/kaki/${enc(kameraId)}`),
 };
 
+export interface BadanTambah {
+  nama: string;
+  url: string;
+  lokasi?: string;
+  referer?: string;
+  refererOtomatis?: boolean;
+}
+
+/** Hanya berisi yang berubah/diisi; `hapusReferer` dan `referer` tidak boleh bersamaan. */
+export interface BadanUbahKamera {
+  nama?: string;
+  lokasi?: string;
+  aktif?: boolean;
+  url?: string;
+  referer?: string;
+  hapusReferer?: boolean;
+}
+
 export const apiTambahan = {
   daftar: () => panggil<{ kamera: KameraTambahan[] }>('GET', '/api/app/cctv/tambahan'),
   /** Alamat hanya dikirim di badan permintaan ini. */
-  tambah: (b: { nama: string; url: string; lokasi?: string }) =>
-    panggil<unknown>('POST', '/api/app/cctv/tambahan', b),
-  ubah: (id: string, b: { nama?: string; lokasi?: string; aktif?: boolean }) =>
+  tambah: (b: BadanTambah) => panggil<unknown>('POST', '/api/app/cctv/tambahan', b),
+  ubah: (id: string, b: BadanUbahKamera) =>
     panggil<unknown>('PATCH', `/api/app/cctv/tambahan/${enc(id)}`, b),
   hapus: (id: string) => panggil<unknown>('DELETE', `/api/app/cctv/tambahan/${enc(id)}`),
-  ujiBaru: (url: string) =>
-    panggil<{ hasil: HasilUji }>('POST', '/api/app/cctv/tambahan/uji', { url }),
+  ujiBaru: (url: string, referer?: string) =>
+    panggil<{ hasil: HasilUji }>('POST', '/api/app/cctv/tambahan/uji', {
+      url,
+      ...(referer ? { referer } : {}),
+    }),
   ujiTersimpan: (id: string) =>
     panggil<{ hasil: HasilUji }>('POST', `/api/app/cctv/tambahan/${enc(id)}/uji`),
 };
 
 /** Ringkasan angka hasil uji (tanpa gambar, tanpa alamat). */
 export function teksHasilUji(h: HasilUji): string {
+  if (!h.hidup && h.kodeHttp === 403)
+    return "Ditolak (403). Isi 'Situs asal (Referer)' dengan alamat situs resmi kamera.";
   const bagian = [
     h.hidup ? 'Hidup' : `Tidak hidup${h.kode ? ` (${h.kode})` : ''}`,
     h.kodeHttp != null ? `HTTP ${h.kodeHttp}` : null,
@@ -157,6 +193,7 @@ export function teksHasilUji(h: HasilUji): string {
     h.jumlahSegmen != null ? `${h.jumlahSegmen} segmen` : null,
     h.targetDurasiDetik != null ? `target ${h.targetDurasiDetik} dtk` : null,
   ];
+  if (h.hidup && h.refererOtomatis) bagian.push('Referer otomatis terisi');
   return bagian.filter(Boolean).join(', ');
 }
 
@@ -165,12 +202,51 @@ export interface IsiFormTambah {
   nama: string;
   url: string;
   lokasi: string;
+  referer?: string;
 }
-export const formTambahKosong = (): IsiFormTambah => ({ nama: '', url: '', lokasi: '' });
+export const formTambahKosong = (): IsiFormTambah => ({
+  nama: '',
+  url: '',
+  lokasi: '',
+  referer: '',
+});
 
-export function badanTambah(f: IsiFormTambah): { nama: string; url: string; lokasi?: string } {
+export function badanTambah(f: IsiFormTambah, refererOtomatis = false): BadanTambah {
   const lokasi = f.lokasi.trim();
-  return { nama: f.nama.trim(), url: f.url.trim(), ...(lokasi ? { lokasi } : {}) };
+  const referer = (f.referer ?? '').trim();
+  return {
+    nama: f.nama.trim(),
+    url: f.url.trim(),
+    ...(lokasi ? { lokasi } : {}),
+    ...(referer ? { referer } : refererOtomatis ? { refererOtomatis: true } : {}),
+  };
+}
+
+export interface IsiFormUbah {
+  nama: string;
+  lokasi: string;
+  aktif: boolean;
+  url: string;
+  referer: string;
+  hapusReferer: boolean;
+}
+
+/** Badan PATCH hanya berisi yang berubah; alamat dan Referer kosong tidak dikirim (artinya tidak diubah). */
+export function badanUbah(
+  k: { nama: string; lokasi: string; aktif: boolean },
+  f: IsiFormUbah,
+): BadanUbahKamera {
+  const nama = f.nama.trim();
+  const lokasi = f.lokasi.trim();
+  const url = f.url.trim();
+  const referer = f.referer.trim();
+  return {
+    ...(nama !== k.nama ? { nama } : {}),
+    ...(lokasi !== k.lokasi ? { lokasi } : {}),
+    ...(f.aktif !== k.aktif ? { aktif: f.aktif } : {}),
+    ...(url ? { url } : {}),
+    ...(referer ? { referer } : f.hapusReferer ? { hapusReferer: true } : {}),
+  };
 }
 
 export interface KelompokKamera {

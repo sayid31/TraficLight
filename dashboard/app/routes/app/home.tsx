@@ -1,7 +1,6 @@
 import {
   Alert,
   Button,
-  Code,
   Group,
   Loader,
   Paper,
@@ -93,20 +92,6 @@ export default function AppHome({ loaderData }: Route.ComponentProps) {
         </Group>
       )}
 
-      {superAdmin && daftar && !daftar.pilihanAda && (
-        <Alert color="yellow" title="Daftar kamera belum dibuat">
-          Berkas <Code>storage/cctv-pilihan.json</Code> belum ada. Buat dengan menjalankan{' '}
-          <Code>bun tools/pilih-cctv.ts</Code> dari folder <Code>dashboard</Code> (butuh{' '}
-          <Code>urlcctv.csv</Code> di root proyek), lalu muat ulang halaman ini.
-        </Alert>
-      )}
-
-      {superAdmin && daftar?.pilihanAda && !daftar.csvAda && (
-        <Alert color="red" title="Berkas alamat tidak ditemukan">
-          Server tidak menemukan <Code>urlcctv.csv</Code>, jadi status dan snapshot tidak tersedia.
-        </Alert>
-      )}
-
       {daftar && kamera.length === 0 && (
         <Paper withBorder radius="md" p="xl">
           <Stack align="center" gap="xs" ta="center">
@@ -115,7 +100,9 @@ export default function AppHome({ loaderData }: Route.ComponentProps) {
             </ThemeIcon>
             <Text fw={600}>Belum ada kamera</Text>
             <Text size="sm" c="dimmed" maw={420}>
-              Kamera akan tampil di sini setelah ditambahkan oleh pengelola.
+              {superAdmin
+                ? 'Tambahkan kamera di tab Kelola CCTV.'
+                : 'Kamera akan tampil di sini setelah ditambahkan oleh pengelola.'}
             </Text>
           </Stack>
         </Paper>
@@ -169,7 +156,7 @@ export default function AppHome({ loaderData }: Route.ComponentProps) {
         <Tabs defaultValue="kamera" keepMounted={false}>
           <Tabs.List style={{ flexWrap: 'wrap' }}>
             <Tabs.Tab value="kamera">Kamera</Tabs.Tab>
-            <Tabs.Tab value="tambahan">Tambah CCTV</Tabs.Tab>
+            <Tabs.Tab value="tambahan">Kelola CCTV</Tabs.Tab>
             <Tabs.Tab value="simpang">Kelola simpang</Tabs.Tab>
           </Tabs.List>
           <Tabs.Panel value="kamera" pt="md">

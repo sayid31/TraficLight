@@ -1,7 +1,7 @@
 /**
  * Header HTTP per sumber kamera. Sebagian server kamera (mis. ATCS Denpasar) menjawab 403 bila permintaan tidak
- * membawa `Referer`/`Origin` situs resminya. Tabel bawaan di bawah memetakan AWALAN id kamera ke header itu (hanya
- * domain situs publik, BUKAN host aliran video); bisa ditambah/ditimpa lewat env `CCTV_HEADER_SUMBER`:
+ * membawa `Referer`/`Origin` situs resminya. Sumber utama: kolom kamera di DB (`pasangPembacaHeader`); env
+ * `CCTV_HEADER_SUMBER` per AWALAN id menang lebih dulu:
  *   {"<awalan-id>": {"referer":"https://...","origin":"https://...","userAgent":"..."}}
  * Kamera tanpa entri tidak mengirim header tambahan. Nilai header tidak pernah dicatat ke log.
  */
@@ -13,7 +13,11 @@ export interface HeaderSumber {
   userAgent?: string;
 }
 
-const BAWAAN: Readonly<Record<string, HeaderSumber>> = {
+/**
+ * Awalan id -> header untuk IMPOR SEKALI (`impor.ts` mengisi kolom kamera di DB) dan untuk jalan mundur
+ * `CCTV_SUMBER=berkas` (tanpa pembaca DB). Bila kamera dibaca dari DB, kolom kameralah yang berlaku.
+ */
+export const AWALAN_AWAL: Readonly<Record<string, HeaderSumber>> = {
   'denpasar-atcs-': {
     referer: 'https://atcs.denpasarkota.go.id',
     origin: 'https://atcs.denpasarkota.go.id',
@@ -100,15 +104,35 @@ function tabelEnv(): Record<string, HeaderSumber> {
   return cacheTabel;
 }
 
-/** Header untuk kamera `kameraId` (awalan terpanjang menang; env menimpa bawaan pada awalan yang sama). Kosong = `{}`. */
-export function headerSumber(kameraId: string | null | undefined): HeaderSumber {
-  if (!kameraId) return {};
-  const tabel = { ...BAWAAN, ...tabelEnv() };
+/** Pembaca header per kamera dari DB (dipasang `layanan.ts`; modul ini tidak mengimpor DB). */
+export type PembacaHeader = (kameraId: string) => HeaderSumber | null;
+// Di globalThis: salinan modul ini di bundel SSR harus melihat pembaca yang dipasang proses Bun.
+const g = globalThis as typeof globalThis & { __pembacaHeaderCctv?: PembacaHeader | null };
+
+/** Pasang (atau lepas dengan null) pembaca header per kamera. */
+export function pasangPembacaHeader(p: PembacaHeader | null): void {
+  g.__pembacaHeaderCctv = p;
+}
+
+function awalanTerbaik(tabel: Record<string, HeaderSumber>, kameraId: string): HeaderSumber | null {
   let terbaik: string | null = null;
   for (const awalan of Object.keys(tabel))
     if (kameraId.startsWith(awalan) && (terbaik === null || awalan.length > terbaik.length))
       terbaik = awalan;
-  return terbaik === null ? {} : tabel[terbaik];
+  return terbaik === null ? null : tabel[terbaik];
+}
+
+/**
+ * Header untuk kamera `kameraId`: (1) env `CCTV_HEADER_SUMBER` menurut awalan (terpanjang menang), (2) kolom kamera
+ * di DB lewat pembaca, (3) `{}`. Tanpa pembaca (jalan mundur `CCTV_SUMBER=berkas`): tabel `AWALAN_AWAL` menggantikan (2).
+ */
+export function headerSumber(kameraId: string | null | undefined): HeaderSumber {
+  if (!kameraId) return {};
+  const dariEnv = awalanTerbaik(tabelEnv(), kameraId);
+  if (dariEnv) return dariEnv;
+  const pembaca = g.__pembacaHeaderCctv;
+  if (pembaca) return pembaca(kameraId) ?? {};
+  return awalanTerbaik({ ...AWALAN_AWAL }, kameraId) ?? {};
 }
 
 /** Argumen ffmpeg (sebelum `-i`): `-headers` (Referer/Origin; juga dibawa ke playlist/segmen HLS) dan `-user_agent`. */
@@ -123,12 +147,16 @@ export function argsHeaderFfmpeg(kameraId: string | null | undefined): string[] 
   return args;
 }
 
-/** Header untuk `fetch` (probe daftar putar). Kosong = `{}`. */
-export function headerFetch(kameraId: string | null | undefined): Record<string, string> {
-  const h = headerSumber(kameraId);
+/** Bentuk header `fetch` dari `HeaderSumber`. */
+export function headerKeFetch(h: HeaderSumber): Record<string, string> {
   return {
     ...(h.referer ? { referer: h.referer } : {}),
     ...(h.origin ? { origin: h.origin } : {}),
     ...(h.userAgent ? { 'user-agent': h.userAgent } : {}),
   };
+}
+
+/** Header untuk `fetch` (probe daftar putar). Kosong = `{}`. */
+export function headerFetch(kameraId: string | null | undefined): Record<string, string> {
+  return headerKeFetch(headerSumber(kameraId));
 }
