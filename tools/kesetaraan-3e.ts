@@ -26,7 +26,7 @@
  *   (`server/lalin/dedup.ts`) + varian D0 tanpa dedup, ringkasan `ringkasan-3e-dedup[_nms].json`; `0` = perilaku
  *   lama (harus setara Python).
  *
- * Pemakaian: bun run --cwd "<jalur>\dashboard" tools/kesetaraan-3e.ts [--ulang] [--tanpa-python] [--intra 8]
+ * Pemakaian: bun run tools/kesetaraan-3e.ts [--ulang] [--tanpa-python] [--intra 8]
  *            [--kepala nms|e2e]
  * Butuh FFMPEG_PATH (atau ffmpeg di PATH). Toleransi (plan deteksi 3e): hitungan +-10% atau +-2 kendaraan; jumlah
  * rata-rata di zona +-15%; antrean rata-rata +-2 poin persen (dan per frame +-1 pita dicatat).

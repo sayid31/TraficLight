@@ -69,12 +69,12 @@ yang kamu label sendiri.
 
    ```powershell
    .\.venv\Scripts\python.exe latih\siapkan_dataset.py --hanya-indonesia `
-     --indonesia datasets\indonesia-vehicle-v1 dashboard\dataset_baru `
+     --indonesia riset\datasets\indonesia-vehicle-v1 dataset_baru `
      --keluar latih\dataset_eks0
    ```
 
-   Dua folder sumber dipakai karena datanya sempat terbelah: sebagian di `datasets\indonesia-vehicle-v1`, sebagian
-   di `dashboard\dataset_baru`. Skrip membaca keduanya.
+   Dua folder sumber dipakai karena datanya sempat terbelah: sebagian di `riset\datasets\indonesia-vehicle-v1`, sebagian
+   di `dataset_baru`. Skrip membaca keduanya.
 4. Skrip mencetak ringkasan angka: jumlah foto, jumlah kotak, kotak per foto, dan kotak per kelas. Ia juga
    melaporkan berapa foto yang dibuang karena **bocor** (foto yang sama ada di data latih dan data uji; ini membuat
    nilai uji terlihat terlalu bagus). Lihat angkanya, catat.
@@ -100,7 +100,7 @@ yang kamu label sendiri.
 
 Jangan hanya lihat mAP uji. Bandingkan dengan **model bawaan**, pada dua hal yang sama:
 
-- klip `asset\clip_60s.mp4`, dan
+- klip `riset\asset\clip_60s.mp4`, dan
 - tayangan live Magelang.
 
 Yang dilihat: jumlah kendaraan yang terdeteksi, apakah kendaraan kecil dan berdempetan masih terdeteksi, dan apakah
@@ -239,7 +239,7 @@ Kendaraan yang sudah ada di zona saat klip mulai tidak dihitung masuk.
 maupun bergerak), per jenis. Dashboard menghitung antrean dari awal + masuk - keluar, jadi selisih antara keduanya
 justru yang ingin diukur.
 
-Catatan teknis: di dashboard, aturan (f) dan "masuk tepi" di `dashboard/server/lalin/antrean-io.ts` adalah cara
+Catatan teknis: di dashboard, aturan (f) dan "masuk tepi" di `server/lalin/antrean-io.ts` adalah cara
 detektor menebak `masuk_sisi`. Perbandingannya dikerjakan alat `ukur-masuk-sisi`.
 
 Contoh (angka karangan, bukan data nyata):
@@ -291,7 +291,7 @@ git) dan membuat CSV dari log lewat `GET /api/app/latih/gt/<klip>/sesi/<sid>/csv
   server restart).
 6. Hitung 1 klip dua kali, dengan jarak beberapa hari. Catat selisihnya. Itu galat penghitung (kamu sendiri).
 
-Sesudah CSV jadi, bandingkan dengan dashboard memakai alat `dashboard/tools/ukur-masuk-sisi.ts` (sedang dibuat; lihat
+Sesudah CSV jadi, bandingkan dengan dashboard memakai alat `tools/ukur-masuk-sisi.ts` (sedang dibuat; lihat
 plan `plan/2026-12-01-frame-ui-hitung-manual-simulasi.md`, bagian E).
 
 Akurasi model baru boleh diklaim hanya setelah file ini ada.
@@ -319,7 +319,7 @@ ffmpeg -hide_banner -loglevel error -i latih\rekaman\$klip.mp4 -vf "fps=1/2.5,mp
 ## D. Melabel (di UI dashboard)
 
 Alat label: tab **"Label frame"** di editor penanda (`/app/penanda`), khusus super-admin. CVAT **tidak dipakai lagi
-(3 Des 2026)**; ekspor/impor CVAT sudah dihapus dari dashboard. Rujukan CVAT di `asset\pedoman_label.md` bagian 4
+(3 Des 2026)**; ekspor/impor CVAT sudah dihapus dari dashboard. Rujukan CVAT di `riset\asset\pedoman_label.md` bagian 4
 sudah usang.
 
 Cara kerja di editor:
@@ -417,7 +417,7 @@ Contoh (ganti klip dan grup sesuai rekamanmu):
 ```powershell
 .\.venv\Scripts\python.exe latih\siapkan_dataset.py `
   --magelang latih\berlabel\magelang `
-  --indonesia datasets\indonesia-vehicle-v1 dashboard\dataset_baru `
+  --indonesia riset\datasets\indonesia-vehicle-v1 dataset_baru `
   --keluar latih\dataset `
   --klip-gt magelang_20261201-1715 `
   --grup-val 20261202-12 --grup-test 20261203-07 `
@@ -464,20 +464,20 @@ Risiko:
    .\.venv\Scripts\python.exe -c "from ultralytics import YOLO; m=YOLO(r'latih\hasil\gabungan\best.pt').val(data=r'latih\dataset\data.yaml',split='test',imgsz=960,device='cpu',conf=0.001); print(m.box.map50, m.box.map)"
    ```
 
-   Model bawaan memakai id COCO. Untuk adil, hitung per kelas dengan pemetaan di `asset\kelas.yaml`
-   (`pemetaan_coco`). `asset\banding_detektor.py` dibuat untuk itu, tetapi belum dicoba di sini.
+   Model bawaan memakai id COCO. Untuk adil, hitung per kelas dengan pemetaan di `riset\asset\kelas.yaml`
+   (`pemetaan_coco`). `riset\asset\banding_detektor.py` dibuat untuk itu, tetapi belum dicoba di sini.
 3. Ukuran yang lebih berarti daripada mAP: hitungan masuk, keluar, dan antrean model dibanding `ground_truth.csv`
    pada klip hitungan manual (selisih per menit dan per jenis; bandingkan juga dengan galat penghitung dari bagian B).
    Klip itu tidak dipakai melatih, jadi ini uji yang jujur. Laporkan apa adanya, termasuk bila model baru tidak lebih baik.
 4. ONNX untuk dashboard sudah diekspor notebook. Bisa juga dari komputer sendiri:
 
    ```powershell
-   .\.venv\Scripts\python.exe dashboard\tools\python\ekspor_onnx.py --model latih\hasil\gabungan\best.pt --kepala nms --keluar latih\hasil\onnx
+   .\.venv\Scripts\python.exe tools\python\ekspor_onnx.py --model latih\hasil\gabungan\best.pt --kepala nms --keluar latih\hasil\onnx
    ```
 
    Perbedaan penting dari model bawaan: bentuk keluaran bukan `[1, 84, N]`. Dengan 4 kelas jadi `[1, 8, N]`, dengan
    7 kelas `[1, 11, N]`. Urutan kelas bukan id COCO. Ukuran masukan harus sama dengan pengaturan dashboard.
-   Unggah lewat langkah 6 halaman Latih (lihat "Jalur UI"); jangan menimpa berkas ONNX di `dashboard\storage\model\`
+   Unggah lewat langkah 6 halaman Latih (lihat "Jalur UI"); jangan menimpa berkas ONNX di `storage\model\`
    secara manual, dashboard menyimpannya berversi.
 
 ---

@@ -2,7 +2,7 @@
 
 Tes di folder ini memeriksa fitur makuro yang DIMATIKAN pada pemindahan ke SQLite varian "B-ringan" (19 Nov 2026):
 analitik, API key, MCP, demo/anonymous, retensi, S3/avatar, PostgreSQL tertanam (`local-pg`), CLI init/backup/doctor,
-dev console, dan login email+password. Kodenya tidak dihapus, hanya tidak didaftarkan (lihat `dashboard/README.md`).
+dev console, dan login email+password. Kodenya tidak dihapus, hanya tidak didaftarkan (lihat `README.md` di akar).
 
 Folder ini sengaja di luar `tests/`, jadi `bun test tests` tidak menjalankannya (dan tsconfig mengecualikannya). Nama
 foldernya juga sengaja tidak mengandung kata "tests", karena `bun test tests` memfilter jalur berkas dengan

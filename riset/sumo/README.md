@@ -38,31 +38,31 @@ sendiri** (lihat "Penyetelan"). 17 Nov: isi zona disamakan dengan `QueueMeter` (
 | `hasil/` | `arus_jenuh_*.json`, `lama_*.json`; `uji_pembungkus/`; `<nama_eksperimen>/` dari pelari |
 | `tests/` | tes sintetis tanpa SUMO |
 
-## Perintah (dari root `TraficLight`)
+## Perintah (dari akar repo `TraficLight`)
 
 ```powershell
-.\.venv\Scripts\python.exe sumo\cek_alat.py
-.\.venv\Scripts\python.exe sumo\buat_jaringan.py            # --hijau 25 (program uji)
-.\.venv\Scripts\python.exe sumo\cek_jaringan.py
-.\.venv\Scripts\python.exe sumo\buat_permintaan.py --kejenuhan 0.9 --seed 0
-.\.venv\Scripts\python.exe sumo\buat_permintaan.py --jam-sibuk --skema utama2x --komposisi motor70 --seed 3
-.\.venv\Scripts\python.exe sumo\ukur.py arus-jenuh          # ±12 menit
-.\.venv\Scripts\python.exe sumo\ukur.py lama --kejenuhan 0.9
-.\.venv\Scripts\python.exe sumo\buat_detektor.py            # --kamera 30 --ideal 200
-.\.venv\Scripts\python.exe sumo\uji_singkat.py --akhir 900   # algoritma uji, sensor ideal, zona kamera
-.\.venv\Scripts\python.exe sumo\uji_singkat.py --akhir 900 --galat --p-motor 0.33 --derau 20
-.\.venv\Scripts\python.exe sumo\uji_singkat.py --akhir 900 --algoritma waktu_tetap --zona ideal
-.\.venv\Scripts\python.exe sumo\uji_singkat.py --gui --jeda 100 --algoritma hibrida --akhir 1800 --seed 100   # sumo-gui
-.\.venv\Scripts\python.exe sumo\jalankan_eksperimen.py --preset A_utama --kering     # daftar sel + perkiraan waktu
-.\.venv\Scripts\python.exe sumo\jalankan_eksperimen.py --preset uji_singkat --proses 4
-.\.venv\Scripts\python.exe sumo\jalankan_eksperimen.py --ringkas-saja --nama uji_singkat   # tanpa SUMO: CSV + banding
-.\.venv\Scripts\python.exe sumo\jalankan_eksperimen.py --preset setel_mp --proses 4        # penyetelan tahap 1 (K23)
-.\.venv\Scripts\python.exe sumo\jalankan_eksperimen.py --preset setel_hibrida --proses 4   # tahap 2 (K19), lihat "Penyetelan"
-.\.venv\Scripts\python.exe sumo\jalankan_eksperimen.py --preset setel_mp_d2 --proses 4      # D2: (c) isi zona setara kamera
-.\.venv\Scripts\python.exe sumo\jalankan_eksperimen.py --preset setel_teraktuasi --proses 4 # D3: celah 2/3/4 s
-.\.venv\Scripts\python.exe -m pytest sumo\tests -q
+.\.venv\Scripts\python.exe riset\sumo\cek_alat.py
+.\.venv\Scripts\python.exe riset\sumo\buat_jaringan.py            # --hijau 25 (program uji)
+.\.venv\Scripts\python.exe riset\sumo\cek_jaringan.py
+.\.venv\Scripts\python.exe riset\sumo\buat_permintaan.py --kejenuhan 0.9 --seed 0
+.\.venv\Scripts\python.exe riset\sumo\buat_permintaan.py --jam-sibuk --skema utama2x --komposisi motor70 --seed 3
+.\.venv\Scripts\python.exe riset\sumo\ukur.py arus-jenuh          # ±12 menit
+.\.venv\Scripts\python.exe riset\sumo\ukur.py lama --kejenuhan 0.9
+.\.venv\Scripts\python.exe riset\sumo\buat_detektor.py            # --kamera 30 --ideal 200
+.\.venv\Scripts\python.exe riset\sumo\uji_singkat.py --akhir 900   # algoritma uji, sensor ideal, zona kamera
+.\.venv\Scripts\python.exe riset\sumo\uji_singkat.py --akhir 900 --galat --p-motor 0.33 --derau 20
+.\.venv\Scripts\python.exe riset\sumo\uji_singkat.py --akhir 900 --algoritma waktu_tetap --zona ideal
+.\.venv\Scripts\python.exe riset\sumo\uji_singkat.py --gui --jeda 100 --algoritma hibrida --akhir 1800 --seed 100   # sumo-gui
+.\.venv\Scripts\python.exe riset\sumo\jalankan_eksperimen.py --preset A_utama --kering     # daftar sel + perkiraan waktu
+.\.venv\Scripts\python.exe riset\sumo\jalankan_eksperimen.py --preset uji_singkat --proses 4
+.\.venv\Scripts\python.exe riset\sumo\jalankan_eksperimen.py --ringkas-saja --nama uji_singkat   # tanpa SUMO: CSV + banding
+.\.venv\Scripts\python.exe riset\sumo\jalankan_eksperimen.py --preset setel_mp --proses 4        # penyetelan tahap 1 (K23)
+.\.venv\Scripts\python.exe riset\sumo\jalankan_eksperimen.py --preset setel_hibrida --proses 4   # tahap 2 (K19), lihat "Penyetelan"
+.\.venv\Scripts\python.exe riset\sumo\jalankan_eksperimen.py --preset setel_mp_d2 --proses 4      # D2: (c) isi zona setara kamera
+.\.venv\Scripts\python.exe riset\sumo\jalankan_eksperimen.py --preset setel_teraktuasi --proses 4 # D3: celah 2/3/4 s
+.\.venv\Scripts\python.exe -m pytest riset\sumo\tests -q
 # menjalankan manual satu simulasi (sublane, teleport mati):
-sumo --net-file sumo\jaringan\simpang_ikut_lampu.net.xml --route-files sumo\rute\permintaan_x0.90_simetris_utama_s0.rou.xml `
+sumo --net-file riset\sumo\jaringan\simpang_ikut_lampu.net.xml --route-files riset\sumo\rute\permintaan_x0.90_simetris_utama_s0.rou.xml `
      --end 4200 --step-length 1 --lateral-resolution 0.8 --time-to-teleport -1 --collision.action warn --tripinfo-output trip.xml
 ```
 
@@ -72,10 +72,10 @@ sumo --net-file sumo\jaringan\simpang_ikut_lampu.net.xml --route-files sumo\rute
 (`tests/test_gui.py`: baris perintah, argumen, teks status, penutupan koneksi dengan objek tiruan).
 
 ```powershell
-.\.venv\Scripts\python.exe sumo\uji_singkat.py --gui --jeda 100 --algoritma waktu_tetap  --akhir 1800 --seed 100
-.\.venv\Scripts\python.exe sumo\uji_singkat.py --gui --jeda 100 --algoritma teraktuasi   --akhir 1800 --seed 100
-.\.venv\Scripts\python.exe sumo\uji_singkat.py --gui --jeda 100 --algoritma max_pressure --akhir 1800 --seed 100
-.\.venv\Scripts\python.exe sumo\uji_singkat.py --gui --jeda 100 --algoritma hibrida      --akhir 1800 --seed 100 --kejenuhan 1.05
+.\.venv\Scripts\python.exe riset\sumo\uji_singkat.py --gui --jeda 100 --algoritma waktu_tetap  --akhir 1800 --seed 100
+.\.venv\Scripts\python.exe riset\sumo\uji_singkat.py --gui --jeda 100 --algoritma teraktuasi   --akhir 1800 --seed 100
+.\.venv\Scripts\python.exe riset\sumo\uji_singkat.py --gui --jeda 100 --algoritma max_pressure --akhir 1800 --seed 100
+.\.venv\Scripts\python.exe riset\sumo\uji_singkat.py --gui --jeda 100 --algoritma hibrida      --akhir 1800 --seed 100 --kejenuhan 1.05
 ```
 
 - Lampu di layar sekarang dikendalikan **algoritma kita** lewat TraCI (bukan program `waktu_tetap_uji` di jaringan).
@@ -173,7 +173,7 @@ Lihat bagian di bawah; angka lengkap di `hasil/*.json`.
 
 - Semua kaki diberi 2000 kend/jam (lewat jenuh), 2700 s, 600 s pertama dibuang; hanya fase yang antreannya masih ada
   di akhir hijau (69 fase). Jendela stabil = detik 5–25 hijau.
-- **Arus jenuh per kaki (2 lajur): ±5100 kend/jam = ±1980 PCU/jam** (bobot placeholder `asset/kelas.yaml`); per lajur:
+- **Arus jenuh per kaki (2 lajur): ±5100 kend/jam = ±1980 PCU/jam** (bobot placeholder `riset/asset/kelas.yaml`); per lajur:
   lajur 0 (kiri+lurus) ±2260, lajur 1 (lurus+kanan) ±2840 kend/jam. Antar-kaki 4740–5520 kend/jam (1910–2010 PCU/jam).
 - Lepas per jam hijau tampil (hijau + kuning + semua-merah dibagi hijau 25 s): ±4970 kend/jam = ±1940 PCU/jam.
 - Pembanding kasar (dari ingatan, belum dicek): MKJI 1997 S₀ = 600 × lebar efektif ≈ 4200 smp/jam untuk 7 m, jadi PCU/jam
@@ -209,7 +209,7 @@ Lihat bagian di bawah; angka lengkap di `hasil/*.json`.
 
 - Per lajur masuk (8 lajur): E2 `e2_kamera_<kaki>_<lajur>` dan `e2_ideal_<kaki>_<lajur>` dari garis henti ke hulu, E1
   `e1_<kaki>_<lajur>` 0,1 m sebelum garis henti. Keluaran berkas detektor dibuang (`file="NUL"`); dibaca lewat TraCI.
-- **Zona kamera 30 m = ASUMSI kasar**: dari 1 frame (`asset/hasil_banding/cek/panjang_zona.jpg`) zona antrean timur
+- **Zona kamera 30 m = ASUMSI kasar**: dari 1 frame (`riset/asset/hasil_banding/cek/panjang_zona.jpg`) zona antrean timur
   kira-kira sepanjang 4–5 mobil berbaris × 6,5 m (±8–9 baris motor). Bukan diukur. Bisa diubah: `--kamera <m>`.
 - Zona ideal 200 m (K6). Lajur 489 m, jadi antrean sebenarnya bisa lebih panjang dari kedua zona.
 
@@ -222,7 +222,7 @@ Algoritma hanya membaca `BacaanSimpang` dari sensor, tidak dari TraCI. Definisi 
   kendaraan yang bagian depannya di dalam zona; mentok di panjang zona. Saat hijau, kendaraan depan yang sudah bergerak
   tidak memutus antrean (yang diukur ujung belakang antrean).
 - Antrean kaki: meter dan % zona = **maksimum** antar-lajur (kamera melihat kaki sebagai satu zona); PCU = **jumlah**
-  antar-lajur (bobot placeholder `asset/kelas.yaml`).
+  antar-lajur (bobot placeholder `riset/asset/kelas.yaml`).
 - Keluar = kendaraan meninggalkan E1 (bukan saat masuk, karena kendaraan pertama yang berhenti sudah menutupi E1 saat
   merah). Celah = detik sejak E1 kaki itu terakhir ditempati kendaraan (terdeteksi).
 - Kedatangan per menit = (perubahan jumlah kendaraan di zona + keluar) dalam jendela 60 s; batas bawah saat zona penuh;
@@ -230,7 +230,7 @@ Algoritma hanya membaca `BacaanSimpang` dari sensor, tidak dari TraCI. Definisi 
 - `lama_merah_s`, `fase_hijau`, `tahap`, `lama_tahap_s` diisi dari pengendali lampu.
 - **Isi zona** (K23 c; field `isi_zona_persen`, `isi_zona_meter`): **semua** kendaraan dihitung (berhenti maupun
   bergerak). Sejak 17 Nov 2026 (D2) bawaannya **setara `QueueMeter` kamera** (`sensor.pita_isi`, aturan ditiru dari
-  `asset/yolo_traffic.py`, `asset/` tidak diubah):
+  `riset/asset/yolo_traffic.py`, `riset/asset/` tidak diubah):
   - zona dibagi pita sepanjang `isi_pita_m` = **1,5 m** (zona kamera 30 m / 20 pita bawaan `--strips`); zona 200 m:
     panjang pita sama → 133 pita (pilihan: celah antar-kendaraan bermakna dalam meter, jadi meter per pita dan celah
     dibuat sama; 20 pita × 10 m akan membuat celah boleh 20 m);
@@ -520,7 +520,7 @@ pembanding dari folder lain, `--ringkas-saja`. Metrik per kaki dari tripinfo sin
 
 ## Cara menilai hasil (16 Nov 2026)
 
-Urutan membaca hasil satu eksperimen (`sumo/hasil/<nama>/`):
+Urutan membaca hasil satu eksperimen (`riset/sumo/hasil/<nama>/`):
 
 ### 1. Cek sah dulu (bila gagal, angka lain jangan dipakai)
 
@@ -569,8 +569,8 @@ Di `per_sel.csv` (atau `per_run.csv` per run):
 - Membuat ulang tanpa SUMO (juga bisa memakai run waktu tetap dari folder lain dengan akhir/pemanasan sama):
 
 ```powershell
-.\.venv\Scripts\python.exe sumo\jalankan_eksperimen.py --ringkas-saja --nama A_utama
-.\.venv\Scripts\python.exe sumo\jalankan_eksperimen.py --ringkas-saja --nama uji_singkat --pembanding-dari uji_singkat_tambahan
+.\.venv\Scripts\python.exe riset\sumo\jalankan_eksperimen.py --ringkas-saja --nama A_utama
+.\.venv\Scripts\python.exe riset\sumo\jalankan_eksperimen.py --ringkas-saja --nama uji_singkat --pembanding-dari uji_singkat_tambahan
 ```
 
   Pelari yang dijalankan ulang menulis ulang `banding_waktu_tetap.csv` tanpa `--pembanding-dari`.
@@ -624,8 +624,8 @@ utama, sublane 0,8, param algoritma bawaan (waktu tetap rencana X 0,75 = hijau 2
 ambang 10 %; hibrida X 80 / Y 50 %, `macet_per_kaki=True`). Perintah:
 
 ```powershell
-.\.venv\Scripts\python.exe sumo\jalankan_eksperimen.py --preset uji_singkat --proses 4          # hasil/uji_singkat/
-.\.venv\Scripts\python.exe sumo\jalankan_eksperimen.py --konfig <berkas sementara> --proses 2   # hasil/uji_singkat_tambahan/
+.\.venv\Scripts\python.exe riset\sumo\jalankan_eksperimen.py --preset uji_singkat --proses 4          # hasil/uji_singkat/
+.\.venv\Scripts\python.exe riset\sumo\jalankan_eksperimen.py --konfig <berkas sementara> --proses 2   # hasil/uji_singkat_tambahan/
 ```
 
 Tambahan (`uji_singkat_tambahan`, konfigurasi sementara di luar proyek, isinya tercatat di `matriks.json`): waktu tetap,
@@ -702,8 +702,8 @@ tetapi di X 0,9 dan X 1,05 seluruh jam di mode macet, jadi ≈ MP (c) murni. Fal
   "(lama: ...)"); `hasil/setel_teraktuasi/banding_waktu_tetap.csv`, kolom `varian` "teraktuasi, celah N s".
 
 ```powershell
-.\.venv\Scripts\python.exe sumo\jalankan_eksperimen.py --preset setel_mp_d2 --proses 4        # ±15 menit
-.\.venv\Scripts\python.exe sumo\jalankan_eksperimen.py --preset setel_teraktuasi --proses 4   # ±20 menit
+.\.venv\Scripts\python.exe riset\sumo\jalankan_eksperimen.py --preset setel_mp_d2 --proses 4        # ±15 menit
+.\.venv\Scripts\python.exe riset\sumo\jalankan_eksperimen.py --preset setel_teraktuasi --proses 4   # ±20 menit
 ```
 
 Urutan (plan K19, K23): tahap 1 `setel_mp` → pilih varian MP → tahap 2 `setel_hibrida` dengan varian itu → pilih
@@ -721,16 +721,16 @@ Perkiraan dari `PERKIRAAN_DETIK` (kasar; varian b/c belum pernah diukur). Rute s
 
 ```powershell
 # tahap 1
-.\.venv\Scripts\python.exe sumo\jalankan_eksperimen.py --preset setel_mp --kering
-.\.venv\Scripts\python.exe sumo\jalankan_eksperimen.py --preset setel_mp --proses 4
+.\.venv\Scripts\python.exe riset\sumo\jalankan_eksperimen.py --preset setel_mp --kering
+.\.venv\Scripts\python.exe riset\sumo\jalankan_eksperimen.py --preset setel_mp --proses 4
 # tahap 2: --atur sesuai varian MP terpilih (tanpa --atur = varian a)
 #   (b) --atur tahan_bila_mengalir=true   (c) --atur satuan=isi_persen   (d) --atur zona=ideal
 #   (b+c) --atur satuan=isi_persen --atur tahan_bila_mengalir=true
-.\.venv\Scripts\python.exe sumo\jalankan_eksperimen.py --preset setel_hibrida --atur satuan=isi_persen --proses 4
+.\.venv\Scripts\python.exe riset\sumo\jalankan_eksperimen.py --preset setel_hibrida --atur satuan=isi_persen --proses 4
 # A penuh dengan pilihan (contoh: varian c dan macet kaki mana saja). Isi zona = bawaan baru (D2) kecuali diatur;
 # celah teraktuasi terpilih dari setel_teraktuasi: tambah --atur celah_teraktuasi_s=<2|3|4> (hanya berlaku teraktuasi)
-.\.venv\Scripts\python.exe sumo\jalankan_eksperimen.py --preset A_utama --atur satuan=isi_persen --atur macet_per_kaki=false --proses 4
-.\.venv\Scripts\python.exe sumo\jalankan_eksperimen.py --preset A_varian --bawaan satuan=isi_persen --bawaan macet_per_kaki=false --proses 4
+.\.venv\Scripts\python.exe riset\sumo\jalankan_eksperimen.py --preset A_utama --atur satuan=isi_persen --atur macet_per_kaki=false --proses 4
+.\.venv\Scripts\python.exe riset\sumo\jalankan_eksperimen.py --preset A_varian --bawaan satuan=isi_persen --bawaan macet_per_kaki=false --proses 4
 ```
 
 - Membaca hasil: `hasil/setel_mp/banding_waktu_tetap.csv`, baris `metrik = tundaan_rata_s`, kolom `varian`,
@@ -744,13 +744,13 @@ Perkiraan dari `PERKIRAAN_DETIK` (kasar; varian b/c belum pernah diukur). Rute s
 
 ## `simulasi_ui.py` (antarmuka dashboard, 4 Des 2026)
 
-Dipanggil `dashboard/server/simulasi/*` untuk halaman Simulasi. Semua keluaran stdout berupa JSON satu baris (JSONL);
-jalur absolut tidak dicetak. Tes: `sumo\tests` (sintetis, tanpa SUMO).
+Dipanggil `server/simulasi/*` untuk halaman Simulasi. Semua keluaran stdout berupa JSON satu baris (JSONL);
+jalur absolut tidak dicetak. Tes: `riset\sumo\tests` (sintetis, tanpa SUMO).
 
 ```powershell
-.\.venv\Scripts\python.exe sumo\simulasi_ui.py periksa
-.\.venv\Scripts\python.exe sumo\simulasi_ui.py rencana --masukan s.json
-.\.venv\Scripts\python.exe sumo\simulasi_ui.py jalankan --masukan s.json --keluar hasil.json --kerja kerja
+.\.venv\Scripts\python.exe riset\sumo\simulasi_ui.py periksa
+.\.venv\Scripts\python.exe riset\sumo\simulasi_ui.py rencana --masukan s.json
+.\.venv\Scripts\python.exe riset\sumo\simulasi_ui.py jalankan --masukan s.json --keluar hasil.json --kerja kerja
 ```
 
 - `periksa`: `{"ok", "sumo", "traci", "versi_sumo"}`.

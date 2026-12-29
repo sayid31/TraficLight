@@ -5,7 +5,7 @@
  * dicetak. Karena frame dijarangkan (fpsMaks) dan 4 model jalan berurutan, statistik pelacakan (track unik, lintas)
  * TIDAK bermakna dan tidak dilaporkan.
  *
- * Pemakaian: bun run --cwd "<jalur>\dashboard" tools/banding-resolusi-live.ts [--kamera <id>] [--detik 40]
+ * Pemakaian: bun run tools/banding-resolusi-live.ts [--kamera <id>] [--detik 40]
  *            [--fps 1] [--model <berkas.onnx> ...]
  * Penanda dari penanda aktif kamera di SQLite (hanya dibaca); tanpa penanda: zona = seluruh frame.
  */

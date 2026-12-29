@@ -1,6 +1,6 @@
 /**
  * Mengisi DB SEMENTARA dengan data SINTETIS 7 hari untuk mencoba UI pola per jam (kartu "Pola per jam" di Layar pantau).
- * BUKAN data nyata. Menolak jalur `storage/app.db` (basis data aplikasi). Contoh, dari folder dashboard:
+ * BUKAN data nyata. Menolak jalur `storage/app.db` (basis data aplikasi). Contoh, dari akar repo:
  *   bun tools/seed-pola-demo.ts --db "%TEMP%\pola-demo.db"
  * lalu jalankan server dengan DATABASE_FILE yang sama dan port lain (mis. PORT=3077). Lihat README.md.
  * Membuat simpang `demo-pola` (zona Asia/Jakarta) dengan dua kaki kamera Cacaban (id harus ada di daftar CCTV agar

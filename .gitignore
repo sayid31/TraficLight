@@ -9,6 +9,7 @@ __pycache__/
 # Rahasia dan token
 .env
 .env.*
+!.env.example
 *.pem
 *.key
 *token*
@@ -47,7 +48,7 @@ riset/datasets/
 
 # Log, build, sementara
 *.log
-/build/
+build/
 .react-router/
 tmp/
 latih/dataset_eks0/
@@ -57,7 +58,7 @@ latih/dataset*/
 # Biner hasil build (scripts/build-binary.ts), data Postgres lokal, cadangan, unit systemd
 /makuro-template
 /makuro-template-demo
-/dist/
+dist/
 makuro.exe
 /makuro
 /makuro-linux-*

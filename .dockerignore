@@ -3,6 +3,10 @@ build
 .react-router
 .git
 .env
+.env.*
+!.env.example
+*.bak-*
+.claude
 *.log
 .DS_Store
 .vite
@@ -11,3 +15,10 @@ docker-compose.yml
 data
 backups
 dist
+riset
+latih
+models
+.venv
+storage
+_eksperimen
+plan

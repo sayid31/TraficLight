@@ -34,7 +34,7 @@ export default [
     route('app/briefing', 'routes/app/briefing-lama.tsx'),
     // Dimatikan (B-ringan SQLite): route('profile', 'routes/app/profile.tsx'),
   ]),
-  // Dimatikan (B-ringan SQLite, lihat dashboard/README.md): area /dashboard dan konsol /dev/*.
+  // Dimatikan (B-ringan SQLite, lihat README.md): area /dashboard dan konsol /dev/*.
   // layout('routes/admin/layout.tsx', [route('dashboard', 'routes/admin/dashboard.tsx')]),
   // layout('routes/super/layout.tsx', [ route('dev', ...), ... ]),
 ] satisfies RouteConfig;

@@ -12,7 +12,7 @@ diimplementasikan**. Aturan kerja lengkap ada di `../CLAUDE.md`.
 4. Nama file: tanggal plan ditulis, lalu nama fitur dengan huruf kecil dan tanda hubung, mis. `2026-11-13-nama-fitur.md`.
 
 Fitur yang sudah selesai sebelum aturan ini berlaku (setelan deteksi padat `bytetrack_padat.yaml` dan ukur panjang
-antrean) tidak punya plan. Catatannya ada di `../asset/README.md`.
+antrean) tidak punya plan. Catatannya ada di `../riset/asset/README.md`.
 
 ## Template
 
@@ -33,11 +33,11 @@ Apa yang ingin dicapai dan kenapa.
 1. ...
 
 ## File yang terdampak
-- `asset/...`: perubahan apa
+- `riset/asset/...`: perubahan apa
 
 ## Cara verifikasi
-- Tes: `.\.venv\Scripts\python.exe -m pytest asset\tests -q` (tes baru apa yang ditambahkan)
-- Uji video: perintah lengkap (biasanya `asset\clip_60s.mp4`, `--vid-stride 3`, `--device cpu`) dan folder hasil
+- Tes: `.\.venv\Scripts\python.exe -m pytest riset\asset\tests -q` (tes baru apa yang ditambahkan)
+- Uji video: perintah lengkap (biasanya `riset\asset\clip_60s.mp4`, `--vid-stride 3`, `--device cpu`) dan folder hasil
 
 ## Risiko dan batasan
 - ...

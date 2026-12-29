@@ -2,7 +2,7 @@
  * Ringkasan uji MVP Max Pressure (L5 plan `plan/2026-12-23-mvp-max-pressure-kamera.md`): kriteria 3 dan 4.
  * Input HANYA berkas CSV hasil unduhan ("Unduh log keputusan (CSV)" di kartu Lampu); tidak membaca basis data.
  *
- * Pemakaian (dari folder `dashboard`):
+ * Pemakaian (dari akar repo):
  *   bun tools/ringkas-uji-mvp.ts kriteria3 --log log.csv --penilaian penilaian.csv [--format md|json]
  *   bun tools/ringkas-uji-mvp.ts kriteria4 --log log.csv [--format md|json]
  *

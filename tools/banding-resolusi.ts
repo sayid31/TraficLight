@@ -9,7 +9,7 @@
  * serta kotak yang tidak punya pasangan (IoU < 0,3) di model pembanding pertama dan sebaliknya.
  * Lebih banyak kotak BUKAN bukti lebih akurat (tidak ada hitungan manual): semua angka bukti tidak langsung.
  *
- * Pemakaian: bun run --cwd "<jalur>\dashboard" tools/banding-resolusi.ts [--model <berkas.onnx> ...]
+ * Pemakaian: bun run tools/banding-resolusi.ts [--model <berkas.onnx> ...]
  *            [--frame <N>] [--intra 8]
  * Bawaan model: 448x960, 576x960, 576x1280, 640x1280 (varian -nms di storage/model). Keluaran ringkas di konsol dan
  * `storage/resolusi/banding.json`. Butuh FFMPEG_PATH atau ffmpeg di PATH.

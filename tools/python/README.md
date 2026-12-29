@@ -1,12 +1,12 @@
 # tools/python: ekspor dan verifikasi ONNX
 
-Hanya untuk komputer ini (prototipe internal). Bobot dan hasil ekspor TIDAK didistribusikan (Ultralytics AGPL-3.0, lisensi ditunda; lihat plan `2026-11-19-dashboard-deteksi.md`). Hasil ada di `dashboard/storage/model/` (di-ignore git).
+Hanya untuk komputer ini (prototipe internal). Bobot dan hasil ekspor TIDAK didistribusikan (Ultralytics AGPL-3.0, lisensi ditunda; lihat plan `2026-11-19-dashboard-deteksi.md`). Hasil ada di `storage/model/` (di-ignore git).
 
-## Perintah (dari root proyek `TraficLight`)
+## Perintah (dari akar repo `TraficLight`)
 
 ```powershell
-.\.venv\Scripts\python.exe dashboard\tools\python\ekspor_onnx.py --model yolo26s.pt --keluar dashboard\storage\model
-.\.venv\Scripts\python.exe dashboard\tools\python\verifikasi_onnx.py --pt yolo26s.pt --video asset\clip_60s.mp4 --onnx dashboard\storage\model\yolo26s-448x960.onnx dashboard\storage\model\yolo26s-576x960.onnx
+.\.venv\Scripts\python.exe tools\python\ekspor_onnx.py --model models\yolo26s.pt --keluar storage\model
+.\.venv\Scripts\python.exe tools\python\verifikasi_onnx.py --pt models\yolo26s.pt --video riset\asset\clip_60s.mp4 --onnx storage\model\yolo26s-448x960.onnx storage\model\yolo26s-576x960.onnx
 ```
 
 Prasyarat: `pip install onnx onnxslim onnxruntime` ke `.venv` (wheel cp314 tersedia; tidak perlu Python 3.12).
@@ -29,7 +29,7 @@ sha256 `yolo26s.pt`: `646f8bc3fe0a656803d95c294f7852321748cb29d13466a1af8862e2db
 Versi sama (ultralytics 8.4.210, onnx 1.23.2, onnxruntime 1.32.0, onnxslim 0.1.99, opset 18). Perintah (dari root):
 
 ```powershell
-.\.venv\Scripts\python.exe -I dashboard\tools\python\ekspor_onnx.py --model yolo26s.pt --imgsz 448 576 --kepala nms --keluar dashboard\storage\model
+.\.venv\Scripts\python.exe -I tools\python\ekspor_onnx.py --model models\yolo26s.pt --imgsz 448 576 --kepala nms --keluar storage\model
 ```
 
 Ringkasan di `storage/model/ekspor-nms.json`; model e2e lama tidak tertimpa.
@@ -64,10 +64,10 @@ nms infer 99,8 ms, pasca (dekode + NMS) median 3,8 ms / maks 5,8 ms, pulang-perg
 
 - Ekspor bawaan (`export(format="onnx")`) menghasilkan kepala MENTAH `[1,84,N]` (N = 8820 untuk 448x960, 11340 untuk 576x960): butuh NMS di TypeScript. Kepala end-to-end tanpa NMS HANYA didapat dengan `nms=False` (skrip ini memakainya secara bawaan; `--no-end2end` untuk mentah). Ini sesuai perilaku kode `exporter.py` (`model.end2end = args.nms is False`), bukan tebakan.
 - Keluaran end-to-end `[1,300,6]` = baris `x1,y1,x2,y2,skor,kelas` dalam piksel masukan (setelah letterbox), diurutkan menurun menurut skor; baris tak terpakai berskor rendah. Skala balik: kurangi pad, bagi rasio.
-- Kelas COCO yang dipakai (sama dengan `asset/yolo_traffic.py`): 2 mobil, 3 motor, 5 bus, 7 truk.
+- Kelas COCO yang dipakai (sama dengan `riset/asset/yolo_traffic.py`): 2 mobil, 3 motor, 5 bus, 7 truk.
 - Python memakai `imgsz=960` pada video 1280x574: 448x960 (rect) adalah padanan terdekat; 576x960 diekspor sebagai pembanding kecepatan/hasil (2c, 3e).
 
-## Verifikasi (frame 0 dan 300 dari `asset\clip_60s.mp4`, conf 0,1, kelas 2/3/5/7, letterbox sederhana di skrip)
+## Verifikasi (frame 0 dan 300 dari `riset\asset\clip_60s.mp4`, conf 0,1, kelas 2/3/5/7, letterbox sederhana di skrip)
 
 | Frame | `.pt` | ONNX 448x960 | ONNX 576x960 |
 |---|---|---|---|

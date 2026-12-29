@@ -38,7 +38,7 @@ export function canAccessDev(role: unknown): boolean {
 
 /**
  * Rumah tiap peran. Produk ini hanya punya area /app (area /dev dan /dashboard
- * dimatikan, lihat dashboard/README.md), jadi semua peran mendarat di /app.
+ * dimatikan, lihat README.md), jadi semua peran mendarat di /app.
  * Versi asli makuro: super-admin -> /dev, admin -> /dashboard, user -> /app.
  */
 export function homeFor(_role: unknown): string {
