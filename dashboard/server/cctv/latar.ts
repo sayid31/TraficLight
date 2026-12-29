@@ -537,7 +537,13 @@ export interface DepLatar {
   /** Kamera ada di daftar dan alamatnya tersedia di server. */
   adaKamera(kameraId: string): boolean;
   /** Sesi live CCTV yang sedang berjalan (kamera), atau null. */
-  sesiLive(): { kameraId: string; sumber: 'cctv' | 'rekaman'; nama: string | null } | null;
+  sesiLive(): {
+    kameraId: string;
+    sumber: 'cctv' | 'rekaman';
+    nama: string | null;
+    /** Sesi "video saja": tanpa frame deteksi, tidak bisa ditumpangi. */
+    tanpaDeteksi?: boolean;
+  } | null;
   /** Dengarkan frame sesi live kamera ini. null = tidak ada sesi untuk kamera itu. */
   dengarFrame(kameraId: string, p: PendengarFrameLatar): (() => void) | null;
   /** Kunci satu-kamera global (`kunci-kamera.ts`). */
@@ -691,6 +697,14 @@ export class PembuatLatar {
     const sesi = this.dep.sesiLive();
     let mode: ModeLatar;
     if (sesi && sesi.sumber === 'cctv') {
+      // Sesi "video saja" tidak pernah menghasilkan frame deteksi: tidak bisa ditumpangi, dan kunci kamera dipegang.
+      if (sesi.tanpaDeteksi)
+        throw new GalatCctv(
+          409,
+          'KAMERA_SIBUK',
+          `Kamera ${sesi.kameraId === kameraId ? 'ini' : `"${sesi.kameraId}"`} sedang tayang dalam mode video saja (tanpa deteksi). ` +
+            'Hentikan live itu dulu, lalu buat gambar latar.',
+        );
       if (sesi.kameraId !== kameraId)
         throw new GalatCctv(
           409,

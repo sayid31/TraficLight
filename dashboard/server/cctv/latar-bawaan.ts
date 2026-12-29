@@ -32,7 +32,7 @@ export function buatDepLatar(): DepLatar {
     sesiLive: () => {
       const p = pengelolaLive();
       const a = p.aktif;
-      return a ? { ...a, nama: p.namaAktif } : null;
+      return a ? { ...a, nama: p.namaAktif, tanpaDeteksi: p.tanpaDeteksi } : null;
     },
     dengarFrame: (id, p) => pengelolaLive().dengarFrame(id, p),
     kunciAktif: kameraLiveAktif,

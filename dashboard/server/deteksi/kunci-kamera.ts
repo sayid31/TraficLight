@@ -10,10 +10,22 @@
  *  - Pemegang DENGAN grup (mode simpang, `simpang:<simpangId>`): semua pemegang lain harus satu grup (kamera boleh
  *    berbeda). Dengan begitu satu simpang aktif = beberapa kamera, dan mode satu kamera tidak bisa menyela simpang
  *    (atau sebaliknya), walau kameranya sama.
+ *  - Peminta RINGAN (sesi "video saja" satu kamera, tanpa detektor): terhadap pemegang bergrup, cocok bila kameranya
+ *    LAIN. Kamera yang sama dengan kamera simpang tidak cocok (ditonton lewat sesi simpang). Terhadap pemegang tanpa
+ *    grup berlaku aturan mode satu kamera. Sebaliknya pemegang ringan tidak menghalangi peminta bergrup (simpang)
+ *    pada kamera LAIN; pada kamera yang sama tetap ditolak (sesi video-saja dialihkan dulu oleh koleksi).
  */
+
+/** Sakelar `DETEKSI_LIVE_SATU_BERSAMA` (bawaan hidup; `0` = perilaku lama: satu kamera ditolak selagi simpang aktif). */
+export function liveSatuBersamaAktif(): boolean {
+  return (process.env.DETEKSI_LIVE_SATU_BERSAMA ?? '').trim() !== '0';
+}
+
 interface Pegangan {
   kameraId: string;
   grup: string | null;
+  /** Pemegang adalah sesi video-saja (info saja; aturan cocok hanya menilai peminta). */
+  ringan?: boolean;
 }
 
 type G = typeof globalThis & { __kunciKamera?: Map<string, Pegangan> };
@@ -32,7 +44,10 @@ const pemegang = (): Map<string, Pegangan> => {
 /** Pemilik bawaan untuk sesi live dan pembuat latar (pembungkus `setKameraLiveAktif`). */
 export const PEMILIK_LIVE = 'live';
 
-function cocok(lain: Pegangan, kameraId: string, grup: string | null): boolean {
+function cocok(lain: Pegangan, kameraId: string, grup: string | null, ringan = false): boolean {
+  if (ringan && lain.grup !== null) return lain.kameraId !== kameraId;
+  // Pemegang ringan (video saja) tidak menghalangi simpang pada kamera LAIN.
+  if (grup && lain.ringan) return lain.kameraId !== kameraId;
   if (grup) return lain.grup === grup;
   return lain.grup === null && lain.kameraId === kameraId;
 }
@@ -41,10 +56,15 @@ function cocok(lain: Pegangan, kameraId: string, grup: string | null): boolean {
  * Pemilik mengambil kunci untuk kamera ini. Berhasil bila kosong, atau semua pemegang LAIN cocok (lihat aturan di
  * atas). Pemilik yang sama boleh mengganti kameranya hanya bila tidak ada pemegang lain yang tidak cocok.
  */
-export function ambilKunci(kameraId: string, pemilik: string, grup: string | null = null): boolean {
+export function ambilKunci(
+  kameraId: string,
+  pemilik: string,
+  grup: string | null = null,
+  ringan = false,
+): boolean {
   const m = pemegang();
-  for (const [p, v] of m) if (p !== pemilik && !cocok(v, kameraId, grup)) return false;
-  m.set(pemilik, { kameraId, grup });
+  for (const [p, v] of m) if (p !== pemilik && !cocok(v, kameraId, grup, ringan)) return false;
+  m.set(pemilik, { kameraId, grup, ...(ringan ? { ringan: true } : {}) });
   return true;
 }
 
@@ -53,8 +73,10 @@ export function bisaAmbilKunci(
   kameraId: string,
   pemilik: string,
   grup: string | null = null,
+  ringan = false,
 ): boolean {
-  for (const [p, v] of pemegang()) if (p !== pemilik && !cocok(v, kameraId, grup)) return false;
+  for (const [p, v] of pemegang())
+    if (p !== pemilik && !cocok(v, kameraId, grup, ringan)) return false;
   return true;
 }
 

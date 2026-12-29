@@ -199,6 +199,13 @@ export type PesanServer =
       penonton?: number;
       /** Nama kamera aktif (dari daftar CCTV; bukan alamat). */
       kameraNama?: string;
+      /** Sesi "video saja" (tanpa deteksi): kamera di luar simpang yang berjalan; klien menyembunyikan kotak/hitungan. */
+      tanpaDeteksi?: boolean;
+      /**
+       * Hanya pada penonton yang menonton lewat sesi simpang (`KlienTile`): simpang pemilik sesi (id + nama, tanpa
+       * alamat kamera).
+       */
+      simpang?: { id: string; nama: string };
       /**
        * Penyedia inferensi AKTUAL ('cpu' | 'dml'). Opsional dan HANYA untuk super-admin (jangan dikirim ke peran
        * lain). S0: tipe saja; pengisian di pengelola menyusul (S4).

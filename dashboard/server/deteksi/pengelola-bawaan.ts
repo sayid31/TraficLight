@@ -30,6 +30,7 @@ import { BerkasVideo } from './berkas';
 import { DetektorWorker, sesuaikanKepala } from './detektor';
 import { jalurFfmpeg } from './ffmpeg';
 import { Hls } from './hls';
+import { liveSatuBersamaAktif } from './kunci-kamera';
 import { liveSimpangAktif } from './live-aktif';
 import type { ProviderOrt } from './mesin-ort';
 import {
@@ -161,21 +162,26 @@ export function buatDepBawaan(): DepPengelola {
   // (termasuk detektor pengganti dalam sesi yang sama) dan audit. Hanya satu sesi live per proses.
   let modelSesi: ModelTerpilih | null = null;
   return {
-    // Mode satu kamera ditolak selagi live simpang berjalan (kode jelas, sebelum kunci kamera diperiksa).
-    periksaAwal() {
+    // Selagi live simpang berjalan: kamera bagian simpang dan sumber rekaman ditolak (kode jelas, sebelum kunci
+    // kamera diperiksa); kamera di luar simpang boleh sebagai sesi "video saja" (tanpa detektor; wajib mse, dicek
+    // pengelola). `DETEKSI_LIVE_SATU_BERSAMA=0` = perilaku lama (semua ditolak).
+    periksaAwal(kameraId, sumber) {
       const s = liveSimpangAktif();
-      if (s)
+      if (!s) return;
+      if (!liveSatuBersamaAktif() || sumber === 'rekaman' || s.kameraIds.includes(kameraId))
         throw new GalatLive(
           'SIMPANG_AKTIF',
           `Live simpang "${s.nama}" sedang berjalan. Hentikan live simpang itu dulu, atau tonton lewat Layar pantau.`,
         );
+      return { tanpaDeteksi: true };
     },
-    periksa(kameraId, sumber) {
+    periksa(kameraId, sumber, opsi) {
       // Validasi/banding model memegang CPU penuh: sesi live baru ditolak sampai tugas itu selesai.
       if (gerbangBerat()) throw new GalatLive('SERVER_SIBUK', pesanGerbang());
-      // Model aktif dibaca setiap sesi mulai (versi unggahan bisa berganti tanpa restart server).
+      // Model aktif dibaca setiap sesi mulai (versi unggahan bisa berganti tanpa restart server). Sesi video saja
+      // tidak memakai model, jadi tidak memeriksanya.
       const m = modelAktif();
-      if (!existsSync(jalurModelNyata(m)))
+      if (!opsi?.tanpaDeteksi && !existsSync(jalurModelNyata(m)))
         throw new GalatLive('MODEL_TIDAK_ADA', 'Berkas model deteksi belum ada di server.');
       if (sumber === 'rekaman') {
         if (!existsSync(k.klip))
@@ -261,6 +267,7 @@ export function buatDepBawaan(): DepPengelola {
                 sambung: SAMBUNG_LIVE,
                 sambungUlang: true,
                 enkodeMalas: opsi?.enkodeMalas === true,
+                tanpaFrame: opsi?.tanpaFrame === true,
               }),
               fpsEfektif: () => fpsMaks,
               rahasia: turunanRahasia(url),

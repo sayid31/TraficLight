@@ -158,6 +158,18 @@ export interface KlienLive {
   sibuk?(): boolean;
   /** Kirim pesan BINER (potongan fMP4 mode `mse`). Tidak ada = klien hanya bisa mode JPEG. */
   kirimBiner?(data: Uint8Array): void;
+  /**
+   * Server memindahkan klien ini dari sesi video-saja ke sesi simpang (penonton tile): penerima (sambungan) mencatat
+   * `tile` supaya `henti`/tutup nanti melepasnya dari sesi simpang. Opsional.
+   */
+  saatDialihkan?(tile: { pengelola: PengelolaLive; klien: KlienLive }): void;
+}
+
+/** Penonton yang dicabut dari sesi (lihat `PengelolaLive.cabutPenonton`). */
+export interface PenontonDicabut {
+  klien: KlienLive;
+  konteks: KonteksLive;
+  mintaMse: boolean;
 }
 
 export interface KonteksLive {
@@ -195,11 +207,12 @@ export interface SumberMseDibuat {
 export interface DepPengelola {
   /**
    * Opsional: pemeriksaan paling awal (sebelum kunci kamera), mis. mode satu kamera ditolak selagi live simpang
-   * berjalan. Melempar GalatLive. Sinkron.
+   * berjalan. Melempar GalatLive. Sinkron. Mengembalikan `{ tanpaDeteksi: true }` = sesi "video saja" (tanpa detektor,
+   * wajib mse, kunci ringan; kamera di luar simpang yang berjalan).
    */
-  periksaAwal?(kameraId: string, sumber: SumberLive): void;
-  /** Melempar GalatLive bila kamera/sumber tidak sah atau sedang dipakai. Sinkron. */
-  periksa(kameraId: string, sumber: SumberLive): void;
+  periksaAwal?(kameraId: string, sumber: SumberLive): undefined | { tanpaDeteksi?: true };
+  /** Melempar GalatLive bila kamera/sumber tidak sah atau sedang dipakai. Sinkron. `tanpaDeteksi`: lewati cek model. */
+  periksa(kameraId: string, sumber: SumberLive, opsi?: { tanpaDeteksi?: boolean }): void;
   /** Opsional: validasi ulang alamat kamera sebelum diberikan ke ffmpeg; melempar GalatLive (fatal untuk sesi). */
   validasiAlamat?(kameraId: string, sumber: SumberLive): Promise<void>;
   buatSumber(kameraId: string, sumber: SumberLive, fpsMaks: number): SumberDibuat;
@@ -212,7 +225,7 @@ export interface DepPengelola {
     sumber: SumberLive,
     fpsMaks: number,
     filterPrivasi: string | null,
-    opsi?: { enkodeMalas?: boolean },
+    opsi?: { enkodeMalas?: boolean; tanpaFrame?: boolean },
   ): SumberMseDibuat;
   fabrikDetektor: FabrikDetektor;
   fabrikPengode: FabrikPengode;
@@ -323,6 +336,8 @@ interface Sesi {
   kameraNama: string | null;
   /** Sesi memakai sumber `mse` (penonton pertama meminta dan server sanggup). */
   mse: boolean;
+  /** Sesi "video saja": tanpa detektor, latar, mesin, dan frame RGB; FPS selalu 0. Selalu bermode mse. */
+  tanpaDeteksi: boolean;
   fragmenDibuang: number;
   penonton: Map<KlienLive, Penonton>;
   penontonMaks: number;
@@ -383,6 +398,13 @@ interface MintaMulai {
   sumber: unknown;
   mse?: unknown;
   ganti?: unknown;
+}
+
+function galatVideoButuhMse(): GalatLive {
+  return new GalatLive(
+    'VIDEO_BUTUH_MSE',
+    'Selagi live simpang berjalan, kamera ini hanya bisa ditonton sebagai video langsung dan browser ini belum mendukungnya. Coba browser lain atau muat ulang halaman.',
+  );
 }
 
 /** Ukur lama satu pekerjaan async ke `keluar.ms` (hanya bila pengukuran menyala). */
@@ -517,6 +539,35 @@ export class PengelolaLive {
     };
   }
 
+  /** Sesi aktif adalah "video saja" (tanpa deteksi). */
+  get tanpaDeteksi(): boolean {
+    return this.sesi?.tanpaDeteksi === true;
+  }
+
+  /**
+   * Cabut semua penonton dari sesi (TANPA status diam) lalu hentikan sesi dan tunggu selesai (kunci kamera lepas).
+   * Dipakai koleksi simpang saat sesi video-saja harus dialihkan menjadi penonton simpang. Daftar kosong bila tidak
+   * ada sesi.
+   */
+  async cabutPenonton(): Promise<PenontonDicabut[]> {
+    const s = this.sesi;
+    if (!s || s.dihentikan) return [];
+    const daftar = [...s.penonton.values()].map((p) => ({
+      klien: p.klien,
+      konteks: p.konteks,
+      mintaMse: p.mintaMse,
+    }));
+    s.penonton.clear();
+    this.berhenti(s, 'ganti-simpang');
+    await s.selesai;
+    return daftar;
+  }
+
+  /** Kirim status diam ke satu klien (dipakai bila pengalihan penonton gagal). */
+  kirimDiam(klien: KlienLive): void {
+    this.kirimKe(klien, this.statusDiam());
+  }
+
   /** Penyedia inferensi aktual sesi (setelah model dimuat), atau undefined. */
   get provider(): 'cpu' | 'dml' | undefined {
     return this.sesi?.provider;
@@ -601,6 +652,7 @@ export class PengelolaLive {
       }
       if (!s) break;
       if (s.kameraId === kameraId && s.sumber === sumber) {
+        if (s.tanpaDeteksi && !(mintaMse && s.mse)) throw galatVideoButuhMse();
         this.gabung(s, klien, konteks, mintaMse);
         for (const p of pindahan) this.gabung(s, p.klien, p.konteks, p.mintaMse);
         return;
@@ -620,17 +672,26 @@ export class PengelolaLive {
       for (const p of pindahan) this.kirimKe(p.klien, this.statusDiam());
       throw this.galatKameraLain(s, superAdmin);
     }
+    let tanpaDeteksi = false;
     try {
-      this.dep.periksaAwal?.(kameraId, sumber);
+      tanpaDeteksi = this.dep.periksaAwal?.(kameraId, sumber)?.tanpaDeteksi === true;
+      // Video saja = hanya mode mse (satu koneksi hulu, tanpa frame RGB); JPEG butuh detektor/frame.
+      if (tanpaDeteksi && !(mintaMse && this.dep.buatSumberMse)) throw galatVideoButuhMse();
       // Kamera yang sama dengan pemegang lain (mis. rekaman klip latih) boleh; kamera lain ditolak.
-      if (sumber === 'cctv' && !bisaAmbilKunci(kameraId, this.pemilikKunci, this.grupKunci))
+      if (
+        sumber === 'cctv' &&
+        !bisaAmbilKunci(kameraId, this.pemilikKunci, this.grupKunci, tanpaDeteksi)
+      )
         throw new GalatLive('SESI_SIBUK', 'Satu kamera sedang dipakai. Tunggu sesi itu selesai.');
-      this.dep.periksa(kameraId, sumber);
+      this.dep.periksa(kameraId, sumber, tanpaDeteksi ? { tanpaDeteksi: true } : undefined);
     } catch (e) {
       for (const p of pindahan) this.kirimKe(p.klien, this.statusDiam());
       throw e;
     }
-    if (sumber === 'cctv' && !ambilKunci(kameraId, this.pemilikKunci, this.grupKunci)) {
+    if (
+      sumber === 'cctv' &&
+      !ambilKunci(kameraId, this.pemilikKunci, this.grupKunci, tanpaDeteksi)
+    ) {
       for (const p of pindahan) this.kirimKe(p.klien, this.statusDiam());
       throw new GalatLive('SESI_SIBUK', 'Satu kamera sedang dipakai. Tunggu sesi itu selesai.');
     }
@@ -645,7 +706,8 @@ export class PengelolaLive {
       kameraId,
       sumber,
       kameraNama: nama ? nama.slice(0, 200) : null,
-      mse: (mintaMse || this.sesiMse) && Boolean(this.dep.buatSumberMse),
+      mse: tanpaDeteksi || ((mintaMse || this.sesiMse) && Boolean(this.dep.buatSumberMse)),
+      tanpaDeteksi,
       fragmenDibuang: 0,
       penonton: new Map(),
       penontonMaks: 0,
@@ -1038,6 +1100,7 @@ export class PengelolaLive {
       peringatanFps: peringatan,
       percobaanSambung: s.percobaan,
       penonton: s.penonton.size,
+      ...(s.tanpaDeteksi ? { tanpaDeteksi: true } : {}),
       ...(s.kameraNama ? { kameraNama: samarkan(s.kameraNama, s.rahasia) } : {}),
       ...(s.pesan ? { pesan: s.pesan } : {}),
     };
@@ -1129,7 +1192,7 @@ export class PengelolaLive {
         let sumber: SumberVideo | null = null;
         let tuntas = false;
         try {
-          if (!detektor) {
+          if (!detektor && !s.tanpaDeteksi) {
             const d = this.dep.fabrikDetektor();
             try {
               await d.muat();
@@ -1141,7 +1204,9 @@ export class PengelolaLive {
             detektor = d;
             s.provider = d.provider;
           }
-          const konfig = this.dep.muatPenanda(s.kameraId);
+          const konfigAsli = this.dep.muatPenanda(s.kameraId);
+          // Video saja: penanda hanya dipakai untuk area privasi (filter), tanpa mesin/latar/kotak.
+          const konfig = s.tanpaDeteksi ? null : konfigAsli;
           // Penanda versi aktif ke semua penonton (sesi mulai dan setiap sumber tersambung ulang).
           s.penanda = konfig ? ringkasPenandaLive(konfig) : null;
           this.siarkan(s, { t: 'penanda', kameraId: s.kameraId, penanda: s.penanda });
@@ -1154,7 +1219,7 @@ export class PengelolaLive {
               'Konfigurasi area privasi kamera ini tidak valid; sesi live ditolak.',
             );
           }
-          const filter = filterPrivasi(gabungPrivasi(privasi, konfig));
+          const filter = filterPrivasi(gabungPrivasi(privasi, konfigAsli));
           await this.dep.validasiAlamat?.(s.kameraId, s.sumber);
           const buatMse = s.mse ? this.dep.buatSumberMse : undefined;
           let dibuat: SumberDibuat | SumberMseDibuat;
@@ -1167,7 +1232,12 @@ export class PengelolaLive {
               s.sumber,
               this.fpsMaks,
               filter,
-              this.enkodeMalas ? { enkodeMalas: true } : undefined,
+              this.enkodeMalas || s.tanpaDeteksi
+                ? {
+                    ...(this.enkodeMalas ? { enkodeMalas: true } : {}),
+                    ...(s.tanpaDeteksi ? { tanpaFrame: true } : {}),
+                  }
+                : undefined,
             );
             sumber = dibuat.sumber;
             s.sumberAktif = sumber;
@@ -1221,18 +1291,21 @@ export class PengelolaLive {
           s.dasarHitung = tambahKumulatif(s.dasarHitung, s.hitungMesin);
           s.hitungMesin = { masuk: {}, keluar: {} };
           s.dasarSambung = sumber.info.sambungUlang;
-          await this.prosesFrame(
-            s,
-            sumber,
-            detektor,
-            jpeg,
-            mesin,
-            pelacak,
-            konfig !== null,
-            penyambung,
-            lapis,
-            statusKotak,
-          );
+          // `detektor` null hanya pada sesi video saja: tunggu sumber berakhir (tanpa frame, tanpa pengukuran FPS).
+          if (detektor)
+            await this.prosesFrame(
+              s,
+              sumber,
+              detektor,
+              jpeg,
+              mesin,
+              pelacak,
+              konfig !== null,
+              penyambung,
+              lapis,
+              statusKotak,
+            );
+          else for await (const _ of sumber.bingkai()) if (s.dihentikan) break;
           // Berkas selesai dibaca (klip uji) = ulang dari awal; selain itu dianggap terputus.
           tuntas = s.sumber === 'rekaman' && sumber.info.status === 'selesai';
         } catch (e) {
@@ -1644,6 +1717,12 @@ export class PengelolaLive {
       } catch {
         /* klien sudah putus */
       }
+    }
+    // Video saja: tidak ada frame deteksi yang menandai "berjalan"; init video yang diterima menandainya.
+    if (s.tanpaDeteksi && s.keadaan !== 'berjalan') {
+      s.percobaan = 0;
+      s.beruntun403 = 0;
+      this.setKeadaan(s, 'berjalan');
     }
   }
 

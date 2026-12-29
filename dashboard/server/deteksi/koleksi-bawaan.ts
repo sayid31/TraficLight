@@ -54,7 +54,11 @@ type G = typeof globalThis & {
   __koleksiLive?: KoleksiLive | null;
   __kolamDetektor?: KolamDetektor | null;
   __pantauOtomatis?: PantauOtomatis | null;
-  __pengelolaLive?: { aktif: { kameraId: string } | null; namaAktif: string | null } | null;
+  __pengelolaLive?: {
+    aktif: { kameraId: string } | null;
+    namaAktif: string | null;
+    tanpaDeteksi?: boolean;
+  } | null;
 };
 const g = globalThis as G;
 
@@ -116,8 +120,13 @@ export function buatDepKoleksi(): DepKoleksi {
     liveSatuAktif() {
       const a = liveSatuAktif();
       if (!a) return null;
-      return { kameraId: a.kameraId, nama: g.__pengelolaLive?.namaAktif ?? null };
+      return {
+        kameraId: a.kameraId,
+        nama: g.__pengelolaLive?.namaAktif ?? null,
+        tanpaDeteksi: g.__pengelolaLive?.tanpaDeteksi === true,
+      };
     },
+    pengelolaSatu: () => (g.__pengelolaLive as unknown as PengelolaLive | null | undefined) ?? null,
     konfig: konfigKoleksi,
     async paksaBersihkan(simpangId) {
       await kolam.tutupPaksa();
