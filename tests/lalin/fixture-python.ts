@@ -1,5 +1,5 @@
 /**
- * Pembantu tes: memuat fixture Python dari `dashboard/storage/fixture/` (dibuat `tools/python/buat_fixture.py`,
+ * Pembantu tes: memuat fixture Python dari `storage/fixture/` (dibuat `tools/python/buat_fixture.py`,
  * di-ignore git). Bila folder/berkas tidak ada, `fixtureTersedia` = false dan tes tingkat 1 dilewati.
  */
 import { existsSync, readFileSync } from 'node:fs';

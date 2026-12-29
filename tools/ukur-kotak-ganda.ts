@@ -11,7 +11,7 @@
  *   (d) ID berganti: track baru lahir di dalam zona (bukan frame pertama), umur pendek, dan kandidat sambung.
  * Dibandingkan dedup MATI vs NYALA (`server/lalin/dedup.ts`). Ini bukti TIDAK LANGSUNG (tanpa hitungan manual).
  *
- * Pemakaian: bun run --cwd "<jalur>\dashboard" tools/ukur-kotak-ganda.ts
+ * Pemakaian: bun run tools/ukur-kotak-ganda.ts
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';

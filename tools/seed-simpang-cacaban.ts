@@ -1,6 +1,6 @@
 /**
  * Seed idempoten simpang "Cacaban Magelang" (4 kaki dari kamera ATCS). Hanya menambah kaki yang kameranya ada di daftar
- * CCTV; tidak membaca atau mencetak alamat. Jalankan dari folder dashboard: `bun tools/seed-simpang-cacaban.ts`
+ * CCTV; tidak membaca atau mencetak alamat. Jalankan dari akar repo: `bun tools/seed-simpang-cacaban.ts`
  * (memakai DATABASE_FILE; hentikan server dev dulu bila DB dipakai bersama).
  */
 import { layananCctv } from '../server/cctv/layanan';

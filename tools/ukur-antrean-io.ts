@@ -7,7 +7,7 @@
  * `riset/asset/config.json` tidak punya garis masuk; untuk uji ini dipakai garis masuk SINTETIS di tepi atas zona
  * "antrean timur" (kendaraan datang dari atas). Ini bukti TIDAK LANGSUNG (tanpa hitungan manual), bukan akurasi.
  *
- * Pemakaian: bun run --cwd "<jalur>\dashboard" tools/ukur-antrean-io.ts
+ * Pemakaian: bun run tools/ukur-antrean-io.ts
  * Keluaran ringkas di konsol + `storage/kesetaraan/antrean-io-1des.json (baru vs sebelum: tanpa masuk lewat sisi/lahir dekat tepi)`.
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';

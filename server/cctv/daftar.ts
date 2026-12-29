@@ -1,6 +1,6 @@
 /**
  * Daftar kamera CCTV sisi server. Sumber: `storage/cctv-pilihan.json` (hasil `tools/pilih-cctv.ts`: id, lokasi,
- * nama) dan `urlcctv.csv` (alamat; env `CCTV_CSV` menimpa jalur bawaan `../urlcctv.csv` dari folder dashboard).
+ * nama) dan `urlcctv.csv` (alamat; env `CCTV_CSV` menimpa jalur bawaan `urlcctv.csv` di akar repo).
  * Dengan opsi `db` (bawaan sejak kamera pindah ke tabel `cctv`), DB adalah sumber tunggal dan berkas hanya bahan impor.
  * Alamat hanya keluar lewat `urlUntuk` (dipakai modul server lain), TIDAK pernah masuk ke bentuk publik.
  * Id dicari di daftar pilihan; klien tidak pernah mengirim alamat.

@@ -7,7 +7,7 @@ import { applyRateLimitSettings } from '../settings';
 import { appApi } from './app';
 import { versionApi } from './version';
 
-// Fitur yang DIMATIKAN di produk ini (kodenya tetap ada, hanya tidak didaftarkan; lihat dashboard/README.md):
+// Fitur yang DIMATIKAN di produk ini (kodenya tetap ada, hanya tidak didaftarkan; lihat README.md):
 // apiKeyPlugin + rollup, demoRestrictPlugin, mcpPlugin, adminApi, analyticsApi, auditApi, apiKeysUsageApi,
 // apiKeysApi, sessionsApi, fileHealthApi, logsApi, settingsApi, settingsOpsApi, opsApi, meApiKeysApi, meApi,
 // demoApi, storageFilesApi, postsApi, openapiApi, dan scheduler retensi/rollup/pembersihan demo.

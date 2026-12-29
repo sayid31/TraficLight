@@ -1,5 +1,5 @@
 // SPIKE 2c: harness ukur. Pemakaian (dari root repo, perintah polos):
-//   bun run --cwd <...>\dashboard\tools\spike-onnx ukur.ts --skenario bun --H 576 --intra 8 --label bun-576-i8
+//   bun tools\spike-onnx\ukur.ts --skenario bun --H 576 --intra 8 --label bun-576-i8
 // Opsi: --skenario bun|node  --H 448|576  --intra N  --inter N  --mode sequential|parallel  --opt all|basic|...
 //       --frames 600  --durasi <detik> (uji stabilitas: putar ulang)  --inflight 2  --label nama
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';

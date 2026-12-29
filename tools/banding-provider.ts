@@ -6,7 +6,7 @@
  * masuk sintetis; dilewati dengan catatan bila gagal). Toleransi hanya catatan usulan, bukan lulus/gagal keras.
  *
  * Pemakaian (HANYA Bun Windows; DirectML tidak ada di WSL/Linux; butuh FFMPEG_PATH atau ffmpeg di PATH):
- *   bun run --cwd "<jalur>\dashboard" tools/banding-provider.ts [--klip <mp4>] [--model <onnx>] [--maks-frame N]
+ *   bun run tools/banding-provider.ts [--klip <mp4>] [--model <onnx>] [--maks-frame N]
  *     [--vid-stride N | --stride N] [--intra N] [--keluar <berkas.json>] [--tanpa-hitungan]
  * Bawaan: klip `riset/asset/clip_60s.mp4`, model aktif dashboard, stride 3, keluaran `storage/banding-provider-<waktu>.json`.
  * Bila dml ternyata jatuh ke cpu (mis. bukan Windows, DirectML.dll hilang), alat berhenti dengan pesan jelas.

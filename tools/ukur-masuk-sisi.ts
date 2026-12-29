@@ -10,7 +10,7 @@
  * terhadap hitungan manual. Tanpa GT: angka pembanding, BUKAN akurasi.
  *
  * Pemakaian:
- *   bun run --cwd "<jalur>\dashboard" tools/ukur-masuk-sisi.ts --klip ..\riset\asset\clip_60s.mp4
+ *   bun run tools/ukur-masuk-sisi.ts --klip riset\asset\clip_60s.mp4
  *     [--nama <klip di GT>] [--gt <ground_truth.csv>] [--kamera klip-uji] [--db storage/app.db]
  *     [--penanda <konfig.json> | --config-asset [--garis-masuk-sintetis]] [--latar <png>]
  *     [--model <onnx>] [--stride N] [--intra N] [--out tools/hasil/masuk-sisi]

@@ -4,13 +4,13 @@
  *
  *   1. Kesetaraan kotak vs Python `.pt` (Ultralytics, NMS bawaan) pada 20 frame mentah fixture
  *      (`storage/fixture/frame_XXXX.rgb`). Acuan dibuat dulu:
- *        .venv\Scripts\python.exe -I -B dashboard\tools\python\kesetaraan_3e.py bingkai --keluar dashboard\storage\kesetaraan\bingkai_pt.json
+ *        .venv\Scripts\python.exe -I -B tools\python\kesetaraan_3e.py bingkai --keluar storage\kesetaraan\bingkai_pt.json
  *      Ukuran: % kotak Python yang punya pasangan TS berkelas sama dengan IoU >= 0,9 (dan >= 0,5).
  *   2. Kecepatan di worker thread (`pekerja-ort.ts`, sama dengan dashboard): kedua model diukur BERURUTAN pada
  *      frame fixture yang sama (pemanasan lalu N frame), waktu pra/infer/pasca dari worker + pulang-pergi.
  * Ini kesetaraan TS vs Python dan kecepatan, BUKAN akurasi. Angka kecepatan berderau bila proses lain berjalan.
  *
- * Pemakaian: bun run --cwd "<jalur>\dashboard" tools/banding-kepala.ts [--intra 8] [--ulangan 3] [--H 448]
+ * Pemakaian: bun run tools/banding-kepala.ts [--intra 8] [--ulangan 3] [--H 448]
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';

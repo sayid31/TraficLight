@@ -8,7 +8,7 @@
  *          lacak=..ms siar=..ms tile=..ms jpeg=..ms dibuang=sumber/kolam provider=.. anggaran=..
  *          selang<10ms=.. selang>500ms=.. selangMax=..ms selangMed=..ms gelombang=n(rata ..,maks ..)
  *          tungguFrame=..ms(p95 ..) tidur=..ms putaran=..ms(p95 ..) semuaDeteksi=..ms kirim=..ms
- *          rttWorker=..ms umurFrame=..ms(p95 ..)      (kolom Tahap 0b, lihat dashboard/README.md)
+ *          rttWorker=..ms umurFrame=..ms(p95 ..)      (kolom Tahap 0b, lihat README.md)
  *   [ukur] global lagLoop=..ms(maks ..) cpu=..% (inti ..%) kameraBersesi=..
  * Logika (jendela, p95, format) murni dan diuji tanpa YOLO/Worker (`tests/deteksi/ukur.test.ts`).
  */

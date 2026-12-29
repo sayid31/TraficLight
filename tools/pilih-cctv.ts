@@ -9,7 +9,7 @@
 //   akhir; tanpa duplikat. Tanpa --n, n = 0 (tidak mengacak/menambah kamera lain). Berkas --out harus ada dan valid,
 //   bila tidak: galat dan berkas TIDAK ditimpa. Penulisan atomik (tulis berkas sementara, lalu rename).
 //   Tanpa --gabung, tool menimpa seluruh berkas --out (perilaku bawaan).
-// Jalur CSV bawaan: env DETEKSI_DAFTAR_CCTV, lalu ../urlcctv.csv (root proyek).
+// Jalur CSV bawaan: env DETEKSI_DAFTAR_CCTV, lalu urlcctv.csv di akar repo.
 // Hanya mengunduh berkas TEKS daftar putar .m3u8 (1 GET per kamera, batas waktu dan ukuran). Tidak membuka segmen video.
 // URL tidak pernah ditulis ke hasil, log, atau galat: yang dicatat hanya `id`.
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
@@ -500,7 +500,7 @@ function argumen(nama: string, bawaan: string): string {
 }
 
 if (import.meta.main) {
-  const akar = resolve(import.meta.dir, '../..');
+  const akar = resolve(import.meta.dir, '..');
   const jalurCsv = resolve(
     argumen('csv', process.env.DETEKSI_DAFTAR_CCTV?.trim() || resolve(akar, 'urlcctv.csv')),
   );
