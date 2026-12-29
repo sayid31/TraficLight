@@ -3,6 +3,7 @@ import {
   Badge,
   Button,
   Group,
+  Loader,
   Paper,
   PasswordInput,
   Stack,
@@ -10,29 +11,35 @@ import {
   Text,
   TextInput,
   Title,
+  Tooltip,
 } from '@mantine/core';
 import { modals } from '@mantine/modals';
 import { notifications } from '@mantine/notifications';
 import { useCallback, useEffect, useState } from 'react';
 import {
   apiTambahan,
+  type BadanUbahKamera,
   badanTambah,
+  badanUbah,
   formTambahKosong,
+  type IsiFormUbah,
   type KameraTambahan,
   teksGalat,
   teksHasilUji,
 } from '~/lib/simpang/api';
 
 /**
- * Form + daftar CCTV tambahan (khusus super-admin). Alamat hanya hidup di state lokal komponen ini: dikirim
- * sekali saat Uji/Simpan, dikosongkan sesudah simpan, tidak dicatat ke konsol/URL/penyimpanan browser, dan
- * tidak pernah ditampilkan ulang (server pun tidak mengembalikannya).
+ * Form tambah + daftar SEMUA kamera CCTV (khusus super-admin). Alamat hanya hidup di state lokal komponen ini:
+ * dikirim sekali saat Uji/Simpan, dikosongkan sesudah simpan, tidak dicatat ke konsol/URL/penyimpanan browser, dan
+ * tidak pernah ditampilkan ulang (server pun tidak mengembalikannya). Nilai Referer otomatis juga tidak pernah
+ * dikirim server; hanya lencana "Referer otomatis aktif".
  */
 export function KelolaCctvTambahan({ onBerubah }: { onBerubah: () => void }) {
   const [daftar, setDaftar] = useState<KameraTambahan[] | null>(null);
   const [galat, setGalat] = useState<string | null>(null);
   const [form, setForm] = useState(formTambahKosong);
   const [hasilUji, setHasilUji] = useState<string | null>(null);
+  const [otomatis, setOtomatis] = useState(false);
   const [galatForm, setGalatForm] = useState<string | null>(null);
   const [sibuk, setSibuk] = useState<string | null>(null);
 
@@ -64,8 +71,9 @@ export function KelolaCctvTambahan({ onBerubah }: { onBerubah: () => void }) {
     setGalatForm(null);
     setSibuk('uji');
     try {
-      const { hasil } = await apiTambahan.ujiBaru(form.url.trim());
+      const { hasil } = await apiTambahan.ujiBaru(form.url.trim(), form.referer?.trim());
       setHasilUji(teksHasilUji(hasil));
+      setOtomatis(hasil.hidup && hasil.refererOtomatis === true);
     } catch (e) {
       setGalatForm(teksGalat(e));
     } finally {
@@ -77,9 +85,10 @@ export function KelolaCctvTambahan({ onBerubah }: { onBerubah: () => void }) {
     setGalatForm(null);
     setSibuk('simpan');
     try {
-      await apiTambahan.tambah(badanTambah(form));
+      await apiTambahan.tambah(badanTambah(form, otomatis));
       setForm(formTambahKosong());
       setHasilUji(null);
+      setOtomatis(false);
       notifications.show({ color: 'green', title: 'CCTV ditambahkan', message: 'Tersimpan.' });
       await muat();
       onBerubah();
@@ -100,22 +109,25 @@ export function KelolaCctvTambahan({ onBerubah }: { onBerubah: () => void }) {
       });
     });
 
-  const ubah = (k: KameraTambahan, b: { nama?: string; lokasi?: string; aktif?: boolean }) =>
+  const ubahAktif = (k: KameraTambahan, aktif: boolean) =>
     jalankan(`ubah-${k.id}`, async () => {
-      await apiTambahan.ubah(k.id, b);
+      await apiTambahan.ubah(k.id, { aktif });
       await muat();
       onBerubah();
     });
 
-  const bukaUbahNama = (k: KameraTambahan) => {
+  const bukaEdit = (k: KameraTambahan) => {
     modals.open({
-      title: 'Ubah CCTV tambahan',
+      title: 'Edit CCTV',
       children: (
         <FormUbah
-          awal={{ nama: k.nama, lokasi: k.lokasi }}
-          onSimpan={(v) => {
+          kamera={k}
+          onSimpan={async (b) => {
+            await apiTambahan.ubah(k.id, b);
             modals.closeAll();
-            void ubah(k, v);
+            notifications.show({ color: 'green', title: k.nama, message: 'Perubahan tersimpan.' });
+            await muat();
+            onBerubah();
           }}
         />
       ),
@@ -124,9 +136,13 @@ export function KelolaCctvTambahan({ onBerubah }: { onBerubah: () => void }) {
 
   const hapus = (k: KameraTambahan) =>
     modals.openConfirmModal({
-      title: 'Hapus CCTV tambahan?',
+      title: 'Hapus CCTV?',
       children: (
-        <Text size="sm">Kamera "{k.nama}" akan dihapus. Tindakan ini tidak bisa dibatalkan.</Text>
+        <Text size="sm">
+          Kamera "{k.nama}" akan dihapus permanen dari daftar. Tindakan ini tidak bisa dibatalkan.
+          {k.simpang &&
+            ` Kamera ini dipakai simpang "${k.simpang.nama}"; server akan menolak sampai dilepas dari simpang.`}
+        </Text>
       ),
       labels: { confirm: 'Hapus', cancel: 'Batal' },
       confirmProps: { color: 'red' },
@@ -162,10 +178,24 @@ export function KelolaCctvTambahan({ onBerubah }: { onBerubah: () => void }) {
               onChange={(e) => {
                 setForm({ ...form, url: e.currentTarget.value });
                 setHasilUji(null);
+                setOtomatis(false);
               }}
               autoComplete="new-password"
               inputMode="url"
               name="alamat-stream"
+            />
+            <TextInput
+              label="Situs asal (Referer), opsional"
+              description="Isi bila kamera menolak (403). Kosongkan: server mencoba sendiri saat Uji."
+              placeholder="https://situs-resmi-kamera.example"
+              value={form.referer ?? ''}
+              onChange={(e) => {
+                setForm({ ...form, referer: e.currentTarget.value });
+                setHasilUji(null);
+                setOtomatis(false);
+              }}
+              inputMode="url"
+              maxLength={300}
             />
             <TextInput
               label="Lokasi (opsional)"
@@ -201,57 +231,86 @@ export function KelolaCctvTambahan({ onBerubah }: { onBerubah: () => void }) {
         </form>
       </Paper>
 
-      <Title order={5}>CCTV tambahan</Title>
+      <Title order={5}>Semua kamera</Title>
       {galat && <Alert color="red">{galat}</Alert>}
+      {!daftar && !galat && (
+        <Group gap="xs">
+          <Loader size="sm" />
+          <Text size="sm">Memuat daftar kamera...</Text>
+        </Group>
+      )}
       {daftar?.length === 0 && (
         <Text size="sm" c="dimmed">
-          Belum ada CCTV tambahan.
+          Belum ada kamera. Tambahkan lewat form di atas dengan menempel alamat HLS.
         </Text>
       )}
       {daftar?.map((k) => (
         <Paper key={k.id} withBorder p="sm" radius="md">
           <Stack gap="xs">
-            <Group justify="space-between" wrap="nowrap" gap="xs">
+            <Group justify="space-between" wrap="nowrap" gap="xs" align="flex-start">
               <Stack gap={0} style={{ minWidth: 0, flex: 1 }}>
-                <Text fw={600} truncate>
-                  {k.nama}
-                </Text>
-                <Text size="xs" c="dimmed" truncate>
-                  {k.lokasi || '-'}
-                </Text>
+                <Tooltip label={k.nama} multiline maw={320} openDelay={300}>
+                  <Text fw={600} truncate>
+                    {k.nama}
+                  </Text>
+                </Tooltip>
+                <Tooltip label={k.lokasi || '-'} multiline maw={320} openDelay={300}>
+                  <Text size="xs" c="dimmed" truncate>
+                    {k.lokasi || '-'}
+                  </Text>
+                </Tooltip>
               </Stack>
-              <Badge color={k.aktif ? 'green' : 'gray'} variant="light">
+              <Badge color={k.aktif ? 'green' : 'gray'} variant="light" style={{ flexShrink: 0 }}>
                 {k.aktif ? 'Aktif' : 'Nonaktif'}
               </Badge>
+            </Group>
+            <Group gap={4} wrap="wrap">
+              {k.simpang && (
+                <Badge variant="outline" size="sm">
+                  Simpang: {k.simpang.nama}
+                </Badge>
+              )}
+              {k.adaReferer && !k.refererOtomatis && (
+                <Badge variant="light" color="blue" size="sm">
+                  Referer tersimpan
+                </Badge>
+              )}
+              {k.refererOtomatis && (
+                <Badge variant="light" color="teal" size="sm">
+                  Referer otomatis aktif
+                </Badge>
+              )}
             </Group>
             <Group gap="xs" wrap="wrap">
               <Switch
                 label="Aktif"
                 checked={k.aktif}
                 disabled={sibuk !== null}
-                onChange={(e) => void ubah(k, { aktif: e.currentTarget.checked })}
+                onChange={(e) => void ubahAktif(k, e.currentTarget.checked)}
               />
               <Button
                 size="xs"
                 variant="light"
-                onClick={() => void ujiUlang(k)}
+                onClick={() => bukaEdit(k)}
                 disabled={sibuk !== null}
               >
-                Uji ulang
+                Edit
               </Button>
               <Button
                 size="xs"
                 variant="light"
-                onClick={() => bukaUbahNama(k)}
-                disabled={sibuk !== null}
+                onClick={() => void ujiUlang(k)}
+                loading={sibuk === `uji-${k.id}`}
+                disabled={sibuk !== null || !k.adaAlamat}
               >
-                Ubah
+                Uji alamat
               </Button>
               <Button
                 size="xs"
                 variant="light"
                 color="red"
                 onClick={() => hapus(k)}
+                loading={sibuk === `hapus-${k.id}`}
                 disabled={sibuk !== null}
               >
                 Hapus
@@ -264,32 +323,108 @@ export function KelolaCctvTambahan({ onBerubah }: { onBerubah: () => void }) {
   );
 }
 
+/** Form Edit: alamat dan Referer selalu kosong (server tidak mengembalikannya); hanya yang diisi/diubah dikirim. */
 function FormUbah({
-  awal,
+  kamera,
   onSimpan,
 }: {
-  awal: { nama: string; lokasi: string };
-  onSimpan: (v: { nama: string; lokasi: string }) => void;
+  kamera: KameraTambahan;
+  onSimpan: (b: BadanUbahKamera) => Promise<void>;
 }) {
-  const [v, setV] = useState(awal);
+  const [v, setV] = useState<IsiFormUbah>({
+    nama: kamera.nama,
+    lokasi: kamera.lokasi,
+    aktif: kamera.aktif,
+    url: '',
+    referer: '',
+    hapusReferer: false,
+  });
+  const [sibuk, setSibuk] = useState(false);
+  const [galat, setGalat] = useState<string | null>(null);
+  const badan = badanUbah(kamera, v);
+  const adaPerubahan = Object.keys(badan).length > 0;
+
+  const simpan = async () => {
+    setSibuk(true);
+    setGalat(null);
+    try {
+      await onSimpan(badan);
+    } catch (e) {
+      setGalat(teksGalat(e));
+      setSibuk(false);
+    }
+  };
+
   return (
-    <Stack gap="sm">
-      <TextInput
-        label="Nama"
-        value={v.nama}
-        onChange={(e) => setV({ ...v, nama: e.currentTarget.value })}
-      />
-      <TextInput
-        label="Lokasi"
-        value={v.lokasi}
-        onChange={(e) => setV({ ...v, lokasi: e.currentTarget.value })}
-      />
-      <Button
-        onClick={() => onSimpan({ nama: v.nama.trim(), lokasi: v.lokasi.trim() })}
-        disabled={!v.nama.trim()}
-      >
-        Simpan
-      </Button>
-    </Stack>
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (v.nama.trim() && adaPerubahan && !sibuk) void simpan();
+      }}
+    >
+      <Stack gap="sm">
+        <TextInput
+          label="Nama"
+          value={v.nama}
+          maxLength={120}
+          onChange={(e) => setV({ ...v, nama: e.currentTarget.value })}
+        />
+        <TextInput
+          label="Lokasi"
+          value={v.lokasi}
+          maxLength={120}
+          onChange={(e) => setV({ ...v, lokasi: e.currentTarget.value })}
+        />
+        <PasswordInput
+          label="Alamat HLS (.m3u8)"
+          description={
+            kamera.adaAlamat ? 'Tersimpan; isi untuk mengganti.' : 'Belum ada alamat; isi alamat.'
+          }
+          value={v.url}
+          onChange={(e) => setV({ ...v, url: e.currentTarget.value })}
+          autoComplete="new-password"
+          inputMode="url"
+          name="alamat-stream-ubah"
+        />
+        <TextInput
+          label="Situs asal (Referer)"
+          description={
+            kamera.refererOtomatis
+              ? 'Referer otomatis aktif. Isi untuk menggantinya dengan isian sendiri.'
+              : kamera.adaReferer
+                ? 'Tersimpan; isi untuk mengganti.'
+                : 'Isi bila kamera menolak (403).'
+          }
+          placeholder="(tidak diubah)"
+          value={v.referer}
+          disabled={v.hapusReferer}
+          onChange={(e) => setV({ ...v, referer: e.currentTarget.value })}
+          inputMode="url"
+          maxLength={300}
+        />
+        {kamera.adaReferer && (
+          <Switch
+            label="Hapus Referer"
+            checked={v.hapusReferer}
+            disabled={v.referer.trim() !== ''}
+            onChange={(e) => setV({ ...v, hapusReferer: e.currentTarget.checked })}
+          />
+        )}
+        <Switch
+          label="Aktif"
+          checked={v.aktif}
+          onChange={(e) => setV({ ...v, aktif: e.currentTarget.checked })}
+        />
+        {galat && <Alert color="red">{galat}</Alert>}
+        <Button
+          type="submit"
+          loading={sibuk}
+          disabled={!v.nama.trim() || !adaPerubahan}
+          title={adaPerubahan ? undefined : 'Belum ada perubahan'}
+        >
+          Simpan perubahan
+        </Button>
+      </Stack>
+    </form>
   );
 }
