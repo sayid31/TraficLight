@@ -14,7 +14,7 @@
 // URL tidak pernah ditulis ke hasil, log, atau galat: yang dicatat hanya `id`.
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
-import { headerFetch } from '../server/cctv/header-sumber';
+import { type HeaderSumber, headerFetch, headerKeFetch } from '../server/cctv/header-sumber';
 
 export interface BarisCctv {
   kelompok: string;
@@ -233,11 +233,19 @@ export interface HasilPeriksa {
   alasan: AlasanMati | null;
   kodeHttp: number | null;
   fakta: FaktaDaftarPutar | null;
+  /** Dijawab 403 tanpa Referer lalu dicoba sekali lagi dengan Referer/Origin = origin alamat itu. */
+  cobaReferer?: boolean;
+  /** Origin yang membuat percobaan ulang berhasil (RAHASIA: jangan dicatat atau dikirim ke klien). */
+  refererOtomatis?: string;
 }
 
 export interface OpsiPeriksa {
   /** Id kamera: header Referer/Origin per sumber. */
   kameraId?: string;
+  /** Header eksplisit (mis. dari form yang belum tersimpan); menggantikan header menurut `kameraId`. */
+  header?: HeaderSumber;
+  /** Bawaan true: 403 tanpa Referer diulang sekali dengan Referer/Origin = origin alamat itu. */
+  cobaReferer?: boolean;
   fetchFn?: typeof fetch;
   timeoutMs?: number;
   maksByte?: number;
@@ -293,26 +301,49 @@ export async function periksaDaftarPutar(url: string, o: OpsiPeriksa = {}): Prom
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), o.timeoutMs ?? 8000);
   try {
-    const res = await f(url, {
-      signal: ctl.signal,
-      headers: {
-        'user-agent': 'pemeriksa-cctv/1.0',
-        accept: 'application/vnd.apple.mpegurl,*/*',
-        ...headerFetch(o.kameraId),
-      },
-    });
+    const ambil = (h: Record<string, string>) =>
+      f(url, {
+        signal: ctl.signal,
+        headers: {
+          'user-agent': 'pemeriksa-cctv/1.0',
+          accept: 'application/vnd.apple.mpegurl,*/*',
+          ...h,
+        },
+      });
+    let header = o.header ? headerKeFetch(o.header) : headerFetch(o.kameraId);
+    let res = await ambil(header);
+    let cobaReferer = false;
+    let refererOtomatis: string | undefined;
+    if (res.status === 403 && o.cobaReferer !== false && !header.referer && !header.origin) {
+      await res.body?.cancel().catch(() => {});
+      const asal = new URL(url).origin;
+      header = { ...header, referer: asal, origin: asal };
+      cobaReferer = true;
+      res = await ambil(header);
+      if (res.status < 400) refererOtomatis = asal;
+    }
+    const tambahan = cobaReferer
+      ? { cobaReferer, ...(refererOtomatis ? { refererOtomatis } : {}) }
+      : {};
     if (res.status >= 400) {
       return {
         hidup: false,
         alasan: alasanDariKodeHttp(res.status),
         kodeHttp: res.status,
         fakta: null,
+        ...tambahan,
       };
     }
     const fakta = parseDaftarPutar(await bacaTeksTerbatas(res, o.maksByte ?? 256 * 1024));
     if (fakta.jenis === 'rusak')
-      return { hidup: false, alasan: 'bukan-daftar-putar', kodeHttp: res.status, fakta: null };
-    return { hidup: true, alasan: null, kodeHttp: res.status, fakta };
+      return {
+        hidup: false,
+        alasan: 'bukan-daftar-putar',
+        kodeHttp: res.status,
+        fakta: null,
+        ...(cobaReferer ? { cobaReferer } : {}),
+      };
+    return { hidup: true, alasan: null, kodeHttp: res.status, fakta, ...tambahan };
   } catch (e) {
     const abort = ctl.signal.aborted || (e instanceof Error && e.name === 'AbortError');
     return {

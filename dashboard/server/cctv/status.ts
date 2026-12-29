@@ -14,6 +14,8 @@ export const MASA_BASI_HIDUP_MS = 5 * 60_000;
 export const JEDA_MIN_MANUAL_MS = 5_000;
 export const MAKS_PARALEL = 2;
 export const TIMEOUT_PERIKSA_MS = 8_000;
+/** Percobaan ulang otomatis untuk 403 (Referer/Origin dari alamat sendiri): paling banyak sekali per kamera per jeda ini. */
+export const JEDA_COBA_403_MS = 30 * 60_000;
 
 /** Jeda sebelum pemeriksaan ulang setelah `gagal` kegagalan beruntun: 30 dtk, 60, 120, 240, 480, lalu 600 (10 menit). */
 export function jedaBackoff(gagal: number): number {
@@ -42,7 +44,12 @@ interface Rekam extends KeadaanStatus {
 export interface OpsiStatus {
   urlUntuk: (id: string) => string | null;
   /** `id` dikirim sebagai argumen kedua (untuk memilih pemeriksa menurut asal kamera). */
-  periksa?: (url: string, id: string) => Promise<HasilPeriksa>;
+  periksa?: (url: string, id: string, opsi: { cobaReferer: boolean }) => Promise<HasilPeriksa>;
+  /**
+   * Dipanggil sekali bila 403 teratasi dengan Referer/Origin = `origin` alamat kamera (nilai RAHASIA: jangan dicatat).
+   * Penerima menyimpannya ke kamera; galat penerima dicatat generik dan tidak menggagalkan pemeriksaan.
+   */
+  saatRefererOtomatis?: (id: string, origin: string) => void;
   sekarang?: () => number;
   maksParalel?: number;
   /** Log tanpa URL: hanya id dan kategori; `meta` memuat `{ cctvId, alasan, kodeHttp }` untuk status. */
@@ -53,6 +60,8 @@ export class PemantauStatus {
   private readonly o: OpsiStatus;
   private readonly rekam = new Map<string, Rekam>();
   private readonly berjalan = new Map<string, Promise<KeadaanStatus>>();
+  /** epoch ms percobaan ulang 403 terakhir per kamera (maksimal sekali per `JEDA_COBA_403_MS`). */
+  private readonly terakhirCoba403 = new Map<string, number>();
   private aktif = 0;
   private antre: Array<() => void> = [];
 
@@ -77,6 +86,17 @@ export class PemantauStatus {
       };
     const { gagalBeruntun: _g, ...publik } = r;
     return { ...publik };
+  }
+
+  /** Buang rekam dan jeda 403 kamera (setelah kamera diubah atau dihapus); pemeriksaan berikutnya mulai dari awal. */
+  lupakan(id: string): void {
+    this.rekam.delete(id);
+    this.terakhirCoba403.delete(id);
+  }
+
+  private bolehCoba403(id: string): boolean {
+    const t = this.terakhirCoba403.get(id);
+    return t === undefined || this.sekarang() - t >= JEDA_COBA_403_MS;
   }
 
   private perlu(id: string): boolean {
@@ -120,6 +140,19 @@ export class PemantauStatus {
     else this.aktif--;
   }
 
+  private simpanRefererOtomatis(id: string, origin: string): void {
+    try {
+      this.o.saatRefererOtomatis?.(id, origin);
+      this.o.log?.(id, 'Referer terisi otomatis setelah 403', { cctvId: id });
+    } catch (e) {
+      this.o.log?.(
+        id,
+        `gagal menyimpan Referer otomatis (${e instanceof Error ? e.name : 'galat'})`,
+        { cctvId: id },
+      );
+    }
+  }
+
   private async jalankan(id: string): Promise<KeadaanStatus> {
     const r: Rekam = this.rekam.get(id) ?? {
       status: 'belum',
@@ -141,10 +174,19 @@ export class PemantauStatus {
         hasil = { hidup: false, alasan: null, kodeHttp: null, fakta: null };
       } else {
         try {
+          const opsi = { cobaReferer: this.bolehCoba403(id) };
           hasil = await (
             this.o.periksa ??
-            ((u, kid) => periksaDaftarPutar(u, { timeoutMs: TIMEOUT_PERIKSA_MS, kameraId: kid }))
-          )(url, id);
+            ((u, kid, op) =>
+              periksaDaftarPutar(u, {
+                timeoutMs: TIMEOUT_PERIKSA_MS,
+                kameraId: kid,
+                cobaReferer: op.cobaReferer,
+              }))
+          )(url, id, opsi);
+          if (hasil.cobaReferer) this.terakhirCoba403.set(id, this.sekarang());
+          if (hasil.hidup && hasil.refererOtomatis)
+            this.simpanRefererOtomatis(id, hasil.refererOtomatis);
         } catch (e) {
           this.o.log?.(id, `pemeriksaan gagal: ${pesanGalatAman(e, turunanRahasia(url))}`, {
             cctvId: id,

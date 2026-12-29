@@ -277,3 +277,39 @@ export const cctvTambahan = sqliteTable('cctv_tambahan', {
     .$defaultFn(() => new Date())
     .notNull(),
 });
+
+/**
+ * SEMUA kamera CCTV (sumber tunggal; `server/cctv/sumber-db.ts`). `url`, `referer`, `origin`, `user_agent` RAHASIA:
+ * hanya keluar lewat `sumber-db.ts`, TIDAK PERNAH di respons API atau log. `kameraId` di tabel lain hanya rujukan teks
+ * tanpa FK. `asal_impor`: 'csv' | 'pilihan' | 'ui'. `dijaga` = 1 bila alamat dari UI (probe dan ffmpeg berpagar SSRF).
+ * `referer_otomatis` = 1 bila Referer/Origin diisi sendiri oleh server setelah 403.
+ */
+export const cctv = sqliteTable('cctv', {
+  id: text('id').primaryKey(),
+  nama: text('nama').notNull(),
+  lokasi: text('lokasi').notNull().default(''),
+  kelompok: text('kelompok').notNull().default(''),
+  format: text('format').notNull().default(''),
+  keterangan: text('keterangan').notNull().default(''),
+  url: text('url').notNull().default(''),
+  referer: text('referer'),
+  origin: text('origin'),
+  userAgent: text('user_agent'),
+  refererOtomatis: integer('referer_otomatis', { mode: 'boolean' }).notNull().default(false),
+  aktif: integer('aktif', { mode: 'boolean' }).notNull().default(true),
+  asalImpor: text('asal_impor').notNull().default('ui'),
+  dijaga: integer('dijaga', { mode: 'boolean' }).notNull().default(false),
+  dibuatOleh: text('dibuat_oleh'),
+  dibuatPada: integer('dibuat_pada', { mode: 'timestamp_ms' })
+    .$defaultFn(() => new Date())
+    .notNull(),
+  diubahPada: integer('diubah_pada', { mode: 'timestamp_ms' })
+    .$defaultFn(() => new Date())
+    .notNull(),
+});
+
+/** Penanda kecil modul CCTV (mis. `impor_selesai`). */
+export const cctvMeta = sqliteTable('cctv_meta', {
+  kunci: text('kunci').primaryKey(),
+  nilai: text('nilai').notNull(),
+});

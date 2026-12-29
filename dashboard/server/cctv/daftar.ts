@@ -1,11 +1,14 @@
 /**
  * Daftar kamera CCTV sisi server. Sumber: `storage/cctv-pilihan.json` (hasil `tools/pilih-cctv.ts`: id, lokasi,
  * nama) dan `urlcctv.csv` (alamat; env `CCTV_CSV` menimpa jalur bawaan `../urlcctv.csv` dari folder dashboard).
+ * Dengan opsi `db` (bawaan sejak kamera pindah ke tabel `cctv`), DB adalah sumber tunggal dan berkas hanya bahan impor.
  * Alamat hanya keluar lewat `urlUntuk` (dipakai modul server lain), TIDAK pernah masuk ke bentuk publik.
  * Id dicari di daftar pilihan; klien tidak pernah mengirim alamat.
  */
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { keBaris, parseCsv } from '../../tools/pilih-cctv';
+import { logger } from '../logger';
+import type { HeaderSumber } from './header-sumber';
 
 export interface KameraCctv {
   id: string;
@@ -31,23 +34,97 @@ export interface IsiDaftar {
 
 export const ID_CCTV_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$/;
 
+/** Satu baris kamera dari DB (tanpa alamat). `header` hanya untuk modul server (Referer/Origin/User-Agent). */
+export interface BarisSumberDb {
+  id: string;
+  nama: string;
+  lokasi: string;
+  asal: 'berkas' | 'ui';
+  dijaga: boolean;
+  header: HeaderSumber | null;
+}
+
+/** Sumber kamera dari database (`sumber-db.ts`): daftar kamera aktif tanpa alamat + pembaca alamat. */
+export interface SumberDb {
+  kamera(): BarisSumberDb[];
+  url(id: string): string | null;
+}
+
 export interface OpsiDaftar {
   jalurCsv: () => string;
   jalurPilihan: () => string;
   /** Kamera tambahan dari UI; CSV/pilihan menang bila id bentrok. */
   tambahan?: SumberTambahan;
+  /** Bila ada: DB sumber tunggal (cache di memori sampai `invalidasi()`); berkas dan `tambahan` diabaikan. */
+  db?: SumberDb;
 }
 
 export class DaftarCctv {
   private readonly o: OpsiDaftar;
   private cacheCsv: { kunci: string; peta: Map<string, string> } | null = null;
+  private cacheDb: Map<string, BarisSumberDb> | null = null;
+  private readonly pendengar = new Set<(id?: string) => void>();
 
   constructor(opsi: OpsiDaftar) {
     this.o = opsi;
   }
 
+  /** Buang cache DB (panggil setelah kamera ditambah/diubah/dihapus) lalu beri tahu pendengar. */
+  invalidasi(id?: string): void {
+    this.cacheDb = null;
+    for (const fn of [...this.pendengar]) {
+      try {
+        fn(id);
+      } catch (e) {
+        // pendengar yang rusak tidak boleh menggagalkan perubahan kamera; catat hanya jenis galat
+        logger.warn(`cctv: pendengar perubahan gagal (${e instanceof Error ? e.name : 'galat'})`);
+      }
+    }
+  }
+
+  /** Daftarkan pendengar perubahan kamera; mengembalikan fungsi pelepas. */
+  saatBerubah(fn: (id?: string) => void): () => void {
+    this.pendengar.add(fn);
+    return () => this.pendengar.delete(fn);
+  }
+
+  private petaDb(): Map<string, BarisSumberDb> {
+    if (!this.cacheDb && this.o.db) {
+      const peta = new Map<string, BarisSumberDb>();
+      try {
+        for (const r of this.o.db.kamera()) {
+          if (ID_CCTV_RE.test(r.id) && !peta.has(r.id)) peta.set(r.id, r);
+        }
+      } catch {
+        return new Map(); // galat DB: daftar kosong dan jangan simpan di cache agar dicoba lagi
+      }
+      this.cacheDb = peta;
+    }
+    return this.cacheDb ?? new Map();
+  }
+
+  /** Kamera dijaga (alamat dari UI): probe dan ffmpeg berpagar SSRF. Tanpa DB: kamera asal 'ui'. */
+  dijaga(id: string): boolean {
+    if (this.o.db) return this.petaDb().get(id)?.dijaga ?? false;
+    return this.cari(id)?.asal === 'ui';
+  }
+
+  /** Header Referer/Origin/User-Agent kamera dari DB (untuk modul server saja). Tanpa DB atau tak ada: null. */
+  headerDb(id: string): HeaderSumber | null {
+    return this.o.db ? (this.petaDb().get(id)?.header ?? null) : null;
+  }
+
   /** Daftar publik (tanpa alamat). */
   muat(): IsiDaftar {
+    if (this.o.db) {
+      const kamera = [...this.petaDb().values()].map((r) => ({
+        id: r.id,
+        lokasi: r.lokasi.slice(0, 120),
+        nama: r.nama.slice(0, 200),
+        asal: r.asal,
+      }));
+      return { pilihanAda: true, csvAda: true, kamera };
+    }
     const csvAda = existsSync(this.o.jalurCsv());
     const berkas = this.bacaPilihan();
     const kamera = [...(berkas ?? [])];
@@ -74,6 +151,10 @@ export class DaftarCctv {
   urlUntuk(id: string): string | null {
     const k = this.cari(id);
     if (!k) return null;
+    if (this.o.db) {
+      const u = this.o.db.url(id);
+      return u && /^https?:\/\//i.test(u) ? u : null;
+    }
     if (k.asal === 'ui') {
       const u = this.o.tambahan?.url(id) ?? null;
       return u && /^https?:\/\//i.test(u) ? u : null;

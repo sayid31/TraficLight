@@ -16,7 +16,7 @@ import {
   parseDaftarPutar,
   sebabGalatFetch,
 } from '../../tools/pilih-cctv';
-import { headerFetch } from './header-sumber';
+import { type HeaderSumber, headerFetch, headerKeFetch } from './header-sumber';
 
 export type KodeUrl = 'URL_TIDAK_VALID' | 'HOST_DILARANG' | 'TIDAK_HIDUP';
 
@@ -252,11 +252,19 @@ export interface HasilProbe {
   jumlahSegmen: number | null;
   targetDurasiDetik: number | null;
   resolusi: string | null;
+  /** 403 tanpa Referer lalu diulang sekali dengan Referer/Origin = origin alamat itu. */
+  cobaReferer?: boolean;
+  /** Origin yang membuat percobaan ulang berhasil (RAHASIA: jangan dicatat atau dikirim ke klien). */
+  refererOtomatis?: string;
 }
 
 export interface OpsiProbe {
   /** Id kamera: header Referer/Origin per sumber. */
   kameraId?: string;
+  /** Header eksplisit (mis. dari form yang belum tersimpan); menggantikan header menurut `kameraId`. */
+  header?: HeaderSumber;
+  /** Bawaan true: 403 tanpa Referer diulang sekali (hop pertama saja) dengan Referer/Origin = origin alamat itu. */
+  cobaReferer?: boolean;
   fetchFn?: typeof fetch;
   resolver?: Penyelesai;
   timeoutMs?: number;
@@ -316,22 +324,51 @@ export function urlAbsolutDalam(teks: string): string[] {
  * daftar juga diperiksa. TIDAK menyimpan atau mengirim isi; hanya angka/status. Tidak pernah melempar.
  */
 export async function probeDaftarPutar(mentah: unknown, o: OpsiProbe = {}): Promise<HasilProbe> {
+  const info: Pick<HasilProbe, 'cobaReferer' | 'refererOtomatis'> = {};
+  const h = await probeInti(mentah, o, info);
+  // Percobaan ulang hanya dilaporkan bila terjadi; asal Referer otomatis hanya bila hasilnya hidup.
+  if (!info.cobaReferer) return h;
+  return h.hidup ? { ...h, ...info } : { ...h, cobaReferer: true };
+}
+
+async function probeInti(
+  mentah: unknown,
+  o: OpsiProbe,
+  info: Pick<HasilProbe, 'cobaReferer' | 'refererOtomatis'>,
+): Promise<HasilProbe> {
   const f = o.fetchFn ?? fetch;
   const resolver = o.resolver ?? penyelesaiDns;
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), o.timeoutMs ?? TIMEOUT_PROBE_MS);
   try {
     let sah = await periksaHost(mentah, resolver, o.timeoutDnsMs);
-    for (let hop = 0; ; hop++) {
-      const res = await f(sah.url.href, {
+    let header = o.header ? headerKeFetch(o.header) : headerFetch(o.kameraId);
+    const ambil = () =>
+      f(sah.url.href, {
         signal: ctl.signal,
         redirect: 'manual',
         headers: {
           'user-agent': 'pemeriksa-cctv/1.0',
           accept: 'application/vnd.apple.mpegurl,*/*',
-          ...headerFetch(o.kameraId),
+          ...header,
         },
       });
+    for (let hop = 0; ; hop++) {
+      let res = await ambil();
+      if (
+        hop === 0 &&
+        res.status === 403 &&
+        o.cobaReferer !== false &&
+        !header.referer &&
+        !header.origin
+      ) {
+        await res.body?.cancel().catch(() => {});
+        const asal = sah.url.origin;
+        header = { ...header, referer: asal, origin: asal };
+        info.cobaReferer = true;
+        res = await ambil();
+        if (res.status < 400) info.refererOtomatis = asal;
+      }
       if (res.status >= 300 && res.status < 400) {
         const lokasi = res.headers.get('location');
         await res.body?.cancel().catch(() => {});
@@ -381,11 +418,16 @@ export async function periksaDaftarPutarAman(
   o: OpsiProbe = {},
 ): Promise<HasilPeriksa> {
   const h = await probeDaftarPutar(url, o);
+  const coba = {
+    ...(h.cobaReferer ? { cobaReferer: true } : {}),
+    ...(h.refererOtomatis ? { refererOtomatis: h.refererOtomatis } : {}),
+  };
   if (h.hidup && h.jenis)
     return {
       hidup: true,
       alasan: null,
       kodeHttp: h.kodeHttp,
+      ...coba,
       fakta: {
         jenis: h.jenis,
         targetDurasiDetik: h.targetDurasiDetik,
@@ -401,5 +443,5 @@ export async function periksaDaftarPutarAman(
       : k === 200
         ? 'bukan-daftar-putar'
         : (h.sebab ?? 'jaringan');
-  return { hidup: false, alasan, kodeHttp: k, fakta: null };
+  return { hidup: false, alasan, kodeHttp: k, fakta: null, ...coba };
 }
