@@ -63,7 +63,7 @@ Pacing HLS (tahap 0c, BAWAAN AKTIF sejak 16 Des 2026; matikan dengan `DETEKSI_HL
 
 **Video langsung (MSE) di Layar pantau simpang** (tahap 2-4 plan video-mse; bawaan HIDUP sejak tahap 3-4, belum diukur pemilik dengan 4 kamera): semua kamera simpang yang sedang dibuka (hanya simpang yang dibuka yang aktif) bersesi mode mse sampai `DETEKSI_SIMPANG_MSE_MAKS` (bawaan 4, dibatasi `DETEKSI_KAMERA_MAKS`; angka <1 atau tak valid = 4); kamera selebihnya tetap tile JPEG dengan lencana "JPEG". Kaki baru otomatis ikut MSE. `DETEKSI_SIMPANG_VIDEO=rgb` mematikan semuanya (perilaku lama persis); `DETEKSI_VIDEO=jpeg` juga mematikan. `DETEKSI_SIMPANG_MSE_PENONTON` (bawaan 3) membatasi penonton MSE per kamera. Tile yang meminta `mse` hanya dikabulkan bila sesi kameranya mse dan slot ada; selain itu server menjawab `jpeg`. Kegagalan MSE satu kamera (browser tak mendukung, galat pemutar, macet > 8 detik) hanya menurunkan tile itu ke JPEG; kamera lain dan deteksi tidak terganggu. Encode ulang untuk privasi (x264) malas per kamera: ffmpeg C hanya jalan selagi ada penonton video kamera itu dan mati 5 detik setelah yang terakhir pergi; menutup/pindah simpang menutup semua sesi (tanpa ffmpeg yatim). Aliran asli tanpa penutup privasi tidak pernah dikirim ke klien. Ponsel: tile terpilih saja yang dipasang dan memutar; tab/tile tersembunyi dijeda dan saat kembali mulai dari tepi live; unmount menutup MediaSource dan URL. Status super-admin (`GET /api/app/live-simpang`) memuat `statistikVideo` per kamera MSE (`fpsSumber`, `kbpsKlien`, `encodeUlang`, `encodeAktif`, `penontonMse`) dan `kbpsKlienTotal`; dengan `DETEKSI_UKUR=1` baris `[ukur]` kamera MSE ditambah `mseFps`, `mseKbps`, `mseEnkode` (`ya` = encode jalan, `mati` = malas mati, `salin` = tanpa encode ulang) dan baris global `mseKbpsTotal`. Ukur pemilik (4 kamera): CPU ffmpeg dan bun (Task Manager), `kbpsKlien`, `deteksi/s`; turunkan beban lewat `DETEKSI_SIMPANG_MSE_MAKS` atau `DETEKSI_SIMPANG_VIDEO=rgb`. Hanya klip lokal/unit yang dipakai tes; belum diuji dengan CCTV nyata.
 
-Cara pemilik mengukur (Bun Windows, DML), di PowerShell dari folder `dashboard`:
+Cara pemilik mengukur (Bun Windows, DML), di PowerShell dari akar repo:
 
 ```powershell
 $env:DETEKSI_UKUR="1"; $env:DETEKSI_PROVIDER="dml"; bun run dev
@@ -87,7 +87,7 @@ $env:DETEKSI_UKUR="1"; $env:DETEKSI_PROVIDER="dml"; bun run dev
 
 | Env | Bawaan | Arti (sumber) |
 |---|---|---|
-| `BAYANGAN_HIJAU_MIN` / `BAYANGAN_HIJAU_MAKS` | 10 / 60 | hijau minimum/maksimum, detik (`sumo/pembungkus.py` `ParamLampu`) |
+| `BAYANGAN_HIJAU_MIN` / `BAYANGAN_HIJAU_MAKS` | 10 / 60 | hijau minimum/maksimum, detik (`riset/sumo/pembungkus.py` `ParamLampu`) |
 | `BAYANGAN_KUNING` / `BAYANGAN_SEMUA_MERAH` | 3 / 2 | detik (idem) |
 | `BAYANGAN_INTERVAL` | 5 | keputusan tiap sekian detik setelah hijau minimum (idem) |
 | `BAYANGAN_MERAH_MAKS` | 150 | pindah paksa agar tidak ada kaki merah lebih lama (idem) |
@@ -481,7 +481,15 @@ server/
   http-bridge.ts        Node ↔ Fetch Request/Response bridge
   dev.ts  prod.ts       Dev server (Vite middleware) dan Bun.serve produksi
 tests/                  bun:test, mirror struktur server/ (DATABASE_URL_TEST)
+tools/                  Skrip bantu (`*.ts`) dan `tools/python/` (ekspor/verifikasi ONNX)
+public/  storage/       Aset statis; data lokal (`storage/app.db`, tidak masuk git)
+models/                 Bobot `*.pt` (yolo26n, yolo26s, rtdetr-l); tidak masuk git
+latih/                  Panduan dan data latih model (`latih/PANDUAN.md`)
+riset/                  Riset lama (dibekukan): `riset/asset/` (YOLO, Python), `riset/sumo/` (SUMO)
+plan/  laporan/         Plan fitur dan laporan
 ```
+
+Semua perintah dijalankan dari akar repo: `bun run dev`, `bun test ./tests/<berkas>`, `bunx tsc --noEmit -p .`.
 
 ## Cara single-port bekerja
 
@@ -523,11 +531,11 @@ Template ini dipakai sebagai dasar project lain, jadi fitur produk punya satu te
 
 ## Simulasi (`/app/simulasi`)
 
-Halaman untuk menjalankan simulasi lampu lalu lintas di SUMO (folder `sumo/` di root repo) dari browser.
+Halaman untuk menjalankan simulasi lampu lalu lintas di SUMO (folder `riset/sumo/`) dari browser.
 
 - **Peran:** khusus `super-admin` (menu Simulasi tersembunyi untuk peran lain; endpoint menolak dengan 403).
 - **Endpoint** (`/api/app/simulasi`, `server/api/simulasi.ts`): `GET /status`, `GET|POST /skenario`, `PUT|DELETE /skenario/:id`, `POST /rencana`, `POST /jalankan`, `GET /tugas`, `POST /tugas/batal`, `GET /hasil`, `GET|DELETE /hasil/:hid`. Aksi dicatat di audit `simulasi.*`.
-- **Cara kerja:** server memanggil `sumo/simulasi_ui.py` di `.venv` (JSONL progres). Satu simulasi berjalan sekaligus dan saling menolak dengan tugas berat lain (live, banding model, pra-label). Maks 4 algoritma x 5 seed (20 run); pemanasan 10 menit dan ukur 30 menit (60 menit pilihan). Batal atau batas waktu menghentikan proses beserta `sumo.exe`.
+- **Cara kerja:** server memanggil `riset/sumo/simulasi_ui.py` di `.venv` (JSONL progres). Satu simulasi berjalan sekaligus dan saling menolak dengan tugas berat lain (live, banding model, pra-label). Maks 4 algoritma x 5 seed (20 run); pemanasan 10 menit dan ukur 30 menit (60 menit pilihan). Batal atau batas waktu menghentikan proses beserta `sumo.exe`.
 - **Env** (lihat `.env.example`): `SIMULASI_DIR` (bawaan `storage/simulasi`; maks 50 skenario dan 100 hasil) dan `SIMULASI_SUMO_HOME` (diteruskan sebagai `SUMO_HOME`; kosong = pakai env sistem).
 - **Syarat:** SUMO terpasang dan paket `traci` bisa diimpor dari `SUMO_HOME\tools` oleh Python `.venv` (`LATIH_PYTHON`). Tanpa itu halaman menampilkan status SUMO tidak tersedia.
 - **Peringatan:** hasil adalah simulasi dengan arus yang Anda isi; arus jenuh dan bobot PCU masih perkiraan. Bukan kinerja nyata. Tampilan browser/ponsel belum diuji.
@@ -540,7 +548,7 @@ Kartu baris penuh "Pola per jam" di `/app/pantau/:simpangId` (menggantikan place
 - **Zona waktu**: kolom baru `simpang.zona_waktu` (IANA). Migrasi `0007_loving_maestro.sql` hanya `ADD COLUMN` (bawaan `Asia/Jakarta`) lalu mengisi `Asia/Makassar` untuk simpang yang `daerah`-nya memuat "Denpasar". Jam lokal dihitung dengan `Intl.DateTimeFormat`, bukan jam server; UI menampilkan WIB/WITA/WIT. Belum ada UI untuk mengubah zona (ubah lewat DB atau minta fitur).
 - **Aturan data**: sel = (hari lokal, jam lokal, kaki) valid bila >= 30 menit berdata (menit tanpa baris = celah, bukan nol); arus = masuk / menit berdata x 60 (kendaraan/jam), median antarhari; jam berprofil bila >= 2 hari valid; P25-P75 hanya bila >= 5 hari; komposisi tanpa persen bila < 200 kendaraan tercatat. Data per jenis ada sejak ±15 Des 2026, jadi di awal sebagian besar jam kosong (berpola garis, bukan nol).
 - **Migrasi di DB Anda**: otomatis saat `bun run dev` dijalankan ulang (migrasi berjalan saat `server/db` dimuat). Cadangkan `storage/app.db` dulu bila ragu; migrasi hanya menambah satu kolom.
-- **Pratinjau dengan data sintetis** (tanpa menyentuh `storage/app.db`): dari folder `dashboard`, buat DB sementara lalu jalankan server terpisah di port lain.
+- **Pratinjau dengan data sintetis** (tanpa menyentuh `storage/app.db`): dari akar repo, buat DB sementara lalu jalankan server terpisah di port lain.
   1. `bun tools/seed-pola-demo.ts --db "%TEMP%\pola-demo.db"` (menolak jalur `storage/app.db` termasuk lewat symlink/nama lain, dan menolak DB yang berisi data selain data demo; mengisi simpang `demo-pola` dengan 2 kaki dan 7 hari data sintetis).
   2. Server pratinjau (PowerShell): `$env:DATABASE_FILE="$env:TEMP\pola-demo.db"; $env:PORT="3077"; bun run dev`, lalu buka `http://localhost:3077/app/pantau/demo-pola` (butuh login Google seperti biasa dan `BETTER_AUTH_URL` yang cocok dengan alamat itu; bila tidak cocok, pakai tes `bun test tests/pola-komponen-ssr.test.ts`). Jangan memakai port 3005.
   3. Hapus berkas `.db` sementara setelah selesai.

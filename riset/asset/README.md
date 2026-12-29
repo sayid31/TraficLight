@@ -7,9 +7,9 @@ menghitung kendaraan masuk/keluar** dari video persimpangan. Penggabungan dengan
 ## Aturan kerja
 
 Aturan kerja (sesi utama sebagai orkestrator, perubahan dikerjakan oleh worker/subagent), konvensi, dan temuan penting
-ada di `CLAUDE.md` di folder `TraficLight` (induk folder ini). Baca itu sebelum mengubah kode atau dokumen.
+ada di `CLAUDE.md` di akar repo `TraficLight` (dua tingkat di atas folder ini). Baca itu sebelum mengubah kode atau dokumen.
 
-Fitur baru wajib punya plan di `../plan/` (aturan dan template di `../plan/README.md`), ditulis setelah didiskusikan
+Fitur baru wajib punya plan di `../../plan/` (aturan dan template di `../../plan/README.md`), ditulis setelah didiskusikan
 dan sebelum diimplementasikan. Fitur yang tercatat di README ini dibuat sebelum aturan itu berlaku, jadi tidak punya plan.
 
 ## Isi folder
@@ -45,9 +45,9 @@ dan sebelum diimplementasikan. Fitur yang tercatat di README ini dibuat sebelum 
 | `hasil_antrean/` | Uji `run` dengan setelan default baru (yolo26s, conf 0.1, `bytetrack_padat.yaml`, antrean). **Dibuat dengan latar lama (bocor)** |
 | `videoCoba.mp4`, `clip_60s.mp4` | Video uji dan potongan 60 detik pertamanya |
 | `traffic-light-temuan.md` | Rangkuman temuan tentang lampu lalu lintas adaptif (10 Nov 2026), bukan bagian dari kode |
-| `../CLAUDE.md` | Aturan kerja orkestrator/worker, konvensi, dan temuan penting |
-| `../plan/` | Plan fitur baru, satu file per fitur (`<YYYY-MM-DD>-<nama-fitur>.md`). Aturan dan template di `../plan/README.md` |
-| `../_eksperimen/` | Skrip uji sekali pakai dan gambar cek dari sesi sebelumnya (12 Nov 2026). Tidak dipakai kode utama, boleh dihapus |
+| `../../CLAUDE.md` | Aturan kerja orkestrator/worker, konvensi, dan temuan penting |
+| `../../plan/` | Plan fitur baru, satu file per fitur (`<YYYY-MM-DD>-<nama-fitur>.md`). Aturan dan template di `../../plan/README.md` |
+| `../../_eksperimen/` | Skrip uji sekali pakai dan gambar cek dari sesi sebelumnya (12 Nov 2026). Tidak dipakai kode utama, boleh dihapus |
 
 ## Instalasi (sudah diuji, Windows 11, CPU)
 
@@ -62,7 +62,7 @@ python -m venv .venv
 Versi yang terpasang saat diuji: Python 3.14.2, ultralytics 8.4.210, torch 2.15.0+cpu, opencv 5.0.0, numpy 2.5.4,
 PyYAML 6.0.3 (dipakai `alat_data.py` untuk membaca `kelas.yaml`/`pembagian.yaml`; dipasang 12 Nov 2026).
 Saat pertama dijalankan dengan `bytetrack.yaml`, ultralytics memasang paket `lap` secara otomatis.
-Bobot model (`yolo26n.pt`, `yolo26s.pt`) diunduh otomatis ke folder tempat perintah dijalankan.
+Bobot model (`yolo26n.pt`, `yolo26s.pt`) ada di `models/` (akar repo); bawaan `--model` kini `models/yolo26s.pt`.
 
 Perintah di bawah memakai `py` sebagai singkatan dari `.\.venv\Scripts\python.exe` dan dijalankan dari folder `TraficLight`.
 
@@ -71,13 +71,13 @@ Perintah di bawah memakai `py` sebagai singkatan dari `.\.venv\Scripts\python.ex
 ### 1. Tes logika penghitungan dan alat data (sudah diuji 12 Nov 2026: 91 lulus)
 
 ```powershell
-.\.venv\Scripts\python.exe -m pytest asset\tests -q
+.\.venv\Scripts\python.exe -m pytest riset\asset\tests -q
 ```
 
 ### 2. Gambar garis dan zona (BELUM DIUJI, interaktif, jalankan sendiri)
 
 ```powershell
-.\.venv\Scripts\python.exe asset\yolo_traffic.py setup --video asset\videoCoba.mp4 --config asset\config.json
+.\.venv\Scripts\python.exe riset\asset\yolo_traffic.py setup --video riset\asset\videoCoba.mp4 --config riset\asset\config.json
 ```
 
 Di jendela yang muncul:
@@ -92,7 +92,7 @@ panjang antrean zona itu diukur, atau kosongkan. Di config tersimpan sebagai `"g
 ### 2b. Buat gambar latar untuk ukur antrean (sudah diuji)
 
 ```powershell
-.\.venv\Scripts\python.exe asset\yolo_traffic.py background --video asset\videoCoba.mp4 --start 0 --end 874.8 --out asset\latar.png
+.\.venv\Scripts\python.exe riset\asset\yolo_traffic.py background --video riset\asset\videoCoba.mp4 --start 0 --end 874.8 --out riset\asset\latar.png
 ```
 
 Gambar latar = median 120 frame yang tersebar rata di rentang `--start`/`--end`, sehingga kendaraan hilang dan tersisa
@@ -114,9 +114,9 @@ Plan MVP Tugas A langkah 4–5. Pedoman pelabelan: `pedoman_label.md`.
 
 ```powershell
 # Paket latih/validasi: 100 frame + pra-label yolo26s (±2 menit di CPU)
-.\.venv\Scripts\python.exe asset\ekspor_frame.py --mode latih --device cpu --gambar-cek asset\hasil_konfirmasi\cek_ekspor_latih.jpg
+.\.venv\Scripts\python.exe riset\asset\ekspor_frame.py --mode latih --device cpu --gambar-cek riset\asset\hasil_konfirmasi\cek_ekspor_latih.jpg
 # Paket uji: 40 frame tanpa pra-label (±30 detik). --bagian uji wajib ditulis
-.\.venv\Scripts\python.exe asset\ekspor_frame.py --mode uji --bagian uji --gambar-cek asset\hasil_konfirmasi\cek_ekspor_uji.jpg
+.\.venv\Scripts\python.exe riset\asset\ekspor_frame.py --mode uji --bagian uji --gambar-cek riset\asset\hasil_konfirmasi\cek_ekspor_uji.jpg
 ```
 
 Tambahkan `--timpa` untuk mengganti paket lama. Default: `--seed 0`, `--langkah 2` (kandidat tiap 2 detik),
@@ -168,7 +168,7 @@ Langkah pengguna (detail di `pedoman_label.md` bagian 4):
 5. Simpan hasilnya sebagai `dataset\ekspor_cvat\latih_validasi.zip` dan `dataset\ekspor_cvat\uji.zip`.
 6. Bagi paket latih/validasi (paket uji **tidak** diberikan ke perintah ini):
    ```powershell
-   .\.venv\Scripts\python.exe asset\bagi_dataset.py --masukan asset\dataset\ekspor_cvat\latih_validasi.zip --gambar asset\dataset\cvat_latih
+   .\.venv\Scripts\python.exe riset\asset\bagi_dataset.py --masukan riset\asset\dataset\ekspor_cvat\latih_validasi.zip --gambar riset\asset\dataset\cvat_latih
    ```
 
 ### 3. Jalankan deteksi dan penghitungan (sudah diuji dengan `config_kosong.json`, `config_demo.json`, dan `config.json`)
@@ -177,17 +177,17 @@ Uji cepat (klip 1 menit, tanpa video keluaran). Catatan: isi `hasil_uji/` saat i
 lama (yolo26n, conf 0.25, `bytetrack.yaml`) dan dengan video keluaran. Perintah ini dengan default sekarang akan menimpanya.
 
 ```powershell
-.\.venv\Scripts\python.exe asset\yolo_traffic.py run --video asset\clip_60s.mp4 --config asset\config_kosong.json --out asset\hasil_uji --device cpu --vid-stride 3 --no-video
+.\.venv\Scripts\python.exe riset\asset\yolo_traffic.py run --video riset\asset\clip_60s.mp4 --config riset\asset\config_kosong.json --out riset\asset\hasil_uji --device cpu --vid-stride 3 --no-video
 ```
 
 Dengan garis, zona, dan ukur antrean (sudah diuji, hasil di `hasil_antrean/`):
 
 ```powershell
-.\.venv\Scripts\python.exe asset\yolo_traffic.py run --video asset\clip_60s.mp4 --config asset\config.json --background asset\latar.png --out asset\hasil_antrean --device cpu --vid-stride 3
+.\.venv\Scripts\python.exe riset\asset\yolo_traffic.py run --video riset\asset\clip_60s.mp4 --config riset\asset\config.json --background riset\asset\latar.png --out riset\asset\hasil_antrean --device cpu --vid-stride 3
 ```
 
-Default sejak 12 Nov 2026: `--model yolo26s.pt --conf 0.1 --tracker asset\bytetrack_padat.yaml`. Untuk setelan lama:
-`--model yolo26n.pt --conf 0.25 --tracker bytetrack.yaml`.
+Default sejak 12 Nov 2026: `--model models/yolo26s.pt --conf 0.1 --tracker riset\asset\bytetrack_padat.yaml`. Untuk setelan lama:
+`--model models/yolo26n.pt --conf 0.25 --tracker bytetrack.yaml`.
 
 Hasil di folder `--out`:
 - `summary.json`: meta (versi ultralytics, model, parameter), FPS, deteksi per kelas, hitungan masuk/keluar per garis
@@ -205,19 +205,19 @@ datang dari persimpangan juga melintasi garis. Dengan label sekarang mereka terc
 Diagnosis (sudah diuji):
 
 ```powershell
-.\.venv\Scripts\python.exe asset\diagnose_tracks.py --video asset\clip_60s.mp4 --config asset\config.json --model yolo26s.pt --seconds 5 --out asset\hasil_diag\diag.csv
+.\.venv\Scripts\python.exe riset\asset\diagnose_tracks.py --video riset\asset\clip_60s.mp4 --config riset\asset\config.json --model models/yolo26s.pt --seconds 5 --out riset\asset\hasil_diag\diag.csv
 ```
 
 Catatan dari uji 0–5 detik (`hasil_diag/`): pada `--tracker tracktrack.yaml` (default ultralytics 8.4.210) hanya 1 truk
 yang muncul di sekitar garis, jadi tracker itu belum dipakai. imgsz 1280 malah membuat ID motor lebih sering terputus
 dibanding 960.
 
-Default `diagnose_tracks.py`: `--model yolo26s.pt`, `--conf 0.1`, `--tracker` `bytetrack_padat.yaml`, `--imgsz 960`,
+Default `diagnose_tracks.py`: `--model models/yolo26s.pt`, `--conf 0.1`, `--tracker` `bytetrack_padat.yaml`, `--imgsz 960`,
 `--vid-stride 3`, `--device cpu`, `--seconds 5`, `--margin 80` (piksel di sekitar garis), `--out diag.csv`.
 File di `hasil_diag/` dibuat 11 Nov 2026; nama filenya menunjukkan setelan yang dipakai saat itu.
 
 Argumen penting `run`:
-- `--model` (default `yolo26s.pt`), `--conf` (default 0.1), `--tracker` (default `bytetrack_padat.yaml` di folder ini;
+- `--model` (default `models/yolo26s.pt`), `--conf` (default 0.1), `--tracker` (default `bytetrack_padat.yaml` di folder ini;
   bawaan ultralytics: `bytetrack.yaml`), `--imgsz` (default 960)
 - `--vid-stride` (proses tiap n frame, default 1), `--device` (default otomatis dari ultralytics; `cpu`, `0` untuk GPU
   NVIDIA, `mps` untuk Mac), `--interval` (detik per baris CSV, default 10)
@@ -235,14 +235,14 @@ Argumen penting `run`:
 3. Jalankan:
 
 ```powershell
-.\.venv\Scripts\python.exe asset\evaluate_counts.py --summary asset\hasil_uji\summary.json --truth asset\ground_truth.csv
+.\.venv\Scripts\python.exe riset\asset\evaluate_counts.py --summary riset\asset\hasil_uji\summary.json --truth riset\asset\ground_truth.csv
 ```
 
 Status: **belum diuji** dengan data nyata, karena `ground_truth.csv` belum ada.
 
 ### 5. Hitungan manual K13 (kendaraan keluar per menit, 16 Nov 2026)
 
-Plan: `../plan/2026-11-14-riset-sumo-lampu.md`, K13. Panduan untuk pengguna: `hitungan_manual/CARA_MENGHITUNG.md`.
+Plan: `../../plan/2026-11-14-riset-sumo-lampu.md`, K13. Panduan untuk pengguna: `hitungan_manual/CARA_MENGHITUNG.md`.
 Pengguna menghitung dengan mata kendaraan yang keluar dari antrean timur melewati garis "timur" (titik tengah bawah),
 per kelas `kelas.yaml`, per menit. Gunanya: kalibrasi permintaan dan komposisi kelas di SUMO; menit 0–60 s juga bisa
 jadi `ground_truth.csv` untuk `clip_60s.mp4`.
@@ -257,7 +257,7 @@ jadi `ground_truth.csv` untuk `clip_60s.mp4`.
   karena `yolo_traffic.py` sekarang memberi label `masuk` pada kendaraan dari sisi antrean (`"from"`).
 
 ```powershell
-.\.venv\Scripts\python.exe asset\hitungan_manual\ringkas_k13.py --masukan asset\hitungan_manual\hitungan_k13.csv
+.\.venv\Scripts\python.exe riset\asset\hitungan_manual\ringkas_k13.py --masukan riset\asset\hitungan_manual\hitungan_k13.csv
 ```
 
 Status: template dan skrip siap; **hitungan belum diisi**, jadi belum ada angka. Tes: `tests/test_ringkas_k13.py`
@@ -382,14 +382,14 @@ Batasan:
 
 ## Perbandingan detektor (target C, 14 Nov 2026)
 
-Plan: `../plan/2026-11-14-riset-sumo-lampu.md`, bagian "Target C". Skrip: `banding_detektor.py`. Hasil: `hasil_banding/`.
+Plan: `../../plan/2026-11-14-riset-sumo-lampu.md`, bagian "Target C". Skrip: `banding_detektor.py`. Hasil: `hasil_banding/`.
 **Akurasi belum diketahui sampai `hasil_banding/kunci_jawaban.csv` diisi** (hitungan manual pengguna). Angka di bawah
 hanya banyaknya deteksi, bukan ketepatan.
 
 ```powershell
-.\.venv\Scripts\python.exe asset\banding_detektor.py siapkan        # 20 gambar hitung/ + template kunci_jawaban.csv
-.\.venv\Scripts\python.exe asset\banding_detektor.py deteksi        # semua model, conf 0.1 dan 0.25
-.\.venv\Scripts\python.exe asset\banding_detektor.py evaluasi --kunci asset\hasil_banding\kunci_jawaban.csv
+.\.venv\Scripts\python.exe riset\asset\banding_detektor.py siapkan        # 20 gambar hitung/ + template kunci_jawaban.csv
+.\.venv\Scripts\python.exe riset\asset\banding_detektor.py deteksi        # semua model, conf 0.1 dan 0.25
+.\.venv\Scripts\python.exe riset\asset\banding_detektor.py evaluasi --kunci riset\asset\hasil_banding\kunci_jawaban.csv
 ```
 
 Parameter:
@@ -407,7 +407,7 @@ Parameter:
   `rfdetr` small (512) dan medium (576).
 - Paket dipasang 14 Nov 2026 di `.venv` (dicek dulu dengan `pip install --dry-run`: torch/numpy/opencv/ultralytics
   tidak berubah): `rfdetr 1.12.1`, `transformers 5.23.0`, dan dependensinya (antara lain `scipy 1.18.1`,
-  `supervision 0.31.7`, `huggingface_hub 2.4.0`). Bobot baru: `rtdetr-l.pt` (root), RF-DETR di
+  `supervision 0.31.7`, `huggingface_hub 2.4.0`). Bobot baru: `rtdetr-l.pt` (kini `models/`), RF-DETR di
   `%USERPROFILE%\.roboflow\models\`, RT-DETRv2 di cache Hugging Face. Unduhan bobot RF-DETR medium sekali putus
   (galat koneksi), berhasil pada percobaan kedua. Tidak ada model yang gagal.
 

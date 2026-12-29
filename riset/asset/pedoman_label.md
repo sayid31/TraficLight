@@ -1,6 +1,6 @@
 # Pedoman pelabelan frame (MVP deteksi YOLO)
 
-Dipakai untuk melabeli frame `videoCoba.mp4` di app.cvat.ai (plan `../plan/2026-11-12-mvp-deteksi-yolo.md`, Tugas A).
+Dipakai untuk melabeli frame `videoCoba.mp4` di app.cvat.ai (plan `../../plan/2026-11-12-mvp-deteksi-yolo.md`, Tugas A).
 Ada dua paket:
 - **latih/validasi** (±100 frame, dengan pra-label dari yolo26s yang harus dikoreksi) untuk fine-tune detektor;
 - **uji** (±40 frame, tanpa pra-label) hanya untuk uji akhir. Jangan dipakai untuk melatih atau menyetel apa pun.
@@ -65,12 +65,12 @@ Nama menu di CVAT bisa sedikit berbeda antarversi.
 3. Tambahkan label **berurutan**: `motor`, `mobil`, `bus`, `truk`, `lainnya`, tipe *Rectangle*. Cek di tab *Raw*
    bahwa urutannya sama. Jangan menambah, menghapus, atau mengurutkan ulang label setelah pelabelan dimulai.
 
-Paket dibuat oleh `asset/ekspor_frame.py` (perintah di `README.md`, bagian "Ekspor frame untuk pelabelan"):
+Paket dibuat oleh `riset/asset/ekspor_frame.py` (perintah di `README.md`, bagian "Ekspor frame untuk pelabelan"):
 
 | Paket | Gambar untuk diunggah | Zip YOLO 1.1 | Daftar frame |
 |---|---|---|---|
-| latih/validasi (100 frame, dengan pra-label) | `asset/dataset/cvat_latih/obj_train_data/*.jpg` | `asset/dataset/cvat_latih.zip` (gambar + pra-label) | `asset/dataset/frame_latih.csv` |
-| uji (40 frame, tanpa pra-label) | `asset/dataset/cvat_uji/obj_train_data/*.jpg` | `asset/dataset/cvat_uji.zip` (gambar saja) | `asset/dataset/frame_uji.csv` |
+| latih/validasi (100 frame, dengan pra-label) | `riset/asset/dataset/cvat_latih/obj_train_data/*.jpg` | `riset/asset/dataset/cvat_latih.zip` (gambar + pra-label) | `riset/asset/dataset/frame_latih.csv` |
+| uji (40 frame, tanpa pra-label) | `riset/asset/dataset/cvat_uji/obj_train_data/*.jpg` | `riset/asset/dataset/cvat_uji.zip` (gambar saja) | `riset/asset/dataset/frame_uji.csv` |
 
 Kedua zip berisi `obj.names` (5 label sesuai urutan `kelas.yaml`), `obj.data`, `train.txt`, dan `obj_train_data/`.
 Langkah di CVAT ini **belum diuji** dengan app.cvat.ai sungguhan; bila nama menu atau perilaku impor berbeda, catat
@@ -78,24 +78,24 @@ dan laporkan.
 
 ### Paket latih/validasi (dengan pra-label)
 1. **Create a new task** di dalam proyek, nama mis. `latih_validasi`. Unggah semua gambar `*.jpg` dari
-   `asset/dataset/cvat_latih/obj_train_data/`. Di *Advanced configuration*: *Image quality* 100 (agar motor kecil tetap
+   `riset/asset/dataset/cvat_latih/obj_train_data/`. Di *Advanced configuration*: *Image quality* 100 (agar motor kecil tetap
    jelas), urutan *natural*.
-2. Setelah tugas dibuat: **Actions → Upload annotations → YOLO 1.1**, pilih `asset/dataset/cvat_latih.zip`.
+2. Setelah tugas dibuat: **Actions → Upload annotations → YOLO 1.1**, pilih `riset/asset/dataset/cvat_latih.zip`.
    Cek beberapa frame: kotak muncul di kendaraan yang benar (bukan bergeser).
 3. Buka job, koreksi tiap frame sesuai pedoman ini, simpan (Ctrl+S) secara berkala.
 4. Selesai: **Actions → Export task dataset → YOLO 1.1**. *Save images* tidak wajib (gambar asli ada di paket).
-   Simpan zip ke `asset/dataset/ekspor_cvat/latih_validasi.zip`.
+   Simpan zip ke `riset/asset/dataset/ekspor_cvat/latih_validasi.zip`.
 5. Bagi ke latih/validasi:
    ```powershell
-   .\.venv\Scripts\python.exe asset\bagi_dataset.py --masukan asset\dataset\ekspor_cvat\latih_validasi.zip --gambar asset\dataset\cvat_latih
+   .\.venv\Scripts\python.exe riset\asset\bagi_dataset.py --masukan riset\asset\dataset\ekspor_cvat\latih_validasi.zip --gambar riset\asset\dataset\cvat_latih
    ```
    Program berhenti bila ada frame bagian uji, frame yang terlalu dekat (< 6 detik) dengan batas bagian, urutan kelas
-   yang berbeda, atau label rusak. Hasil: `asset/dataset/yolo/` dan `asset/dataset/yolo.zip` (untuk Colab).
+   yang berbeda, atau label rusak. Hasil: `riset/asset/dataset/yolo/` dan `riset/asset/dataset/yolo.zip` (untuk Colab).
 
 ### Paket uji (tanpa pra-label)
-1. Tugas terpisah di proyek yang sama, nama mis. `uji`, gambar `*.jpg` dari `asset/dataset/cvat_uji/obj_train_data/`.
+1. Tugas terpisah di proyek yang sama, nama mis. `uji`, gambar `*.jpg` dari `riset/asset/dataset/cvat_uji/obj_train_data/`.
    Jangan unggah anotasi apa pun; labeli dari nol.
-2. Ekspor **YOLO 1.1** ke `asset/dataset/ekspor_cvat/uji.zip`. File ini hanya untuk evaluasi akhir (Tugas B dan C);
+2. Ekspor **YOLO 1.1** ke `riset/asset/dataset/ekspor_cvat/uji.zip`. File ini hanya untuk evaluasi akhir (Tugas B dan C);
    jangan diberikan ke `bagi_dataset.py` (akan ditolak) dan jangan dipakai untuk menyetel.
 3. Jangan membuka `frame_uji.csv` (berisi strata dan antrean % program) sebelum penilaian antrean buta di Tugas D.
 

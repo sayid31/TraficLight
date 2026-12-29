@@ -1,7 +1,7 @@
 # Cara menghitung kendaraan keluar per menit (K13)
 
-Plan: `../../plan/2026-11-14-riset-sumo-lampu.md`, K13. Tujuan: menghitung dengan mata kendaraan yang **keluar** dari
-antrean timur ke persimpangan, per jenis, per menit, selama ±10 menit dari `asset/videoCoba.mp4`.
+Plan: `../../../plan/2026-11-14-riset-sumo-lampu.md`, K13. Tujuan: menghitung dengan mata kendaraan yang **keluar** dari
+antrean timur ke persimpangan, per jenis, per menit, selama ±10 menit dari `riset/asset/videoCoba.mp4`.
 
 ## Guna hitungan ini
 
@@ -18,7 +18,7 @@ dilewati bila repot).
 
 Template `template_k13.csv` sudah berisi 10 baris, satu per menit, **0–600 detik (00:00–10:00)**. Alasannya:
 
-- Menit pertama (0–60 s) sama dengan `asset/clip_60s.mp4`, klip yang biasa dipakai untuk uji YOLO. Jadi menit itu
+- Menit pertama (0–60 s) sama dengan `riset/asset/clip_60s.mp4`, klip yang biasa dipakai untuk uji YOLO. Jadi menit itu
   sekaligus bisa jadi kunci untuk memeriksa penghitung YOLO.
 - Seluruhnya di bagian latih (0–704,6 s), jauh dari bagian uji, dan tidak memakai bagian validasi (710–871 s) yang
   dipakai 20 gambar kunci jawaban target C.
@@ -42,7 +42,7 @@ di atas 874,8 detik.
 - Garis "timur" ada di **garis henti** (mulut antrean) jalur antrean timur, yaitu jalur tempat kendaraan menunggu lampu
   dan bergerak **ke bawah gambar** menuju persimpangan. Di `config.json` garisnya dari titik (715, 323) ke (1065, 375)
   pada gambar 1280×574: miring sedikit, kira-kira dari 56% ke 83% lebar gambar, sedikit di bawah tengah tinggi gambar.
-- Pemutar video biasa tidak menampilkan garis ini. Untuk patokan, putar beberapa detik `asset/hasil_antrean/annotated.mp4`
+- Pemutar video biasa tidak menampilkan garis ini. Untuk patokan, putar beberapa detik `riset/asset/hasil_antrean/annotated.mp4`
   (60 detik pertama; garis = kuning tebal, zona = oranye), lalu ingat benda di jalan yang segaris dengan garis itu (marka,
   tepi trotoar, tiang). Bagian garis yang dilewati kendaraan keluar (bagian kanan, di depan zona antrean) sama pada
   garis lama maupun garis yang diperpanjang.
@@ -53,7 +53,7 @@ di atas 874,8 detik.
 
 ## Jenis kendaraan
 
-Sama seperti `asset/kelas.yaml` dan `asset/pedoman_label.md`:
+Sama seperti `riset/asset/kelas.yaml` dan `riset/asset/pedoman_label.md`:
 
 | Kolom | Termasuk |
 |---|---|
@@ -99,7 +99,7 @@ banyak dan paling mudah terlewat. Penghitung tally (aplikasi HP atau coretan di 
 Dari folder `TraficLight`:
 
 ```powershell
-.\.venv\Scripts\python.exe asset\hitungan_manual\ringkas_k13.py --masukan asset\hitungan_manual\hitungan_k13.csv
+.\.venv\Scripts\python.exe riset\asset\hitungan_manual\ringkas_k13.py --masukan riset\asset\hitungan_manual\hitungan_k13.csv
 ```
 
 Keluarannya pendek: jumlah dan komposisi % per jenis, kend/jam rata-rata, menit puncak (kend/jam), dan PCU/jam (bobot
@@ -108,13 +108,13 @@ PCU masih placeholder). Skrip menolak sel kosong, angka bukan bilangan bulat, ba
 
 ### Dipakai sebagai kunci penghitung YOLO
 
-Format `template_k13.csv` (per menit, per jenis) **berbeda** dengan `asset/ground_truth_template.csv`
+Format `template_k13.csv` (per menit, per jenis) **berbeda** dengan `riset/asset/ground_truth_template.csv`
 (`garis,arah,jumlah`, satu angka total per garis dan arah untuk seluruh klip yang diproses `run`). Skrip bisa
 menjumlahkan baris di satu rentang dan menulisnya dalam format itu, mis. untuk `clip_60s.mp4` (0–60 s):
 
 ```powershell
-.\.venv\Scripts\python.exe asset\hitungan_manual\ringkas_k13.py --masukan asset\hitungan_manual\hitungan_k13.csv --ground-truth asset\ground_truth.csv --rentang 0 60
-.\.venv\Scripts\python.exe asset\evaluate_counts.py --summary asset\hasil_antrean\summary.json --truth asset\ground_truth.csv
+.\.venv\Scripts\python.exe riset\asset\hitungan_manual\ringkas_k13.py --masukan riset\asset\hitungan_manual\hitungan_k13.csv --ground-truth riset\asset\ground_truth.csv --rentang 0 60
+.\.venv\Scripts\python.exe riset\asset\evaluate_counts.py --summary riset\asset\hasil_antrean\summary.json --truth riset\asset\ground_truth.csv
 ```
 
 Batas `--rentang` harus sama dengan `mulai_detik`/`selesai_detik` baris dan harus sama dengan klip yang diproses YOLO.

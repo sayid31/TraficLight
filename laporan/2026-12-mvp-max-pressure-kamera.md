@@ -11,7 +11,7 @@ Tujuan (keputusan pemilik, 23 Des 2026): untuk satu simpang 4 kaki dengan 4 kame
 Sumber: `plan/2026-12-23-mvp-max-pressure-kamera.md`.
 
 Bukan bagian MVP (sudah ada atau dibekukan, tidak dikembangkan):
-- SUMO penuh (target A/B/C) dan fuzzy. Hasil lama disimpan di `sumo/`.
+- SUMO penuh (target A/B/C) dan fuzzy. Hasil lama disimpan di `riset/sumo/`.
 - Kalibrasi panjang antrean dalam meter dan pita jarak.
 - Tingkat macet T5-T8.
 - Marka cat jalan dan zona dari kalibrasi.

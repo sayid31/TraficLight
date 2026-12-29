@@ -35,7 +35,7 @@ PATIENCE = 30
 SEED = 42
 NAMA_LARI = f"{PILIHAN_DATASET}_s"
 # Ukuran ONNX untuk dashboard: tinggi x lebar HARUS sama dengan yang dipakai dashboard
-# (saat ini 448x960 dan 576x960; lihat dashboard/storage/model/ekspor-nms.json)
+# (saat ini 448x960 dan 576x960; lihat storage/model/ekspor-nms.json)
 EKSPOR_TINGGI = [448, 576]
 EKSPOR_LEBAR = 960
 """)
@@ -133,11 +133,11 @@ print("tersimpan di", DRIVE_HASIL, os.listdir(DRIVE_HASIL))
 md("""
 ## Ekspor ONNX untuk dashboard
 Catatan: ukuran masukan dan jenis kepala HARUS sama dengan yang dibaca dashboard. Ekspor dashboard saat ini
-(`dashboard/tools/python/ekspor_onnx.py --kepala nms`): `format="onnx"`, `imgsz=[tinggi, 960]`, `dynamic=False`, `half=False`,
+(`tools/python/ekspor_onnx.py --kepala nms`): `format="onnx"`, `imgsz=[tinggi, 960]`, `dynamic=False`, `half=False`,
 `simplify=True`, `nms` bawaan (kepala mentah, NMS dikerjakan di luar model). Dengan 4 kelas (eks0) bentuk keluaran `[1, 8, N]`, dengan 7 kelas (gabungan) `[1, 11, N]` (4 kotak + jumlah kelas),
 bukan `[1, 84, N]` seperti model COCO. Dashboard harus disesuaikan (dikerjakan worker lain), dan
 urutan kelas bukan id COCO: motor, mobil, bus, truk (+ sepeda, becak, bentor bila 7 kelas).
-Versi onnx/onnxruntime di Colab bisa berbeda dari `ekspor-nms.json`; cek ulang dengan `dashboard/tools/python/verifikasi_onnx.py` di komputer sendiri.
+Versi onnx/onnxruntime di Colab bisa berbeda dari `ekspor-nms.json`; cek ulang dengan `tools/python/verifikasi_onnx.py` di komputer sendiri.
 """)
 kode("""
 import hashlib
