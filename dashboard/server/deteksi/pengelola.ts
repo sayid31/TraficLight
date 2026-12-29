@@ -300,7 +300,8 @@ export type AlasanHenti =
   | 'ganti-kamera'
   | 'galat'
   | 'tutup-server'
-  | 'mulai-ulang';
+  | 'mulai-ulang'
+  | 'kamera-diubah';
 
 interface Penonton {
   klien: KlienLive;
@@ -785,6 +786,23 @@ export class PengelolaLive {
     if (!s) return;
     this.berhenti(s, alasan);
     await s.selesai;
+  }
+
+  /**
+   * Kamera CCTV `kameraId` diubah (alamat, Referer, nonaktif) atau dihapus: sesi kamera itu dihentikan dan DITUNGGU
+   * (`ulang` = false), atau dimulai ulang dengan penonton yang sama (`ulang` = true) agar memakai alamat/header baru.
+   * Sesi kamera lain atau rekaman uji tidak disentuh. true bila ada sesi kamera itu.
+   */
+  async hentikanKamera(kameraId: string, ulang: boolean): Promise<boolean> {
+    const s = this.sesi;
+    if (s?.sumber !== 'cctv' || s.kameraId !== kameraId) return false;
+    if (ulang) {
+      await this.mulaiUlang();
+      return true;
+    }
+    this.berhenti(s, 'kamera-diubah');
+    await s.selesai;
+    return true;
   }
 
   /**

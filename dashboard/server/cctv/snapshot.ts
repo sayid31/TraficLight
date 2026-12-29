@@ -281,6 +281,11 @@ export class PengambilSnapshot {
     }
   }
 
+  /** Buang gambar cache kamera (setelah alamat/Referer kamera diubah atau kamera dihapus). */
+  buang(id: string): void {
+    this.cache.delete(id);
+  }
+
   private pangkas(now: number): void {
     const ttl = this.o.ttlMs ?? TTL_CACHE_MS;
     for (const [k, v] of this.cache) if (now - v.diambilMs >= ttl) this.cache.delete(k);
