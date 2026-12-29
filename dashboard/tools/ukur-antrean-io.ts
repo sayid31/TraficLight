@@ -1,10 +1,10 @@
 /**
- * Ukur antrean input-output (27 Nov 2026) pada `asset/clip_60s.mp4` stride 3, tanpa membuka video: deteksi pasca-NMS
+ * Ukur antrean input-output (27 Nov 2026) pada `riset/asset/clip_60s.mp4` stride 3, tanpa membuka video: deteksi pasca-NMS
  * tersimpan (`storage/kesetaraan/mentah_onnx_nms.jsonl`) dan antrean % per frame (`antrean_ts.jsonl`, dari latar.png)
  * buatan `tools/kesetaraan-3e.ts --kepala nms`. Jalur sama dengan pengelola live (dedup nyala): dedupDeteksi ->
  * ByteTrack -> PenyambungTrack -> LapisAntrean (suara terbanyak + kotak terkunci) -> MesinLalin -> AntreanIo.
  *
- * `asset/config.json` tidak punya garis masuk; untuk uji ini dipakai garis masuk SINTETIS di tepi atas zona
+ * `riset/asset/config.json` tidak punya garis masuk; untuk uji ini dipakai garis masuk SINTETIS di tepi atas zona
  * "antrean timur" (kendaraan datang dari atas). Ini bukti TIDAK LANGSUNG (tanpa hitungan manual), bukan akurasi.
  *
  * Pemakaian: bun run --cwd "<jalur>\dashboard" tools/ukur-antrean-io.ts
@@ -174,7 +174,9 @@ if (import.meta.main) {
     lebar: number;
     tinggi: number;
   };
-  const konfig = bangunKonfigKlipUji(readFileSync(path.join(ROOT, 'asset', 'config.json'), 'utf8'));
+  const konfig = bangunKonfigKlipUji(
+    readFileSync(path.join(ROOT, 'riset', 'asset', 'config.json'), 'utf8'),
+  );
   const kaki = konfig.kaki[0];
   if (!kaki) throw new Error('klip uji tanpa kaki');
   const n = (p: readonly [number, number]) =>

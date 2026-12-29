@@ -1,6 +1,6 @@
 /**
  * Layanan simulasi lampu (bagian G): skenario (CRUD berkas), pratinjau Webster (`rencana`), dan satu tugas
- * `jalankan` pada satu waktu lewat `sumo/simulasi_ui.py`. Tugas memegang gerbang `tugas-berat` jenis `simulasi`
+ * `jalankan` pada satu waktu lewat `riset/sumo/simulasi_ui.py`. Tugas memegang gerbang `tugas-berat` jenis `simulasi`
  * (ditolak saat live/pra-label/latih/banding; live baru ditolak SERVER_SIBUK selama simulasi). Jalur berkas dan
  * keluaran mentah Python tidak pernah ke respons atau log.
  */
@@ -45,7 +45,7 @@ import {
   validasiParam,
 } from './validasi';
 
-export const SKRIP_SIMULASI = path.resolve(DIR_DASHBOARD, '..', 'sumo', 'simulasi_ui.py');
+export const SKRIP_SIMULASI = path.resolve(DIR_DASHBOARD, '..', 'riset', 'sumo', 'simulasi_ui.py');
 export const DETIK_PER_RUN_MS = 300_000;
 
 export type KeadaanTugasSimulasi = 'berjalan' | 'selesai' | 'gagal' | 'batal';
@@ -74,7 +74,7 @@ export interface StatusSimulasi {
 export interface DepSimulasi {
   dir: string;
   python(): string;
-  /** Skrip Python (bawaan `sumo/simulasi_ui.py`). */
+  /** Skrip Python (bawaan `riset/sumo/simulasi_ui.py`). */
   skrip?: string;
   /** Argumen sebelum skrip (bawaan `['-X','utf8']`; tes dengan bun memakai `[]`). */
   argsAwal?: string[];
@@ -162,7 +162,7 @@ export class LayananSimulasi {
   private masalahPython(): string | null {
     if (!existsSync(this.dep.python()))
       return 'Python tidak ditemukan. Pasang .venv di root repo atau isi LATIH_PYTHON.';
-    if (!existsSync(this.skrip)) return 'Skrip sumo/simulasi_ui.py tidak ditemukan.';
+    if (!existsSync(this.skrip)) return 'Skrip riset/sumo/simulasi_ui.py tidak ditemukan.';
     return null;
   }
 

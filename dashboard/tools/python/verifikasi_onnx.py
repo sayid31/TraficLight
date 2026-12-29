@@ -1,6 +1,6 @@
 """Bandingkan jumlah kotak ONNX (onnxruntime) dengan .pt pada frame yang sama (tanpa menyimpan/menampilkan gambar).
 
-    .\\.venv\\Scripts\\python.exe dashboard\\tools\\python\\verifikasi_onnx.py --pt yolo26s.pt --video asset\\clip_60s.mp4 \\
+    .\\.venv\\Scripts\\python.exe dashboard\\tools\\python\\verifikasi_onnx.py --pt models\\yolo26s.pt --video riset\\asset\\clip_60s.mp4 \\
         --onnx dashboard\\storage\\model\\yolo26s-448x960.onnx dashboard\\storage\\model\\yolo26s-576x960.onnx
 """
 

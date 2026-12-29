@@ -504,7 +504,7 @@ def main():
     ap.add_argument("--latar", default=os.path.join(HERE, "latar.png"))
     ap.add_argument("--kelas", default=ad.KELAS_DEFAULT)
     ap.add_argument("--pembagian", default=ad.PEMBAGIAN_DEFAULT)
-    ap.add_argument("--model", default="yolo26s.pt", help="hanya mode latih (pra-label dan kepadatan)")
+    ap.add_argument("--model", default="models/yolo26s.pt", help="hanya mode latih (pra-label dan kepadatan)")
     ap.add_argument("--conf", type=float, default=0.25)
     ap.add_argument("--imgsz", type=int, default=960)
     ap.add_argument("--device", default="cpu")

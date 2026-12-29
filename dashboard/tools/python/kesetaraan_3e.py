@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Pembantu Python untuk uji kesetaraan 3e tingkat 2 (`dashboard/tools/kesetaraan-3e.ts`).
 
-HANYA MEMBACA `asset/` (bytecode dimatikan). Video HANYA `asset/clip_60s.mp4` (bukan bagian uji videoCoba.mp4).
+HANYA MEMBACA `riset/asset/` (bytecode dimatikan). Video HANYA `riset/asset/clip_60s.mp4` (bukan bagian uji videoCoba.mp4).
 Keluaran ke `dashboard/storage/kesetaraan/` (di-ignore git).
 
 Subperintah:
@@ -31,7 +31,7 @@ import time
 sys.dont_write_bytecode = True
 
 AKAR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
-ASSET = os.path.join(AKAR, "asset")
+ASSET = os.path.join(AKAR, "riset", "asset")
 KELUAR_DEFAULT = os.path.join(AKAR, "dashboard", "storage", "kesetaraan")
 COCO = {2: "mobil", 3: "motor", 5: "bus", 7: "truk"}
 NAMA_KE_ID = {v: k for k, v in COCO.items()}
@@ -88,7 +88,7 @@ def array_mentah(dets):
 
 def cmd_mentah(a):
     if os.path.basename(a.video).lower() == "videocoba.mp4":
-        raise SystemExit("Dilarang memakai videoCoba.mp4 (bagian uji). Pakai asset\\clip_60s.mp4.")
+        raise SystemExit("Dilarang memakai videoCoba.mp4 (bagian uji). Pakai riset\\asset\\clip_60s.mp4.")
     import cv2
     from ultralytics import YOLO
 
@@ -159,7 +159,7 @@ def main():
     sub = ap.add_subparsers(dest="perintah", required=True)
     m = sub.add_parser("mentah")
     m.add_argument("--video", default=os.path.join(ASSET, "clip_60s.mp4"))
-    m.add_argument("--model", default=os.path.join(AKAR, "yolo26s.pt"))
+    m.add_argument("--model", default=os.path.join(AKAR, "models", "yolo26s.pt"))
     m.add_argument("--tracker", default=os.path.join(ASSET, "bytetrack_padat.yaml"))
     m.add_argument("--conf", type=float, default=0.1)
     m.add_argument("--imgsz", type=int, nargs="+", default=[960], help="960 untuk .pt; 448 960 untuk ONNX statis")
@@ -179,7 +179,7 @@ def main():
     bk = sub.add_parser("bingkai")
     bk.add_argument("--fixture", default=os.path.join(AKAR, "dashboard", "storage", "fixture"))
     bk.add_argument("--keluar", required=True)
-    bk.add_argument("--model", default=os.path.join(AKAR, "yolo26s.pt"))
+    bk.add_argument("--model", default=os.path.join(AKAR, "models", "yolo26s.pt"))
     bk.add_argument("--conf", type=float, default=0.1)
     bk.add_argument("--imgsz", type=int, nargs="+", default=[960], help="960 untuk .pt; 448 960 untuk ONNX statis")
     bk.add_argument("--device", default="cpu")

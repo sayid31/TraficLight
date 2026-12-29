@@ -40,7 +40,7 @@ export interface TrackAktif {
 export type StatusTrack = 'baru' | 'terlacak' | 'hilang' | 'dihapus';
 
 export interface KonfigByteTrack {
-  /** Nama mengikuti asset/bytetrack_padat.yaml. */
+  /** Nama mengikuti riset/asset/bytetrack_padat.yaml. */
   trackHighThresh: number;
   trackLowThresh: number;
   newTrackThresh: number;

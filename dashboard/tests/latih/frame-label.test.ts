@@ -1,7 +1,7 @@
 /**
  * Langkah 4-5 alat latih: ambil frame dari klip lokal (hapus otomatis, GT, frame sudah ada, batal), paket label,
  * impor label, grup, dataset, unduh. Memakai ffmpeg dan Python (.venv) nyata dengan klip sintetis dari
- * `asset/clip_60s.mp4` di folder sementara (bukan `latih/` nyata); tanpa CCTV.
+ * `riset/asset/clip_60s.mp4` di folder sementara (bukan `latih/` nyata); tanpa CCTV.
  */
 import { afterAll, beforeAll, describe, expect, spyOn, test } from 'bun:test';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -41,7 +41,7 @@ import * as rolesMod from '../../server/roles';
 import { buatPengguna, hapusPengguna, type PenggunaUji } from '../helpers/sesi';
 
 const ffmpeg = jalurFfmpeg();
-const KLIP = resolve(import.meta.dir, '../../../asset/clip_60s.mp4');
+const KLIP = resolve(import.meta.dir, '../../../riset/asset/clip_60s.mp4');
 const PY = jalurPython();
 const adaFfmpeg = Boolean((Bun.which(ffmpeg) || existsSync(ffmpeg)) && existsSync(KLIP));
 const adaPython =

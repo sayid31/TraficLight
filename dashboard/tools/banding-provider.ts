@@ -2,13 +2,13 @@
  * Alat paritas penyedia inferensi (plan 2026-12-09 bagian C, S0): jalankan model ONNX aktif dengan provider `cpu`
  * dan `dml` (DirectML) pada frame yang SAMA dari klip video lokal (bukan CCTV), lalu bandingkan: FPS (pra + infer +
  * pasca), selisih jumlah deteksi per frame, IoU rata-rata kotak yang dipasangkan (serakah per kelas, IoU>=0,5), dan
- * hitungan masuk/keluar klip per provider (mesin lalu-lintas dengan penanda `klip-uji`: asset/config.json + garis
+ * hitungan masuk/keluar klip per provider (mesin lalu-lintas dengan penanda `klip-uji`: riset/asset/config.json + garis
  * masuk sintetis; dilewati dengan catatan bila gagal). Toleransi hanya catatan usulan, bukan lulus/gagal keras.
  *
  * Pemakaian (HANYA Bun Windows; DirectML tidak ada di WSL/Linux; butuh FFMPEG_PATH atau ffmpeg di PATH):
  *   bun run --cwd "<jalur>\dashboard" tools/banding-provider.ts [--klip <mp4>] [--model <onnx>] [--maks-frame N]
  *     [--vid-stride N | --stride N] [--intra N] [--keluar <berkas.json>] [--tanpa-hitungan]
- * Bawaan: klip `asset/clip_60s.mp4`, model aktif dashboard, stride 3, keluaran `storage/banding-provider-<waktu>.json`.
+ * Bawaan: klip `riset/asset/clip_60s.mp4`, model aktif dashboard, stride 3, keluaran `storage/banding-provider-<waktu>.json`.
  * Bila dml ternyata jatuh ke cpu (mis. bukan Windows, DirectML.dll hilang), alat berhenti dengan pesan jelas.
  * Keluaran: tabel teks ke konsol + JSON ringkas ke `--keluar`. Tidak ada gambar/frame yang dicetak atau disimpan.
  */
@@ -65,7 +65,7 @@ function bacaArgumen(argv: readonly string[]): Argumen {
   const n = (k: string) => (nilai.has(k) ? Number(nilai.get(k)) : null);
   const stempel = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
   return {
-    klip: nilai.get('klip') ?? path.join(ROOT, 'asset', 'clip_60s.mp4'),
+    klip: nilai.get('klip') ?? path.join(ROOT, 'riset', 'asset', 'clip_60s.mp4'),
     model: nilai.get('model') ?? null,
     maksFrame: n('maks-frame'),
     stride: n('vid-stride') ?? n('stride'),
@@ -76,7 +76,9 @@ function bacaArgumen(argv: readonly string[]): Argumen {
 }
 
 function konfigKlipUji(): KonfigKamera {
-  const konfig = bangunKonfigKlipUji(readFileSync(path.join(ROOT, 'asset', 'config.json'), 'utf8'));
+  const konfig = bangunKonfigKlipUji(
+    readFileSync(path.join(ROOT, 'riset', 'asset', 'config.json'), 'utf8'),
+  );
   const kaki = konfig.kaki[0];
   if (!kaki) throw new Error('penanda tanpa kaki');
   const n = (p: readonly [number, number]) => [p[0] / 1280, p[1] / 574] as [number, number];

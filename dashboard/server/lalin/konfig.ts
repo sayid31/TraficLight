@@ -1,11 +1,11 @@
 /**
  * Konfigurasi kamera untuk logika lalu lintas: model ternormalisasi 0..1 (`KonfigKamera`) dan konversi dari/ke
- * format Python `asset/config.json` (`KonfigPython`, koordinat piksel).
+ * format Python `riset/asset/config.json` (`KonfigPython`, koordinat piksel).
  *
  * Aturan:
  *   - Normalisasi: x / lebarAcuan, y / tinggiAcuan (jari-jari lingkaran privasi / lebarAcuan).
  *   - Piksel: `bulatGenap(nilai x ukuran)` (setengah ke genap seperti `round` Python). Pada ukuran acuan, piksel
- *     asal kembali SAMA PERSIS (diuji pada `asset/config.json`).
+ *     asal kembali SAMA PERSIS (diuji pada `riset/asset/config.json`).
  *   - Pemetaan: tiap zona ber-`garis_henti` menjadi satu `Kaki` (zona antrean + garis berhenti). Zona tanpa
  *     `garis_henti` (mis. "area lain") masuk `zonaLain`; garis yang tidak menjadi garis henti masuk `garisLain`.
  *     Urutan ekspor: garis = [garis berhenti tiap kaki..., garisLain...], zona = [zona antrean tiap kaki...,
@@ -132,7 +132,7 @@ export type GarisNorm = Static<typeof GarisSkema>;
 export type ZonaNorm = Static<typeof ZonaSkema>;
 export type Kaki = Static<typeof KakiSkema>;
 
-/** Parameter bawaan = nilai yang dipakai `asset/yolo_traffic.py` pada uji acuan. */
+/** Parameter bawaan = nilai yang dipakai `riset/asset/yolo_traffic.py` pada uji acuan. */
 export const PARAMETER_BAWAAN: KonfigKamera['parameter'] = {
   antrean: { diffThresh: 30, stripThresh: 0.3, nStrips: 20, gapStrips: 2 },
   menunggu: { stillSec: 1.5, stillFrac: 0.004 },
@@ -151,7 +151,7 @@ export function galatKonfigKamera(x: unknown): string | null {
 }
 
 // --------------------------------------------------------------------------------------------------------
-// Format Python (asset/config.json), piksel
+// Format Python (riset/asset/config.json), piksel
 // ---------------------------------------------------------------------------------------------------------
 
 const TitikPiksel = Type.Tuple([Type.Number(), Type.Number()]);
@@ -185,7 +185,7 @@ export const KonfigPythonSkema = Type.Object({
 
 export type KonfigPython = Static<typeof KonfigPythonSkema>;
 
-/** Periksa JSON `asset/config.json`; melempar Error berbahasa Indonesia bila bentuknya salah. */
+/** Periksa JSON `riset/asset/config.json`; melempar Error berbahasa Indonesia bila bentuknya salah. */
 export function periksaKonfigPython(x: unknown): KonfigPython {
   const g = Value.Errors(KonfigPythonSkema, x).First();
   if (g) throw new Error(`config.json tidak sah di '${g.path}': ${g.message}`);
@@ -206,7 +206,7 @@ function piksel(p: readonly [number, number], u: UkuranCitra): [number, number] 
 }
 
 /**
- * `asset/config.json` (piksel) -> `KonfigKamera` ternormalisasi terhadap `ukuran`.
+ * `riset/asset/config.json` (piksel) -> `KonfigKamera` ternormalisasi terhadap `ukuran`.
  * Melempar Error bila garis henti sebuah zona tidak ada, atau nama ganda.
  */
 export function dariKonfigPython(

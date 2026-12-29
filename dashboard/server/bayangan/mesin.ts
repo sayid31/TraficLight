@@ -3,14 +3,14 @@
  * tanpa jam dinding (tick bilangan bulat 1 detik). Tidak mengendalikan lampu nyata.
  *
  * Isi:
- *  - Pengendali tahap (port `PengendaliLampu` di `sumo/pembungkus.py`): hijau -> kuning -> semua merah -> hijau kaki
+ *  - Pengendali tahap (port `PengendaliLampu` di `riset/sumo/pembungkus.py`): hijau -> kuning -> semua merah -> hijau kaki
  *    berikutnya, urutan tetap, n kaki (fase = jumlah kaki, tiap kaki hijau sendiri). Hijau min/maks, kuning, semua
  *    merah, keputusan tiap `intervalKeputusan` setelah hijau min, dan pindah paksa "merah terlama" dengan pandangan
  *    ke depan d = 1..n-1 sama persis dengan Python (termasuk eps 1e-9 dan `(g - hijauMin) % interval`).
- *  - Max Pressure (port `sumo/algoritma/max_pressure.py`, bawaan Python: `pindah_bila_kosong=True`,
+ *  - Max Pressure (port `riset/sumo/algoritma/max_pressure.py`, bawaan Python: `pindah_bila_kosong=True`,
  *    `tahan_bila_mengalir=False`): tekanan kaki = antrean MODEL kaki itu; seri pada kaki lain terbesar = indeks
  *    terkecil (`max(key=(p[j], -j))`).
- *  - Waktu tetap (port `sumo/algoritma/waktu_tetap.py` `putuskan`): pindah begitu lama hijau >= rencana.
+ *  - Waktu tetap (port `riset/sumo/algoritma/waktu_tetap.py` `putuskan`): pindah begitu lama hijau >= rencana.
  *  - Model antrean (ASUMSI, plan bayangan "Keputusan hasil diskusi"): kedatangan kamera menambah antrean, kaki hijau
  *    dikuras dengan arus jenuh setelah waktu hilang awal (dan selama kuning bila `kurasSaatKuning`). Satuan
  *    kendaraan (bukan PCU; PCU menyusul setelah masuk per jenis direkam).
@@ -57,7 +57,7 @@ export interface ParamBayangan {
 
 export type UrutanFase = 'tetap' | 'tekanan';
 
-/** Sumber nilai: `sumo/pembungkus.py` `ParamLampu` (K9). */
+/** Sumber nilai: `riset/sumo/pembungkus.py` `ParamLampu` (K9). */
 export const PARAM_LAMPU_BAWAAN: ParamLampu = {
   hijauMin: 10,
   hijauMaks: 60,

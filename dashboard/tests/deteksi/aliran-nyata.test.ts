@@ -1,5 +1,5 @@
 /**
- * Aliran mode `mse` dengan ffmpeg ASLI pada klip uji (asset/clip_60s.mp4, MPEG-4 Part 2 -> wajib encode ulang ke
+ * Aliran mode `mse` dengan ffmpeg ASLI pada klip uji (riset/asset/clip_60s.mp4, MPEG-4 Part 2 -> wajib encode ulang ke
  * H.264). Dilewati bila ffmpeg (FFMPEG_PATH atau PATH) atau klip tidak ada. Tanpa jaringan, tanpa disk.
  */
 
@@ -10,11 +10,13 @@ import { samarkan, turunanRahasia } from '../../server/cctv/penyamaran';
 import { SumberFfmpegMse } from '../../server/deteksi/aliran-mse';
 import { hitungSampel } from '../../server/deteksi/fmp4';
 
-const klip = path.resolve(import.meta.dir, '../../../asset/clip_60s.mp4');
+const klip = path.resolve(import.meta.dir, '../../../riset/asset/clip_60s.mp4');
 const ffmpeg = process.env.FFMPEG_PATH?.trim() || Bun.which('ffmpeg') || '';
 const ada = Boolean(ffmpeg) && existsSync(klip);
 if (!ada)
-  console.log('[aliran-nyata] dilewati: ffmpeg (FFMPEG_PATH) atau asset/clip_60s.mp4 tidak ada');
+  console.log(
+    '[aliran-nyata] dilewati: ffmpeg (FFMPEG_PATH) atau riset/asset/clip_60s.mp4 tidak ada',
+  );
 
 describe.skipIf(!ada)('SumberFfmpegMse pada klip uji', () => {
   test('init H.264 dikirim sebelum fragmen; frame deteksi membawa pts video yang naik', async () => {

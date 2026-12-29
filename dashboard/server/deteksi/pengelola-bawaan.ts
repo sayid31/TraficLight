@@ -4,7 +4,7 @@
  * DETEKSI_VIDEO (`jpeg` = paksa mode JPEG; bawaan video langsung `mse`),
  * DETEKSI_MODEL (bawaan `storage/model/yolo26s-448x960.onnx`), DETEKSI_MODEL_TINGGI/DETEKSI_MODEL_LEBAR (bawaan dibaca
  * dari nama berkas `-<tinggi>x<lebar>`, lalu 448 x 960), DETEKSI_KLIP
- * (bawaan `../asset/clip_60s.mp4`), DETEKSI_LATAR (bawaan `../asset/latar.png`), CCTV_PRIVASI, FFMPEG_PATH,
+ * (bawaan `../riset/asset/clip_60s.mp4`), DETEKSI_LATAR (bawaan `../riset/asset/latar.png`), CCTV_PRIVASI, FFMPEG_PATH,
  * DETEKSI_DEDUP (bawaan 1 = anti-kotak-ganda nyala; 0 = mati, setara Python), ANTREAN_IO_* dan ANTREAN_KUNCI*
  * (ambang antrean input-output dan kotak terkunci, lihat `server/lalin/antrean-io.ts`).
  * Log hanya memuat id kamera dan kategori, TIDAK pernah alamat.
@@ -67,8 +67,8 @@ export function konfigDeteksi() {
     model:
       env('DETEKSI_MODEL') || path.resolve(DIR_DASHBOARD, 'storage/model/yolo26s-448x960.onnx'),
     ...ukuranMasukan(env('DETEKSI_MODEL'), env('DETEKSI_MODEL_TINGGI'), env('DETEKSI_MODEL_LEBAR')),
-    klip: env('DETEKSI_KLIP') || path.resolve(DIR_DASHBOARD, '../asset/clip_60s.mp4'),
-    latar: env('DETEKSI_LATAR') || path.resolve(DIR_DASHBOARD, '../asset/latar.png'),
+    klip: env('DETEKSI_KLIP') || path.resolve(DIR_DASHBOARD, '../riset/asset/clip_60s.mp4'),
+    latar: env('DETEKSI_LATAR') || path.resolve(DIR_DASHBOARD, '../riset/asset/latar.png'),
     privasi: () => env('CCTV_PRIVASI') || path.resolve(DIR_DASHBOARD, 'storage/privasi-cctv.json'),
     dedup: dedupAman(process.env.DETEKSI_DEDUP),
     antreanIo: opsiAntreanIoDariEnv(process.env),

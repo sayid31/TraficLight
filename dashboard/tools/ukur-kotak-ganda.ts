@@ -1,7 +1,7 @@
 /**
- * Ukur kotak ganda (26 Nov 2026) pada `asset/clip_60s.mp4` stride 3: deteksi pasca-NMS tersimpan dari jalur TS
+ * Ukur kotak ganda (26 Nov 2026) pada `riset/asset/clip_60s.mp4` stride 3: deteksi pasca-NMS tersimpan dari jalur TS
  * (`storage/kesetaraan/mentah_onnx_nms.jsonl`, dibuat `tools/kesetaraan-3e.ts --kepala nms`: ffmpeg -> ONNX
- * `-nms` -> NMS TS, conf 0,1) -> ByteTrack TS -> MesinLalin (penanda dari `asset/config.json`).
+ * `-nms` -> NMS TS, conf 0,1) -> ByteTrack TS -> MesinLalin (penanda dari `riset/asset/config.json`).
  *
  * Sumber kotak ganda per frame:
  *   (a) pasangan beda kelas IoU > 0,5 (lolos NMS per kelas);
@@ -240,7 +240,9 @@ if (import.meta.main) {
     lebar: number;
     tinggi: number;
   };
-  const konfig = bangunKonfigKlipUji(readFileSync(path.join(ROOT, 'asset', 'config.json'), 'utf8'));
+  const konfig = bangunKonfigKlipUji(
+    readFileSync(path.join(ROOT, 'riset', 'asset', 'config.json'), 'utf8'),
+  );
   const cfg = keKonfigPython(konfig, { lebar: info.lebar, tinggi: info.tinggi });
   const mati = ukur(mentah, false, cfg, info.lebar, info.tinggi);
   const nyala = ukur(mentah, true, cfg, info.lebar, info.tinggi);

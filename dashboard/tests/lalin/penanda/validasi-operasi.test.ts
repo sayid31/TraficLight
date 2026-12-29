@@ -125,7 +125,7 @@ describe('validasiKonfig', () => {
   test('konfigurasi dasar sah', () => {
     expect(validasiKonfig(dasar())).toEqual({ ok: true });
   });
-  test('asset/config.json yang dikonversi lolos', () => {
+  test('riset/asset/config.json yang dikonversi lolos', () => {
     const cfg = periksaKonfigPython(
       JSON.parse(
         readFileSync(

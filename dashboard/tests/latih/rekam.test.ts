@@ -1,5 +1,5 @@
 /**
- * Perekam klip latih (`server/latih/rekam.ts`, `layanan.ts`) dengan sumber SUNTIKAN: berkas `asset/clip_60s.mp4`
+ * Perekam klip latih (`server/latih/rekam.ts`, `layanan.ts`) dengan sumber SUNTIKAN: berkas `riset/asset/clip_60s.mp4`
  * diperlakukan sebagai alamat RAHASIA (tanpa CCTV, tanpa jaringan). Diperiksa: jalur rahasia tidak muncul di
  * status, galat, log, isi `.json`, maupun byte MP4; nama + akhiran tabrakan; kunci satu-kamera; kuota; privasi;
  * batal; retensi dan pembersih dengan jam palsu. Butuh ffmpeg (FFMPEG_PATH/PATH); bila tidak ada, bagian itu dilewati.
@@ -36,11 +36,11 @@ import type { KonfigLatih } from '../../server/latih/retensi';
 
 const ffmpeg = jalurFfmpeg();
 const ada = Boolean(Bun.which(ffmpeg) || existsSync(ffmpeg));
-const KLIP = resolve(import.meta.dir, '../../../asset/clip_60s.mp4');
+const KLIP = resolve(import.meta.dir, '../../../riset/asset/clip_60s.mp4');
 const adaKlip = existsSync(KLIP);
 const jalan = ada && adaKlip ? describe : describe.skip;
 if (!ada) console.log('[latih/rekam] dilewati: ffmpeg tidak ada');
-if (!adaKlip) console.log('[latih/rekam] dilewati: asset/clip_60s.mp4 tidak ada');
+if (!adaKlip) console.log('[latih/rekam] dilewati: riset/asset/clip_60s.mp4 tidak ada');
 
 const JAM_PALSU = Date.UTC(2026, 11, 1, 10, 15); // 17:15 WIB
 const KONTEKS: KonteksRekam = { actor: null };

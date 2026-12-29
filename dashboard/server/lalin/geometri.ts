@@ -1,5 +1,5 @@
 /**
- * Geometri murni untuk logika lalu lintas (port `side`, `seg_t`, `sign` dari `asset/yolo_traffic.py`).
+ * Geometri murni untuk logika lalu lintas (port `side`, `seg_t`, `sign` dari `riset/asset/yolo_traffic.py`).
  * Tanpa API khusus Node atau Bun (aman dibundel ke browser). Koordinat dalam piksel kecuali disebut lain.
  */
 

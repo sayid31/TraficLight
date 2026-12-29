@@ -509,7 +509,7 @@ describe('endpoint pralabel', () => {
   });
 });
 
-const KLIP = resolve(import.meta.dir, '../../../asset/clip_60s.mp4');
+const KLIP = resolve(import.meta.dir, '../../../riset/asset/clip_60s.mp4');
 const adaNyata =
   existsSync(konfigDeteksi().model) &&
   existsSync(KLIP) &&

@@ -478,7 +478,7 @@ describe('sapuSisaGt', () => {
 describe('ukurKlip (sumber dan detektor palsu)', () => {
   test('mengembalikan dua varian, frame terhitung, batal menghentikan', async () => {
     const konfig = bangunKonfigKlipUji(
-      readFileSync(join(import.meta.dir, '../../../asset/config.json'), 'utf8'),
+      readFileSync(join(import.meta.dir, '../../../riset/asset/config.json'), 'utf8'),
     );
     const buatSumber = (n: number): SumberVideo => {
       const info = {

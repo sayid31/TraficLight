@@ -1,5 +1,5 @@
 /**
- * Pengukur antrean piksel (port `QueueMeter` dari `asset/yolo_traffic.py`), tanpa YOLO dan tanpa OpenCV.
+ * Pengukur antrean piksel (port `QueueMeter` dari `riset/asset/yolo_traffic.py`), tanpa YOLO dan tanpa OpenCV.
  *
  * Zona dibagi menjadi `nPita` pita sejajar garis henti dengan tebal sama dalam piksel (jarak tegak lurus dari
  * garis henti ke arah sisi datang kendaraan). Frame dan latar (jalan kosong) di-blur Gaussian 5x5, selisih

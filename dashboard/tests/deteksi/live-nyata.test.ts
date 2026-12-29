@@ -1,7 +1,7 @@
 /**
  * UJI NYATA tampilan live (model ONNX asli, ffmpeg asli). DILEWATI kecuali diminta lewat env, karena lama dan
  * memakai CPU/jaringan:
- *   LIVE_UJI_NYATA=1  [LIVE_UJI_DETIK=180]  : mode rekaman pada asset/clip_60s.mp4 (butuh FFMPEG_PATH)
+ *   LIVE_UJI_NYATA=1  [LIVE_UJI_DETIK=180]  : mode rekaman pada riset/asset/clip_60s.mp4 (butuh FFMPEG_PATH)
  *   LIVE_UJI_CCTV=auto|<id> [LIVE_UJI_CCTV_DETIK=45] : SATU sesi CCTV live (cek status dulu), HANYA angka.
  * Keluaran hanya angka (FPS, latensi, jumlah kotak, ukuran frame); isi frame tidak dilihat dan tidak ditulis ke
  * disk; alamat CCTV tidak pernah dicetak. Basis data = berkas sementara dari tests/preload.ts.
@@ -97,9 +97,9 @@ describe.skipIf(!REKAMAN)('uji nyata mode rekaman (clip_60s.mp4, model asli)', (
     'sesi beberapa menit: FPS efektif, latensi, kotak per frame, perbandingan kasar dengan fixture Python',
     async () => {
       const detik = Number(process.env.LIVE_UJI_DETIK ?? 180);
-      // penanda klip-uji dari asset/config.json (BASIS DATA UJI sementara; basis data pengguna tidak disentuh)
+      // penanda klip-uji dari riset/asset/config.json (BASIS DATA UJI sementara; basis data pengguna tidak disentuh)
       const cfg = periksaKonfigPython(
-        JSON.parse(readFileSync(path.join(ROOT, 'asset/config.json'), 'utf8')),
+        JSON.parse(readFileSync(path.join(ROOT, 'riset/asset/config.json'), 'utf8')),
       );
       simpanVersi({
         kameraId: 'klip-uji',

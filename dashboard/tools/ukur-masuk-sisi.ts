@@ -10,7 +10,7 @@
  * terhadap hitungan manual. Tanpa GT: angka pembanding, BUKAN akurasi.
  *
  * Pemakaian:
- *   bun run --cwd "<jalur>\dashboard" tools/ukur-masuk-sisi.ts --klip ..\asset\clip_60s.mp4
+ *   bun run --cwd "<jalur>\dashboard" tools/ukur-masuk-sisi.ts --klip ..\riset\asset\clip_60s.mp4
  *     [--nama <klip di GT>] [--gt <ground_truth.csv>] [--kamera klip-uji] [--db storage/app.db]
  *     [--penanda <konfig.json> | --config-asset [--garis-masuk-sintetis]] [--latar <png>]
  *     [--model <onnx>] [--stride N] [--intra N] [--out tools/hasil/masuk-sisi]
@@ -77,7 +77,7 @@ function bacaArgumen(argv: readonly string[]): Argumen {
       nilai.set(k, v);
     }
   }
-  const klip = nilai.get('klip') ?? path.join(ROOT, 'asset', 'clip_60s.mp4');
+  const klip = nilai.get('klip') ?? path.join(ROOT, 'riset', 'asset', 'clip_60s.mp4');
   const n = (k: string) => (nilai.has(k) ? Number(nilai.get(k)) : null);
   return {
     klip,
@@ -104,7 +104,7 @@ function muatPenanda(a: Argumen): { konfig: KonfigKamera; sumber: string } {
     };
   if (a.configAsset) {
     const konfig = bangunKonfigKlipUji(
-      readFileSync(path.join(ROOT, 'asset', 'config.json'), 'utf8'),
+      readFileSync(path.join(ROOT, 'riset', 'asset', 'config.json'), 'utf8'),
     );
     if (a.sintetis) {
       const kaki = konfig.kaki[0];
@@ -118,7 +118,10 @@ function muatPenanda(a: Argumen): { konfig: KonfigKamera; sumber: string } {
         dari: n(GARIS_MASUK_PX.dari),
       };
     }
-    return { konfig, sumber: `asset/config.json${a.sintetis ? ' + garis masuk sintetis' : ''}` };
+    return {
+      konfig,
+      sumber: `riset/asset/config.json${a.sintetis ? ' + garis masuk sintetis' : ''}`,
+    };
   }
   // Versi aktif kamera dari DB, dibuka HANYA-BACA (tidak menjalankan migrasi, tidak menulis).
   const db = new Database(a.db, { readonly: true });
@@ -209,7 +212,7 @@ async function main() {
     fpsVideo,
     deteksi: async (rgb, w, h) => ({ dets: (await ort.deteksi(rgb, w, h)).dets, inferMs: 0 }),
     konfig,
-    latar: (l, t) => muatLatar(a.latar ?? path.join(ROOT, 'asset', 'latar.png'), l, t),
+    latar: (l, t) => muatLatar(a.latar ?? path.join(ROOT, 'riset', 'asset', 'latar.png'), l, t),
     dedup,
     antreanIo: { io, kunci },
   }).finally(() => ort.lepas());

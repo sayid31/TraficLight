@@ -1,5 +1,5 @@
 /**
- * Alat sekali jalan (plan 2026-11-25 C(2)): impor penanda kamera `klip-uji` dari `asset/config.json` (HANYA
+ * Alat sekali jalan (plan 2026-11-25 C(2)): impor penanda kamera `klip-uji` dari `riset/asset/config.json` (HANYA
  * dibaca), supaya mode rekaman di dashboard menghitung masuk/keluar.
  *
  * Alur: baca config.json -> `periksaKonfigPython` -> `dariKonfigPython` (normalisasi terhadap ukuran klip
@@ -10,7 +10,7 @@
  *
  * Pemakaian (server dev HARUS dihentikan dulu: SQLite hanya boleh ditulis satu proses):
  *   bun run --cwd "<jalur>\dashboard" tools/impor-penanda-klip-uji.ts --db storage/app.db
- * Opsi: --config <jalur> (bawaan ../asset/config.json), --lebar 1280 --tinggi 574, --timpa.
+ * Opsi: --config <jalur> (bawaan ../riset/asset/config.json), --lebar 1280 --tinggi 574, --timpa.
  * `--db` wajib supaya basis data tujuan selalu disebut jelas (relatif ke folder kerja, mis. `--cwd` dashboard).
  */
 import { readFileSync } from 'node:fs';
@@ -21,9 +21,9 @@ import { validasiKonfig } from '../server/lalin/penanda/validasi';
 export const KAMERA_KLIP_UJI = 'klip-uji';
 export const CATATAN_IMPOR = 'Impor dari asset/config.json';
 export const PENULIS_SISTEM = { id: 'sistem', nama: 'sistem', email: '' } as const;
-/** Ukuran `asset/clip_60s.mp4` (= ukuran acuan koordinat piksel config.json). */
+/** Ukuran `riset/asset/clip_60s.mp4` (= ukuran acuan koordinat piksel config.json). */
 export const UKURAN_KLIP_UJI = { lebar: 1280, tinggi: 574 } as const;
-export const JALUR_CONFIG_BAWAAN = path.resolve(import.meta.dir, '../../asset/config.json');
+export const JALUR_CONFIG_BAWAAN = path.resolve(import.meta.dir, '../../riset/asset/config.json');
 
 export interface OpsiKonfigKlipUji {
   kameraId?: string;
@@ -110,12 +110,14 @@ async function utama(args: string[]): Promise<number> {
   const konfig = bangunKonfigKlipUji(readFileSync(jalurConfig, 'utf8'), { lebar, tinggi });
   const h = await imporPenanda(konfig, { timpa: args.includes('--timpa') });
   if (h.status === 'sama') {
-    console.log(`Tidak ada perubahan: versi aktif ${h.nomor} sudah sama dengan asset/config.json.`);
+    console.log(
+      `Tidak ada perubahan: versi aktif ${h.nomor} sudah sama dengan riset/asset/config.json.`,
+    );
     return 0;
   }
   if (h.status === 'beda') {
     console.error(
-      `Versi aktif ${h.nomor} kamera ${konfig.kameraId} berbeda dari asset/config.json (mungkin digambar di editor). ` +
+      `Versi aktif ${h.nomor} kamera ${konfig.kameraId} berbeda dari riset/asset/config.json (mungkin digambar di editor). ` +
         'Tidak ada yang diubah. Tambahkan --timpa untuk tetap mengimpor (versi lama tetap ada untuk rollback).',
     );
     return 3;

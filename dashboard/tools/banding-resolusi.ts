@@ -1,7 +1,7 @@
 /**
  * Banding resolusi masukan model (30 Nov 2026, plan 2026-11-30-matangkan-satu-kaki langkah 2).
  *
- * `asset/clip_60s.mp4` stride 3 (600 frame; hanya dibaca, tidak ditampilkan), `asset/config.json` (penanda "klip-uji"
+ * `riset/asset/clip_60s.mp4` stride 3 (600 frame; hanya dibaca, tidak ditampilkan), `riset/asset/config.json` (penanda "klip-uji"
  * lewat konversi seperti alat impor C(2)). Per model: ffmpeg -> MesinOrt (conf 0,1, intra thread) -> dedup ->
  * ByteTrack -> PenyambungTrack -> MesinLalin (jalur sama dengan pengelola live). Dicatat per model: kotak per frame
  * (pasca-NMS, pasca-dedup), di zona antrean, kotak kecil (luas < persentil 25 kotak model PEMBANDING PERTAMA, ambang
@@ -28,7 +28,7 @@ import { bangunKonfigKlipUji } from './impor-penanda-klip-uji';
 
 const DIR = path.resolve(import.meta.dir, '..');
 const ROOT = path.resolve(DIR, '..');
-const KLIP = path.join(ROOT, 'asset', 'clip_60s.mp4');
+const KLIP = path.join(ROOT, 'riset', 'asset', 'clip_60s.mp4');
 const MODEL_DIR = path.join(DIR, 'storage', 'model');
 const STRIDE = 3;
 const FPS_EFEKTIF = 10;
@@ -174,7 +174,9 @@ async function jalan(model: string, intra: number, batas: number, ambangKecil: n
   const sumber = BerkasVideo({ jalur: KLIP, stride: STRIDE, label: 'klip-uji' });
   await sumber.buka();
   const { lebar, tinggi } = sumber.info;
-  const konfig = bangunKonfigKlipUji(readFileSync(path.join(ROOT, 'asset', 'config.json'), 'utf8'));
+  const konfig = bangunKonfigKlipUji(
+    readFileSync(path.join(ROOT, 'riset', 'asset', 'config.json'), 'utf8'),
+  );
   const j = new JalurUkur(model, keKonfigPython(konfig, { lebar, tinggi }), lebar, tinggi, intra);
   await j.muat();
   let n = 0;
@@ -212,7 +214,7 @@ if (import.meta.main) {
   const intra = Number(argumen('--intra')[0] ?? 8);
   for (const m of model)
     if (!existsSync(m)) throw new Error(`model tidak ada: ${path.basename(m)}`);
-  if (!existsSync(KLIP)) throw new Error('asset/clip_60s.mp4 tidak ada');
+  if (!existsSync(KLIP)) throw new Error('riset/asset/clip_60s.mp4 tidak ada');
   const semua: Awaited<ReturnType<typeof jalan>>[] = [];
   let ambang: number | null = null;
   for (const m of model) {

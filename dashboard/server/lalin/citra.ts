@@ -1,6 +1,6 @@
 /**
  * Operasi citra murni TypeScript (tanpa OpenCV, tanpa API Node/Bun) untuk pengukur antrean piksel.
- * Port dari fungsi OpenCV yang dipakai `asset/yolo_traffic.py`:
+ * Port dari fungsi OpenCV yang dipakai `riset/asset/yolo_traffic.py`:
  *   - `cv2.fillPoly` (LINE_8, shift 0)               -> `maskPoligon`
  *   - `cv2.GaussianBlur(img, (5, 5), 0)` (uint8)     -> `buramGauss5x5`
  *   - `cv2.morphologyEx(MORPH_OPEN, ones(3,3))`      -> `bukaMorfologi3x3`
