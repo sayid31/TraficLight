@@ -3,6 +3,7 @@ import {
   argsHeaderFfmpeg,
   headerFetch,
   headerSumber,
+  pasangPembacaHeader,
   uraiEnvHeaderSumber,
 } from '../../server/cctv/header-sumber';
 import { argsSnapshot } from '../../server/cctv/snapshot';
@@ -159,6 +160,21 @@ describe('pemasangan di semua jalur', () => {
     expect(dilihat[1].origin).toBe(ATCS);
     expect(dilihat[2].referer).toBeUndefined();
     expect(dilihat[2]['user-agent']).toBe('pemeriksa-cctv/1.0');
+  });
+});
+
+describe('pembaca header di globalThis', () => {
+  test('pembaca terpasang terbaca lewat globalThis (satu untuk semua salinan modul) dan bisa dilepas', () => {
+    const g = globalThis as typeof globalThis & { __pembacaHeaderCctv?: unknown };
+    pasangPembacaHeader((id) => (id === 'kota-g-1' ? { referer: 'https://g.example.org' } : null));
+    try {
+      expect(typeof g.__pembacaHeaderCctv).toBe('function');
+      expect(headerSumber('kota-g-1')).toEqual({ referer: 'https://g.example.org' });
+      expect(headerSumber('lain')).toEqual({});
+    } finally {
+      pasangPembacaHeader(null);
+    }
+    expect(g.__pembacaHeaderCctv).toBeNull();
   });
 });
 

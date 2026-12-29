@@ -9,6 +9,7 @@ import path from 'node:path';
 import { eq } from 'drizzle-orm';
 import { DaftarCctv } from '../../server/cctv/daftar';
 import { imporKameraSekali, KUNCI_IMPOR_SELESAI } from '../../server/cctv/impor';
+import { gantiLayananCctv, layananCctv } from '../../server/cctv/layanan';
 import { sumberCctvDb } from '../../server/cctv/sumber-db';
 import { db } from '../../server/db';
 import { cctv, cctvMeta } from '../../server/db/schema';
@@ -99,12 +100,38 @@ describe('imporKameraSekali', () => {
     expect(d.headerDb('mgl-1')).toBeNull();
   });
 
-  test('CSV tidak ada: tetap impor dengan url kosong, tanpa penanda; CSV muncul kemudian mengisi alamat', () => {
+  test('tanpa CSV, impor kedua tidak mengembalikan kamera berkas yang dihapus dan tidak menghapus kamera ui', () => {
+    rmSync(jalur('urlcctv.csv'));
+    imporKameraSekali(opsi());
+    db.delete(cctv).where(eq(cctv.id, 'bukan-di-csv')).run();
+    db.insert(cctv)
+      .values({ id: 'mgl-ui', nama: 'Dari UI', url: 'https://u.example.org/a.m3u8', dijaga: true })
+      .run();
+    // kamera ui yang id-nya sama dengan kamera pilihan: tidak boleh digantikan lagi setelah penanda ada
+    db.delete(cctv).where(eq(cctv.id, 'mgl-1')).run();
+    db.insert(cctv)
+      .values({
+        id: 'mgl-1',
+        nama: 'Ui Bentrok',
+        url: 'https://v.example.org/a.m3u8',
+        dijaga: true,
+      })
+      .run();
+    const h2 = imporKameraSekali(opsi());
+    expect(h2).toMatchObject({ sudahSelesai: true, diimpor: 0, tambahanDigantikan: 0 });
+    const ids = semua().map((r) => r.id);
+    expect(ids).not.toContain('bukan-di-csv');
+    expect(ids).toContain('mgl-ui');
+    const bentrok = semua().find((r) => r.id === 'mgl-1');
+    expect(bentrok).toMatchObject({ asalImpor: 'ui', nama: 'Ui Bentrok' });
+  });
+
+  test('CSV tidak ada: tetap impor dengan url kosong dan penanda; CSV muncul kemudian mengisi alamat', () => {
     rmSync(jalur('urlcctv.csv'));
     const h = imporKameraSekali(opsi());
     expect(h.diimpor).toBe(4);
     expect(semua().every((r) => r.url === '')).toBe(true);
-    expect(db.select().from(cctvMeta).all()).toHaveLength(0);
+    expect(db.select().from(cctvMeta).all()).toHaveLength(1);
     const d = new DaftarCctv({ ...opsi(), db: sumberCctvDb });
     expect(d.muat().kamera).toHaveLength(4);
     expect(d.urlUntuk('mgl-1')).toBeNull();
@@ -162,5 +189,39 @@ describe('imporKameraSekali', () => {
     expect(teks).toContain('1 bentrok dilewati');
     expect(teks).not.toContain(RAHASIA);
     expect(teks).not.toContain('KUNCI1');
+  });
+});
+
+describe('layananCctv() jalur boot bawaan', () => {
+  const ENV = ['CCTV_CSV', 'CCTV_PILIHAN', 'CCTV_SUMBER'] as const;
+  const awal = Object.fromEntries(ENV.map((k) => [k, process.env[k]]));
+  afterEach(() => {
+    for (const k of ENV) {
+      if (awal[k] === undefined) delete process.env[k];
+      else process.env[k] = awal[k];
+    }
+    gantiLayananCctv(null);
+  });
+
+  test('impor sekali lalu daftar dari DB: kamera pilihan tampil, alamat terbaca server, tanpa bocor di daftar', () => {
+    process.env.CCTV_CSV = jalur('urlcctv.csv');
+    process.env.CCTV_PILIHAN = jalur('pilihan.json');
+    delete process.env.CCTV_SUMBER;
+    gantiLayananCctv(null);
+    const l = layananCctv();
+    const isi = l.daftar.muat();
+    expect(isi.kamera.map((k) => k.id)).toEqual([
+      'mgl-1',
+      'denpasar-atcs-a1',
+      'tanpa-url',
+      'bukan-di-csv',
+    ]);
+    expect(l.daftar.urlUntuk('mgl-1')).toContain('KUNCI1');
+    expect(l.daftar.headerDb('denpasar-atcs-a1')).toEqual({ referer: ATCS, origin: ATCS });
+    expect(JSON.stringify(isi)).not.toContain(RAHASIA);
+    expect(
+      db.select().from(cctvMeta).where(eq(cctvMeta.kunci, KUNCI_IMPOR_SELESAI)).all(),
+    ).toHaveLength(1);
+    expect(layananCctv()).toBe(l); // singleton
   });
 });

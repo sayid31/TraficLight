@@ -500,6 +500,30 @@ describe('SSRF lewat API', () => {
     expect(dipanggil).toBe(new URL(URL_UJI).href);
     expect((await minta('POST', '/cctv/tambahan/tidak-ada/uji', s.cookie)).status).toBe(404);
   });
+
+  test('uji kamera tersimpan: 403 lalu 200 dengan Referer otomatis -> kolom terisi, API hanya boolean', async () => {
+    const s = await siap.pengguna('super');
+    const id = await tambahKamera(s.cookie, 'Kamera Ref Otomatis');
+    fetchPalsu = (async (_u: string, init?: RequestInit) => {
+      const h = (init?.headers ?? {}) as Record<string, string>;
+      return h.referer ? new Response(PLAYLIST) : new Response('no', { status: 403 });
+    }) as unknown as typeof fetch;
+    const r = await minta('POST', `/cctv/tambahan/${id}/uji`, s.cookie);
+    expect(r.status).toBe(200);
+    expect(r.json.hasil).toMatchObject({ hidup: true, refererOtomatis: true });
+    const asal = new URL(URL_UJI).origin;
+    expect(db.select().from(cctv).where(eq(cctv.id, id)).get()).toMatchObject({
+      referer: asal,
+      origin: asal,
+      refererOtomatis: true,
+    });
+    expect(r.teks).not.toContain(HOST);
+    expect(efekLive).toEqual([[id, true]]); // sumber berubah: sesi dimulai ulang dengan Referer baru
+    const daftar = await minta('GET', '/cctv/tambahan', s.cookie);
+    const k = daftar.json.kamera.find((x: { id: string }) => x.id === id);
+    expect(k).toMatchObject({ adaReferer: true, refererOtomatis: true });
+    expect(daftar.teks).not.toContain(HOST);
+  });
 });
 
 describe('tanpa kebocoran', () => {

@@ -106,11 +106,12 @@ function tabelEnv(): Record<string, HeaderSumber> {
 
 /** Pembaca header per kamera dari DB (dipasang `layanan.ts`; modul ini tidak mengimpor DB). */
 export type PembacaHeader = (kameraId: string) => HeaderSumber | null;
-let pembacaHeader: PembacaHeader | null = null;
+// Di globalThis: salinan modul ini di bundel SSR harus melihat pembaca yang dipasang proses Bun.
+const g = globalThis as typeof globalThis & { __pembacaHeaderCctv?: PembacaHeader | null };
 
 /** Pasang (atau lepas dengan null) pembaca header per kamera. */
 export function pasangPembacaHeader(p: PembacaHeader | null): void {
-  pembacaHeader = p;
+  g.__pembacaHeaderCctv = p;
 }
 
 function awalanTerbaik(tabel: Record<string, HeaderSumber>, kameraId: string): HeaderSumber | null {
@@ -129,7 +130,8 @@ export function headerSumber(kameraId: string | null | undefined): HeaderSumber 
   if (!kameraId) return {};
   const dariEnv = awalanTerbaik(tabelEnv(), kameraId);
   if (dariEnv) return dariEnv;
-  if (pembacaHeader) return pembacaHeader(kameraId) ?? {};
+  const pembaca = g.__pembacaHeaderCctv;
+  if (pembaca) return pembaca(kameraId) ?? {};
   return awalanTerbaik({ ...AWALAN_AWAL }, kameraId) ?? {};
 }
 

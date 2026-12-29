@@ -572,3 +572,29 @@ describe('DaftarCctv (CSV sintetis)', () => {
     );
   });
 });
+
+describe('PengambilSnapshot: buang() selagi mengambil', () => {
+  test('hasil yang selesai setelah buang() tidak ditulis ke cache; ambil berikutnya membuka ffmpeg lagi', async () => {
+    let lepas: () => void = () => {};
+    const tahan = new Promise<void>((r) => {
+      lepas = r;
+    });
+    const { s, jam, cat } = buatSnapshot({ a: URL_RAHASIA }, () => ({
+      stdout: jpegPalsu(64, 36),
+      tahan,
+    }));
+    const p = s.ambil('a');
+    await new Promise((r) => setTimeout(r, 10));
+    s.buang('a'); // alamat/Referer berubah selagi ffmpeg berjalan
+    lepas();
+    const h = await p;
+    expect(h.dariCache).toBe(false);
+    jam.t += 1; // masih dalam jeda minimum: bila tertulis ke cache, hasilnya dariCache
+    const h2 = await s.ambil('a');
+    expect(h2.dariCache).toBe(false);
+    expect(cat.spawn).toBe(2);
+    // tanpa buang() di tengah: hasil tersimpan seperti biasa
+    jam.t += 1;
+    expect((await s.ambil('a')).dariCache).toBe(true);
+  });
+});

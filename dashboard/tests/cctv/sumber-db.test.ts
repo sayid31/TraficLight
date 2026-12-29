@@ -236,6 +236,65 @@ describe('status: jeda 30 menit per kamera', () => {
   });
 });
 
+describe('status: alamat berubah selama probe', () => {
+  test('Referer otomatis dari alamat lama dibuang; tanpa perubahan alamat tetap disimpan', async () => {
+    let urlKini = URL_A;
+    let lepas: () => void = () => {};
+    const tahan = new Promise<void>((r) => {
+      lepas = r;
+    });
+    const disimpan: string[] = [];
+    const s = new PemantauStatus({
+      urlUntuk: () => urlKini,
+      periksa: async () => {
+        await tahan;
+        return {
+          hidup: true,
+          alasan: null,
+          kodeHttp: 200,
+          fakta: null,
+          cobaReferer: true,
+          refererOtomatis: ASAL,
+        };
+      },
+      saatRefererOtomatis: (id) => disimpan.push(id),
+    });
+    const p = s.periksaSekarang('k', false);
+    await new Promise((r) => setTimeout(r, 5)); // probe sudah mulai dengan alamat lama
+    urlKini = 'https://alamat-baru.example.org/live.m3u8'; // diubah selagi probe berjalan
+    lepas();
+    expect((await p).status).toBe('hidup');
+    expect(disimpan).toEqual([]);
+
+    const s2 = new PemantauStatus({
+      urlUntuk: () => URL_A,
+      periksa: async () => ({
+        hidup: true,
+        alasan: null,
+        kodeHttp: 200,
+        fakta: null,
+        cobaReferer: true,
+        refererOtomatis: ASAL,
+      }),
+      saatRefererOtomatis: (id) => disimpan.push(id),
+    });
+    await s2.periksaSekarang('k2', false);
+    expect(disimpan).toEqual(['k2']);
+  });
+
+  test('isiRefererOtomatis dengan urlProbe: alamat kini beda = tidak mengisi', async () => {
+    const { isiRefererOtomatis } = await import('../../server/cctv/sumber-db');
+    db.insert(cctv).values({ id: 'r', nama: 'R', url: URL_A }).run();
+    expect(isiRefererOtomatis('r', ASAL, 'https://lama.example.org/x.m3u8')).toBe(false);
+    expect(db.select().from(cctv).where(eq(cctv.id, 'r')).get()?.referer).toBeNull();
+    expect(isiRefererOtomatis('r', ASAL, URL_A)).toBe(true);
+    expect(db.select().from(cctv).where(eq(cctv.id, 'r')).get()).toMatchObject({
+      referer: ASAL,
+      refererOtomatis: true,
+    });
+  });
+});
+
 describe('layanan dengan DB: Referer otomatis tersimpan tanpa bocor', () => {
   test('403 -> berhasil: kolom terisi, referer_otomatis=1, log tanpa alamat/Referer; nilai tidak ditimpa', async () => {
     db.insert(cctv).values({ id: 'kota-y-1', nama: 'Y', url: URL_A, dijaga: true }).run();

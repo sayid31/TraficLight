@@ -3,8 +3,9 @@
  * `urlcctv.csv` (alamat, kelompok, format, keterangan). Berkas tidak diubah atau dihapus. Kamera lama dari tabel
  * `cctv_tambahan` sudah disalin oleh migrasi 0009 (asal 'ui'); bila id-nya sama dengan kamera berkas, berkas menang
  * (perilaku lama: kamera tambahan yang bentrok tersembunyi). Penanda `impor_selesai` di `cctv_meta` menutup impor,
- * jadi pemanggilan berikutnya tidak menambah atau mengubah baris. Tanpa CSV: kamera masuk dengan `url=''` tanpa
- * penanda, dan tiap pemanggilan mengisi alamat yang masih kosong sampai CSV ada. Log hanya jumlah, tanpa alamat.
+ * jadi pemanggilan berikutnya tidak menambah, menghapus, atau mengubah kamera pilihan. Tanpa CSV: kamera masuk dengan
+ * `url=''` dan penanda tetap ditulis (kamera yang dihapus pengguna tidak kembali, kamera 'ui' tidak dihapus lagi);
+ * tiap pemanggilan mengisi alamat yang masih kosong sampai CSV ada. Log hanya jumlah, tanpa alamat.
  */
 import { readFileSync } from 'node:fs';
 import { and, eq, ne } from 'drizzle-orm';
@@ -125,11 +126,10 @@ export function imporKameraSekali(o: OpsiImpor): HasilImpor {
           if (masuk > 0) hasil.diimpor++;
           else hasil.bentrokDilewati++;
         }
-        if (csv)
-          tx.insert(cctvMeta)
-            .values({ kunci: KUNCI_IMPOR_SELESAI, nilai: sekarang.toISOString() })
-            .onConflictDoNothing()
-            .run();
+        tx.insert(cctvMeta)
+          .values({ kunci: KUNCI_IMPOR_SELESAI, nilai: sekarang.toISOString() })
+          .onConflictDoNothing()
+          .run();
       });
     }
   }

@@ -185,7 +185,8 @@ export class PemantauStatus {
               }))
           )(url, id, opsi);
           if (hasil.cobaReferer) this.terakhirCoba403.set(id, this.sekarang());
-          if (hasil.hidup && hasil.refererOtomatis)
+          // Alamat berubah selama probe berjalan: Referer hasil probe milik alamat lama, buang.
+          if (hasil.hidup && hasil.refererOtomatis && this.o.urlUntuk(id) === url)
             this.simpanRefererOtomatis(id, hasil.refererOtomatis);
         } catch (e) {
           this.o.log?.(id, `pemeriksaan gagal: ${pesanGalatAman(e, turunanRahasia(url))}`, {

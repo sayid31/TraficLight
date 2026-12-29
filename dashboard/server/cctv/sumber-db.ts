@@ -56,13 +56,20 @@ export function bacaUrlDb(id: string): string | null {
 
 /**
  * Isi Referer/Origin otomatis (setelah 403 lalu berhasil dengan origin alamat sendiri). Hanya bila kamera belum
- * punya Referer, supaya isian pemilik tidak tertimpa. Mengembalikan true bila baris berubah.
+ * punya Referer, supaya isian pemilik tidak tertimpa. `urlProbe` (alamat yang diprobe): bila diberikan dan alamat
+ * kamera kini beda (diubah selama probe), hasil dibuang. Mengembalikan true bila baris berubah.
  */
-export function isiRefererOtomatis(id: string, origin: string): boolean {
+export function isiRefererOtomatis(id: string, origin: string, urlProbe?: string): boolean {
   const r = db
     .update(cctv)
     .set({ referer: origin, origin, refererOtomatis: true, diubahPada: new Date() })
-    .where(and(eq(cctv.id, id), isNull(cctv.referer)))
+    .where(
+      and(
+        eq(cctv.id, id),
+        isNull(cctv.referer),
+        ...(urlProbe === undefined ? [] : [eq(cctv.url, urlProbe)]),
+      ),
+    )
     .returning({ id: cctv.id })
     .all();
   return r.length > 0;

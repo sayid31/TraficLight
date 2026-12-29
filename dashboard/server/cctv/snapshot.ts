@@ -224,6 +224,8 @@ export class PengambilSnapshot {
   private readonly o: OpsiSnapshot;
   private aktif: string | null = null;
   private readonly cache = new Map<string, HasilSnapshot>();
+  /** Versi cache per kamera; naik di `buang()` agar hasil yang selesai sesudahnya tidak ditulis. */
+  private readonly versi = new Map<string, number>();
 
   constructor(opsi: OpsiSnapshot) {
     this.o = opsi;
@@ -263,6 +265,7 @@ export class PengambilSnapshot {
         'Satu kamera sedang diambil gambarnya. Tunggu beberapa detik, lalu coba lagi.',
       );
     const privasi = this.o.privasi(id);
+    const versiAwal = this.versi.get(id) ?? 0;
     this.aktif = id;
     try {
       const jpeg = await this.jalankan(id, url, filterPrivasi(privasi));
@@ -274,7 +277,8 @@ export class PengambilSnapshot {
           'Gambar dari kamera tidak bisa diambil (bukan gambar yang valid).',
         );
       const hasil: HasilSnapshot = { jpeg, ...dim, diambilMs: this.sekarang(), dariCache: false };
-      this.cache.set(id, hasil);
+      // Kamera diubah/dihapus (`buang`) selagi mengambil: gambar dari alamat lama tidak boleh masuk cache.
+      if ((this.versi.get(id) ?? 0) === versiAwal) this.cache.set(id, hasil);
       return hasil;
     } finally {
       this.aktif = null;
@@ -284,6 +288,7 @@ export class PengambilSnapshot {
   /** Buang gambar cache kamera (setelah alamat/Referer kamera diubah atau kamera dihapus). */
   buang(id: string): void {
     this.cache.delete(id);
+    this.versi.set(id, (this.versi.get(id) ?? 0) + 1);
   }
 
   private pangkas(now: number): void {

@@ -8,7 +8,7 @@
 import { eq, sql } from 'drizzle-orm';
 import { db } from '../db';
 import { cctv, cctvTambahan, simpang, simpangKaki } from '../db/schema';
-import { bacaUrlDb } from './sumber-db';
+import { bacaUrlDb, isiRefererOtomatis } from './sumber-db';
 import {
   GalatUrl,
   type HasilProbe,
@@ -465,6 +465,11 @@ export class LayananTambahan {
       probeDaftarPutar(url, { ...this.opsiProbe(), kameraId: id }),
     );
     this.o.log?.(id, `uji cctv: ${h.hidup ? 'hidup' : (h.kode ?? 'mati')}`);
+    // Referer yang ditemukan uji disimpan (hanya bila kamera belum punya Referer dan alamatnya belum berubah).
+    if (h.hidup && h.refererOtomatis && isiRefererOtomatis(id, h.refererOtomatis, url)) {
+      this.o.log?.(id, 'Referer terisi otomatis setelah uji');
+      this.o.saatUbah?.(id, 'sumber');
+    }
     return publikProbe(h);
   }
 }
