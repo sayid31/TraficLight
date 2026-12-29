@@ -7,6 +7,7 @@ Semua perubahan penting di project ini dicatat di sini. Format mengikuti
 ## [Unreleased]
 
 ### Added
+- Halaman Kamera kini tetap bisa menonton live saat live simpang berjalan (29 Des 2026; belum dilihat di browser dan belum diuji dengan CCTV nyata). Kamera yang bagian dari simpang tampil sebagai "Menonton live simpang <nama>" dengan tombol "Berhenti menonton" (simpang tidak ikut berhenti; bila simpang berhenti ada tombol "Lanjut live satu kamera"). Kamera di luar simpang tampil sebagai "Video saja: deteksi dimatikan selagi simpang berjalan" (tanpa kotak, hitungan, dan FPS; butuh tampilan MSE). Bila simpang menyala untuk kamera yang sedang ditonton, tampilan pindah sendiri jadi tontonan simpang.
 - Rekam klip di menu Latih kini bisa menumpang live simpang yang sedang dipantau (28 Des 2026; belum dilihat di browser): rekaman diambil dari aliran live yang sama tanpa sambungan baru ke CCTV dan live tetap berjalan, dengan keterangan "Merekam dari live yang sedang berjalan". Bila live berhenti di tengah, klip diberi tanda "Terpotong" beserta alasannya. Pesan baru bila kamera bukan bagian live yang berjalan atau live memakai tampilan gambar (JPEG).
 
 ### Changed
