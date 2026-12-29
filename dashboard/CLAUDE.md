@@ -23,7 +23,12 @@ Bagian yang tidak berlaku dipindah ke "Arsip" di bagian bawah. Bila ragu, kode a
   yang tidak muat berstatus "Tidak berjalan: kapasitas penuh"); maksimal 4 kamera per simpang (batas
   `DETEKSI_KAMERA_MAKS`; CPU 1 kamera); pemantauan otomatis boleh dimatikan lewat env (nama persis: lihat plan
   pantau-otomatis-adaptif); live satu
-  kamera (halaman kamera, Latih/rekam) tetap berlaku di luar mode simpang; rekam klip di Latih boleh menumpang aliran
+  kamera (halaman kamera, Latih/rekam) tetap berlaku di luar mode simpang; sejak 29 Des 2026 (perintah pemilik) live satu
+  kamera di halaman Kamera boleh berjalan bersamaan dengan live simpang HANYA dalam mode "video saja" (tanpa deteksi,
+  tanpa menulis video/frame ke disk, satu koneksi hulu per sesi, wajib MSE) untuk kamera di luar simpang yang live;
+  kamera yang termasuk simpang live ditonton lewat sesi simpang (bergabung, tanpa sesi baru); simpang yang menyala tidak
+  ditunda oleh sesi video-saja, dan bila kameranya sama, sesi video-saja dialihkan otomatis menjadi penonton simpang;
+  env `DETEKSI_LIVE_SATU_BERSAMA=0` mengembalikan perilaku lama (live satu kamera ditolak saat simpang aktif); rekam klip di Latih boleh menumpang aliran
   live yang sedang berjalan (tanpa koneksi baru ke kamera, tanpa sambungan sumber ketiga) dan tetap boleh membuka
   sambungan sendiri bila tidak ada live; JANGAN melihat isi snapshot/frame CCTV di
   percakapan (hanya angka/status).

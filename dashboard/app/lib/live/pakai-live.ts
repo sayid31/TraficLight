@@ -84,7 +84,12 @@ export function usePakaiLive() {
     };
     const k = new KlienLive({
       url: urlWsLive(window.location),
-      onStatus: setStatus,
+      tutupBilaSimpangBerhenti: true,
+      onStatus: (s) => {
+        setStatus(s);
+        // Simpang yang ditonton berhenti: pemutar dan gambar terakhir dibuang (sesi sudah ditutup klien).
+        if (s.simpangBerhenti) resetTampilan();
+      },
       onPenanda: setPenanda,
       onFrame: (f) => {
         if ((f.hitungan?.keluarBaru ?? 0) > 0) kedipMulai.current = performance.now();

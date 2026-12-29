@@ -13,6 +13,7 @@ import { env } from '../env';
 import { type Actor, resolveActor } from '../guard';
 import type { TontonSimpang } from './koleksi-live';
 import type { PesanKlien, PesanServer } from './kontrak-live';
+import { liveSatuBersamaAktif } from './kunci-kamera';
 import { GalatLive, type KlienLive, type KonteksLive, type PengelolaLive } from './pengelola';
 
 export const JALUR_WS_LIVE = '/api/app/live/ws';
@@ -120,6 +121,8 @@ export interface PenontonSimpang {
     konteks: KonteksLive,
     opsi?: { mse?: boolean },
   ): TontonSimpang;
+  /** Simpang live yang memantau kamera ini (baca-saja), atau null. Tidak ada = tanpa jalur "kamera simpang". */
+  simpangDenganKamera?(kameraId: string): { id: string; nama: string } | null;
 }
 
 /** Satu sambungan WebSocket (netral runtime): meneruskan pesan klien ke pengelola. */
@@ -138,7 +141,18 @@ export class SambunganLive {
     private readonly konteks: KonteksLive,
     private readonly pengelola: PengelolaLive,
     private readonly koleksi: (() => PenontonSimpang) | null = null,
-  ) {}
+  ) {
+    // Server memindahkan sesi video-saja ke sesi simpang: catat tile-nya supaya `henti`/tutup melepasnya.
+    this.klien.saatDialihkan = (t) => {
+      // Klien sudah `henti`/tutup selagi sesinya dicabut: pengalihan kalah, lepas tile yang baru terpasang.
+      if (this.niat === 'henti' || this.niat === 'tutup') {
+        t.pengelola.lepas(t.klien);
+        return;
+      }
+      this.tile = t;
+      this.niat = 'tile';
+    };
+  }
 
   private lepasTile(): void {
     const t = this.tile;
@@ -164,17 +178,31 @@ export class SambunganLive {
     const p = parsePesanKlien(teks);
     if (!p) return this.galat('PESAN_TIDAK_VALID', 'Pesan tidak dikenali.');
     const no = ++this.urutan;
-    this.niat = p.t === 'henti' ? 'henti' : p.simpangId !== undefined ? 'tile' : 'satu';
+    // Kamera bagian simpang live yang berjalan: ditonton lewat sesi simpang (tile), bukan sesi satu kamera baru.
+    let simpangId = p.t === 'mulai' ? p.simpangId : undefined;
+    if (
+      p.t === 'mulai' &&
+      simpangId === undefined &&
+      p.sumber === 'cctv' &&
+      liveSatuBersamaAktif()
+    ) {
+      try {
+        simpangId = this.koleksi?.().simpangDenganKamera?.(p.kameraId)?.id;
+      } catch {
+        simpangId = undefined; // pemeriksaan gagal: jatuh ke jalur sesi satu kamera (ditolak SIMPANG_AKTIF bila perlu)
+      }
+    }
+    this.niat = p.t === 'henti' ? 'henti' : simpangId !== undefined ? 'tile' : 'satu';
     if (p.t === 'henti') {
       if (this.tile) return this.lepasTile();
       return this.pengelola.henti(this.klien);
     }
-    if (p.simpangId !== undefined) {
+    if (simpangId !== undefined) {
       this.lepasTile();
       this.pengelola.lepas(this.klien);
       if (!this.koleksi) return this.galat('SIMPANG_TIDAK_AKTIF', 'Live simpang tidak tersedia.');
       try {
-        this.tile = this.koleksi().tonton(p.simpangId, p.kameraId, this.klien, this.konteks, {
+        this.tile = this.koleksi().tonton(simpangId, p.kameraId, this.klien, this.konteks, {
           mse: p.mse === true,
         });
       } catch (e) {

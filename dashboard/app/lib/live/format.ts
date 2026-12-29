@@ -96,6 +96,19 @@ export function teksPenonton(n: number): string | null {
   return n === 1 ? '1 penonton' : `${n} penonton`;
 }
 
+/** Badge penonton sesi simpang: halaman Kamera menonton live simpang yang sedang berjalan. */
+export function teksMenontonSimpang(nama: string): string {
+  return `Menonton live simpang ${nama}`;
+}
+
+export const TEKS_VIDEO_SAJA = 'Video saja: deteksi dimatikan';
+export const TEKS_TAMPILAN_RINGAN = 'Tampilan ringan';
+
+/** Alert saat simpang yang sedang ditonton berhenti (tanpa pindah otomatis ke live satu kamera). */
+export function teksSimpangBerhenti(nama: string): string {
+  return `Live simpang ${nama} berhenti, jadi tontonan ikut berhenti. Anda bisa lanjut menonton kamera ini sendiri.`;
+}
+
 /** Label kamera yang sedang ditayangkan: nama bila ada, lalu id (tanpa alamat). */
 export function labelKameraAktif(k: { id: string; nama: string | null }): string {
   return k.nama ? `${k.nama} (${k.id})` : k.id;
@@ -108,6 +121,8 @@ export function judulGalat(kode: string): string {
   // Live simpang (S4): mode satu kamera ditolak selagi simpang dipantau, dan simpang lain ditolak.
   if (k === 'SIMPANG_AKTIF' || k === 'SIMPANG_LAIN_AKTIF') return 'Simpang sedang dipantau';
   if (k === 'LIVE_KAMERA_AKTIF') return 'Live satu kamera sedang berjalan';
+  // Video saja (kamera di luar simpang yang berjalan) wajib video langsung; JPEG ditolak server.
+  if (k === 'VIDEO_BUTUH_MSE') return 'Video saja butuh pemutar video langsung';
   if (k.includes('AKTIF') || k.includes('SIBUK') || k.includes('LAIN'))
     return 'Kamera lain sedang dipantau';
   if (k.includes('IZIN') || k.includes('FORBIDDEN') || k.includes('401') || k.includes('403'))

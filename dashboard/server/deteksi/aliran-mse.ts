@@ -346,6 +346,11 @@ export interface OpsiSumberMse {
    * dikirim ke klien (tidak pernah mengirim aliran asli tanpa penutup privasi). Bawaan mati (C jalan terus).
    */
   enkodeMalas?: boolean;
+  /**
+   * Video saja: tanpa ffmpeg B (frame RGB deteksi). Hanya hulu (+ encode privasi bila perlu); `bingkai()` tidak
+   * pernah menghasilkan frame dan selesai saat sumber berakhir. Status 'berjalan' = init video diterima.
+   */
+  tanpaFrame?: boolean;
 }
 
 export class SumberFfmpegMse implements SumberMse {
@@ -559,17 +564,17 @@ export class SumberFfmpegMse implements SumberMse {
       try {
         const spawn = this.o.pemijah ?? spawnPipa;
         const hulu = spawn(biner, argsHulu(opsiArgs), false);
-        const deteksi = spawn(biner, argsDeteksi(opsiArgs), true);
+        const deteksi = this.o.tanpaFrame ? null : spawn(biner, argsDeteksi(opsiArgs), true);
         const malas = this.encodeUlang && this.o.enkodeMalas === true;
         const enkode = this.encodeUlang && !malas ? spawn(biner, argsEncode(opsiArgs), true) : null;
-        const proses = enkode ? [hulu, deteksi, enkode] : [hulu, deteksi];
+        const proses = [hulu, ...(deteksi ? [deteksi] : []), ...(enkode ? [enkode] : [])];
         this.proses = proses;
         // hanya proses PUTARAN INI (pewaktu lama tidak boleh membunuh putaran berikutnya)
         const bunuh = () => {
           for (const p of [...proses]) p.kill();
         };
         const penulis = [
-          new Penulis(deteksi.stdin),
+          ...(deteksi ? [new Penulis(deteksi.stdin)] : []),
           ...(enkode ? [new Penulis(enkode.stdin)] : []),
         ];
         if (enkode) this.encodeJalan = true;
@@ -667,6 +672,11 @@ export class SumberFfmpegMse implements SumberMse {
                 for (const f of h.fragmen) this.catat(this.jendelaSampel, hitungSampel(f));
                 if (h.init) {
                   const init = h.init;
+                  if (this.o.tanpaFrame && !adaFrame) {
+                    adaFrame = true; // tanpa frame deteksi: init hulu = sumber hidup
+                    gagalBeruntun = 0;
+                    this.status = 'berjalan';
+                  }
                   this.initTap = init;
                   this.untukSemuaTap((t) => t.init(init));
                 }
@@ -712,57 +722,59 @@ export class SumberFfmpegMse implements SumberMse {
         }
         tugas.push(bacaBaris(hulu.stderr, (b) => stderrTail.push(b)));
         // B: frame mentah + pts dari showinfo (urutan stdout dan stderr dicocokkan lewat nomor n)
-        tugas.push(
-          bacaBaris(deteksi.stderr, (b) => {
-            const s = parseShowinfo(b);
-            if (!s) {
-              if (/error|invalid|fail|unable/i.test(b)) stderrTail.push(b);
-              return;
-            }
-            const f = frameTunggu.get(s.n);
-            if (f) {
-              f.pts = s.pts;
-              frameTunggu.delete(s.n);
-            } else {
-              ptsTunggu.set(s.n, s.pts);
-              if (ptsTunggu.size > 200) ptsTunggu.delete(ptsTunggu.keys().next().value as number);
-            }
-          }),
-        );
-        tugas.push(
-          (async () => {
-            const pemecah = new PemecahFrame(ukuranFrame);
-            for await (const c of deteksi.stdout) {
-              if (this.ditutup) break;
-              for (const data of pemecah.push(c)) {
-                if (!adaFrame) {
-                  adaFrame = true;
-                  gagalBeruntun = 0;
-                  this.status = 'berjalan';
-                }
-                const n = nFrame++;
-                const diterima = sekarang();
-                const pts = ptsTunggu.get(n);
-                ptsTunggu.delete(n);
-                const frame: FrameMentah = {
-                  pts: pts ?? Number.NaN,
-                  lebar: this.lebar,
-                  tinggi: this.tinggi,
-                  data,
-                  seq: seqAwal + n,
-                  diterimaMs: diterima,
-                };
-                if (pts === undefined) {
-                  frameTunggu.set(n, frame);
-                  if (frameTunggu.size > 50)
-                    frameTunggu.delete(frameTunggu.keys().next().value as number);
-                }
-                this.seq = seqAwal + n + 1;
-                this.antrean.push(frame);
+        if (deteksi) {
+          tugas.push(
+            bacaBaris(deteksi.stderr, (b) => {
+              const s = parseShowinfo(b);
+              if (!s) {
+                if (/error|invalid|fail|unable/i.test(b)) stderrTail.push(b);
+                return;
               }
-            }
-          })(),
-        );
+              const f = frameTunggu.get(s.n);
+              if (f) {
+                f.pts = s.pts;
+                frameTunggu.delete(s.n);
+              } else {
+                ptsTunggu.set(s.n, s.pts);
+                if (ptsTunggu.size > 200) ptsTunggu.delete(ptsTunggu.keys().next().value as number);
+              }
+            }),
+          );
+          tugas.push(
+            (async () => {
+              const pemecah = new PemecahFrame(ukuranFrame);
+              for await (const c of deteksi.stdout) {
+                if (this.ditutup) break;
+                for (const data of pemecah.push(c)) {
+                  if (!adaFrame) {
+                    adaFrame = true;
+                    gagalBeruntun = 0;
+                    this.status = 'berjalan';
+                  }
+                  const n = nFrame++;
+                  const diterima = sekarang();
+                  const pts = ptsTunggu.get(n);
+                  ptsTunggu.delete(n);
+                  const frame: FrameMentah = {
+                    pts: pts ?? Number.NaN,
+                    lebar: this.lebar,
+                    tinggi: this.tinggi,
+                    data,
+                    seq: seqAwal + n,
+                    diterimaMs: diterima,
+                  };
+                  if (pts === undefined) {
+                    frameTunggu.set(n, frame);
+                    if (frameTunggu.size > 50)
+                      frameTunggu.delete(frameTunggu.keys().next().value as number);
+                  }
+                  this.seq = seqAwal + n + 1;
+                  this.antrean.push(frame);
+                }
+              }
+            })(),
+          );
+        }
         await Promise.all(tugas);
         kode = await hulu.exited;
       } catch (e) {

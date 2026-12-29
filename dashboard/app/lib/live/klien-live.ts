@@ -26,6 +26,12 @@ export type StatusKlien = {
   /** Jumlah penonton sesi (nonton bareng); 0 bila belum diketahui. */
   penonton: number;
   kameraNama: string | null;
+  /** Sesi "video saja": tanpa kotak, hitungan, dan FPS deteksi. */
+  tanpaDeteksi: boolean;
+  /** Menonton lewat sesi live simpang (id + nama); null = sesi satu kamera. */
+  simpang: { id: string; nama: string } | null;
+  /** Simpang yang sedang ditonton berhenti; sesi ditutup, tanpa pindah otomatis. */
+  simpangBerhenti: { nama: string } | null;
 };
 
 export const STATUS_AWAL: StatusKlien = {
@@ -39,6 +45,9 @@ export const STATUS_AWAL: StatusKlien = {
   galat: null,
   penonton: 0,
   kameraNama: null,
+  tanpaDeteksi: false,
+  simpang: null,
+  simpangBerhenti: null,
 };
 
 type SoketMini = {
@@ -63,6 +72,11 @@ export type OpsiKlien = {
   onPenanda?: (p: PenandaLive | null) => void;
   /** Pesan biner (potongan fMP4). */
   onBiner?: (data: Uint8Array) => void;
+  /**
+   * Halaman Kamera: bila simpang yang ditonton berhenti, tutup sesi dan isi `simpangBerhenti` (tanpa sambung ulang).
+   * Tile Layar pantau tidak memakainya.
+   */
+  tutupBilaSimpangBerhenti?: boolean;
   buatSoket?: (url: string) => SoketMini;
   /** Jeda sambung ulang klien (ms) per percobaan; bawaan 1s, 2s, 4s, maks 8s. */
   jeda?: (percobaan: number) => number;
@@ -234,8 +248,24 @@ export class KlienLive {
       return;
     }
     if (p.t === 'status') {
+      // Simpang yang ditonton berhenti: server mengirim status diam (masih bertanda simpang). Tutup sesi dan jangan
+      // sambung ulang; pengguna memilih "Lanjut live satu kamera" sendiri.
+      const simpangIni = p.simpang ?? this.status.simpang;
+      if (this.o.tutupBilaSimpangBerhenti && p.keadaan === 'diam' && simpangIni && this.ingin) {
+        this.ingin = null;
+        this.bersihTimer();
+        this.tutupSoket();
+        this.set({
+          ...STATUS_AWAL,
+          simpangBerhenti: { nama: simpangIni.nama },
+        });
+        return;
+      }
       if (p.keadaan === 'berjalan') this.percobaan = 0;
       this.set({
+        tanpaDeteksi: p.tanpaDeteksi === true,
+        simpang: p.simpang ?? null,
+        simpangBerhenti: null,
         keadaan: p.keadaan,
         kameraId: p.kameraId,
         sumber: p.sumber,

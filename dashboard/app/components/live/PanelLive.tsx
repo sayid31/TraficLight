@@ -14,16 +14,20 @@ import {
 import { modals } from '@mantine/modals';
 import type { SumberLive } from '@server/deteksi/kontrak-live';
 import { useEffect, useState } from 'react';
-import { FiAlertTriangle, FiPlay, FiRepeat, FiSquare, FiUsers } from 'react-icons/fi';
+import { FiAlertTriangle, FiEye, FiPlay, FiRepeat, FiSquare, FiUsers } from 'react-icons/fi';
 import {
   CATATAN_KOTAK,
   ID_REKAMAN_UJI,
   judulGalat,
   labelKameraAktif,
   PERINGATAN_PRIVASI,
+  TEKS_TAMPILAN_RINGAN,
+  TEKS_VIDEO_SAJA,
   teksFps,
+  teksMenontonSimpang,
   teksPenonton,
   teksPeringatanFps,
+  teksSimpangBerhenti,
   teksStatus,
 } from '~/lib/live/format';
 import { usePakaiLive } from '~/lib/live/pakai-live';
@@ -90,6 +94,9 @@ export function PanelLive({
   const saatIni = status.sumber ?? sumber;
   const target = sumber === 'rekaman' ? ID_REKAMAN_UJI : kameraId;
   const penonton = teksPenonton(status.penonton);
+  // Video saja (kamera di luar simpang): tanpa kotak, hitungan, dan FPS. Penonton simpang: sesi milik simpang.
+  const tanpaDeteksi = status.tanpaDeteksi;
+  const simpang = status.simpang;
   const lainAktif = status.keadaan === 'galat' ? status.galat?.kameraAktif : undefined;
   // Kamera dipindah super-admin saat menonton: sesi berjalan untuk kamera lain dari yang dibuka di halaman ini.
   const dipindah =
@@ -117,7 +124,7 @@ export function PanelLive({
     <Paper withBorder radius="md" p="md" data-testid="panel-live">
       <Stack gap="sm">
         <Group justify="space-between" align="flex-start" wrap="wrap">
-          <Text fw={600}>Live dengan deteksi</Text>
+          <Text fw={600}>{tanpaDeteksi ? 'Live video saja' : 'Live dengan deteksi'}</Text>
           <Group gap="xs" wrap="wrap">
             <Badge color={st.warna} variant="light" data-testid="status-live">
               {st.label}
@@ -132,7 +139,22 @@ export function PanelLive({
                 {penonton}
               </Badge>
             )}
-            {status.keadaan === 'berjalan' && (
+            {aktif && simpang && (
+              <Badge
+                variant="light"
+                color="grape"
+                leftSection={<FiEye size={12} />}
+                data-testid="menonton-simpang"
+              >
+                {teksMenontonSimpang(simpang.nama)}
+              </Badge>
+            )}
+            {aktif && simpang && infoVideo?.mode === 'jpeg' && (
+              <Badge variant="outline" color="gray" data-testid="tampilan-ringan">
+                {TEKS_TAMPILAN_RINGAN}
+              </Badge>
+            )}
+            {status.keadaan === 'berjalan' && !tanpaDeteksi && (
               <Badge variant="outline" color="gray" data-testid="fps-live">
                 {teksFps(status.fps)}
               </Badge>
@@ -164,7 +186,7 @@ export function PanelLive({
               leftSection={<FiSquare size={14} />}
               onClick={henti}
             >
-              {status.penonton > 1 ? 'Berhenti menonton' : 'Hentikan'}
+              {simpang || status.penonton > 1 ? 'Berhenti menonton' : 'Hentikan'}
             </Button>
           ) : (
             <Button
@@ -187,41 +209,74 @@ export function PanelLive({
               Kembali ke rekaman
             </Button>
           )}
-          <Switch
-            size="sm"
-            checked={tampilKotak}
-            onChange={(e) => setTampilKotak(e.currentTarget.checked)}
-            label={tampilKotak ? 'Kotak tampil' : 'Kotak disembunyikan'}
-          />
-          <Switch
-            size="sm"
-            checked={tampilPenanda}
-            onChange={(e) => setTampilPenanda(e.currentTarget.checked)}
-            disabled={!penanda}
-            label="Tampilkan penanda"
-            data-testid="saklar-penanda"
-          />
-          <Switch
-            size="sm"
-            checked={halus}
-            onChange={(e) => setHalus(e.currentTarget.checked)}
-            disabled={!tampilKotak}
-            label={halus ? 'Kotak mengikuti gerak' : 'Kotak apa adanya'}
-            data-testid="saklar-halus"
-          />
-          <Switch
-            size="sm"
-            checked={semuaKotak}
-            onChange={(e) => setSemuaKotak(e.currentTarget.checked)}
-            disabled={!tampilKotak}
-            label="Tampilkan semua kotak"
-            description="Termasuk kotak terkunci (abu, putus-putus) yang tidak dihitung"
-            data-testid="saklar-semua-kotak"
-          />
+          {!tanpaDeteksi && (
+            <>
+              <Switch
+                size="sm"
+                checked={tampilKotak}
+                onChange={(e) => setTampilKotak(e.currentTarget.checked)}
+                label={tampilKotak ? 'Kotak tampil' : 'Kotak disembunyikan'}
+              />
+              <Switch
+                size="sm"
+                checked={tampilPenanda}
+                onChange={(e) => setTampilPenanda(e.currentTarget.checked)}
+                disabled={!penanda}
+                label="Tampilkan penanda"
+                data-testid="saklar-penanda"
+              />
+              <Switch
+                size="sm"
+                checked={halus}
+                onChange={(e) => setHalus(e.currentTarget.checked)}
+                disabled={!tampilKotak}
+                label={halus ? 'Kotak mengikuti gerak' : 'Kotak apa adanya'}
+                data-testid="saklar-halus"
+              />
+              <Switch
+                size="sm"
+                checked={semuaKotak}
+                onChange={(e) => setSemuaKotak(e.currentTarget.checked)}
+                disabled={!tampilKotak}
+                label="Tampilkan semua kotak"
+                description="Termasuk kotak terkunci (abu, putus-putus) yang tidak dihitung"
+                data-testid="saklar-semua-kotak"
+              />
+            </>
+          )}
         </Group>
 
+        {tanpaDeteksi && aktif && (
+          <Alert color="blue" variant="light" data-testid="video-saja">
+            {TEKS_VIDEO_SAJA}
+          </Alert>
+        )}
+        {status.simpangBerhenti && status.keadaan === 'diam' && (
+          <Alert
+            color="orange"
+            variant="light"
+            icon={<FiAlertTriangle size={16} />}
+            title="Live simpang berhenti"
+            data-testid="simpang-berhenti"
+          >
+            <Stack gap="xs">
+              <Text size="sm">{teksSimpangBerhenti(status.simpangBerhenti.nama)}</Text>
+              <Group gap="xs">
+                <Button
+                  size="sm"
+                  variant="light"
+                  leftSection={<FiPlay size={14} />}
+                  onClick={() => mulai(kameraId, 'cctv')}
+                >
+                  Lanjut live satu kamera
+                </Button>
+              </Group>
+            </Stack>
+          </Alert>
+        )}
+
         <div aria-live="polite" data-testid="peringatan-fps">
-          {status.keadaan === 'berjalan' && status.peringatanFps && (
+          {status.keadaan === 'berjalan' && !tanpaDeteksi && status.peringatanFps && (
             <Alert color="orange" title="FPS rendah" icon={<FiAlertTriangle size={16} />}>
               {teksPeringatanFps(status.fps)}
             </Alert>
@@ -240,6 +295,19 @@ export function PanelLive({
                   status.pesan ??
                   'Pantauan berhenti karena galat. Coba lagi.'}
               </Text>
+              {status.galat?.kode.toUpperCase() === 'VIDEO_BUTUH_MSE' && (
+                <Group gap="xs" wrap="wrap">
+                  <Button
+                    size="sm"
+                    variant="light"
+                    leftSection={<FiRepeat size={14} />}
+                    onClick={() => window.location.reload()}
+                    data-testid="muat-ulang-halaman"
+                  >
+                    Muat ulang halaman
+                  </Button>
+                </Group>
+              )}
               {lainAktif && superAdmin && (
                 <Group gap="xs" wrap="wrap">
                   <Button
@@ -301,14 +369,14 @@ export function PanelLive({
           lebar={infoVideo?.lebar ?? 0}
           tinggi={infoVideo?.tinggi ?? 0}
           tampil={modeMse}
-          tampilKotak={tampilKotak}
+          tampilKotak={tampilKotak && !tanpaDeteksi}
           halus={halus}
           semuaKotak={semuaKotak}
-          penanda={penanda}
-          tampilPenanda={tampilPenanda}
+          penanda={tanpaDeteksi ? null : penanda}
+          tampilPenanda={tampilPenanda && !tanpaDeteksi}
           kedipMulai={kedipMulai}
         />
-        {!modeMse && (
+        {!modeMse && !tanpaDeteksi && (
           <KanvasLive
             frame={frame}
             tampilKotak={tampilKotak}
@@ -318,7 +386,7 @@ export function PanelLive({
             kedipMulai={kedipMulai}
           />
         )}
-        {tampilKotak && (frame || deteksi) && (
+        {!tanpaDeteksi && tampilKotak && (frame || deteksi) && (
           <Tooltip
             label={CATATAN_WARNA}
             multiline
@@ -353,16 +421,20 @@ export function PanelLive({
         )}
 
         <Text size="xs" c="dimmed" data-testid="catatan-live">
-          {CATATAN_KOTAK} {CATATAN_WARNA}
-          {latensi !== undefined ? ` Latensi deteksi ${Math.round(latensi)} ms.` : ''}
+          {tanpaDeteksi ? '' : `${CATATAN_KOTAK} ${CATATAN_WARNA}`}
+          {!tanpaDeteksi && latensi !== undefined
+            ? ` Latensi deteksi ${Math.round(latensi)} ms.`
+            : ''}
           {modeMse
             ? ` Video langsung${depan !== null ? ` (tertunda ${depan.toFixed(1)} dtk dari tepi live)` : ''}.${
-                selisihMs !== null ? ` Selisih kotak terhadap video ${selisihMs} ms.` : ''
+                !tanpaDeteksi && selisihMs !== null
+                  ? ` Selisih kotak terhadap video ${selisihMs} ms.`
+                  : ''
               }`
             : ''}
         </Text>
 
-        <KartuHitungan h={frame?.hitungan ?? deteksi?.hitungan ?? null} />
+        {!tanpaDeteksi && <KartuHitungan h={frame?.hitungan ?? deteksi?.hitungan ?? null} />}
       </Stack>
     </Paper>
   );

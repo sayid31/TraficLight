@@ -407,6 +407,18 @@ describe('PembuatLatar', () => {
     expect((await galatDari(() => p.mulai('tidak-ada', penulis, konteks))).status).toBe(404);
   });
 
+  test('sesi video saja (tanpa deteksi): latar ditolak 409 jelas, tidak menumpang (tidak macet), kamera sama maupun lain', async () => {
+    for (const id of ['kam-v', 'kam-lain']) {
+      const r = rakit({
+        sesi: { kameraId: 'kam-v', sumber: 'cctv', nama: null, tanpaDeteksi: true },
+      });
+      const p = new PembuatLatar(r.dep, { frame: 3, durasiMs: 10, jedaCekMs: 1 });
+      const g = await galatDari(() => p.mulai(id, penulis, konteks));
+      expect(g.status).toBe(409);
+      expect(g.message).toContain('video saja');
+    }
+  });
+
   test('kamera YANG SAMA sedang tayang: frame dari sesi (tanpa sambungan kedua, kunci tidak diubah)', async () => {
     const r = rakit({ sesi: { kameraId: 'kam-g', sumber: 'cctv', nama: null } });
     const p = new PembuatLatar(r.dep, { frame: 4, durasiMs: 20, jedaCekMs: 1 });
