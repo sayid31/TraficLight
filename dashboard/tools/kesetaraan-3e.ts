@@ -1,7 +1,7 @@
 /**
  * Uji kesetaraan 3e tingkat 2 (ujung ke ujung) + penguraian sumber selisih (plan 2026-11-25 C(3)).
  *
- * HANYA `asset/clip_60s.mp4` (stride 3), `asset/config.json`, `asset/latar.png` (semua hanya dibaca). Pembanding =
+ * HANYA `riset/asset/clip_60s.mp4` (stride 3), `riset/asset/config.json`, `riset/asset/latar.png` (semua hanya dibaca). Pembanding =
  * fixture Python `storage/fixture/keluaran_python.jsonl` (yolo26s.pt, conf 0,1, bytetrack_padat.yaml). Ini
  * kesetaraan TS vs Python, BUKAN akurasi (tidak ada hitungan manual).
  *
@@ -10,7 +10,7 @@
  *      antrean piksel TS (MesinLalin + latar.png) per frame -> `antrean_ts.jsonl`.
  *   2. Python (bila `.venv` ada, kecuali `--tanpa-python`): `tools/python/kesetaraan_3e.py mentah` (deteksi `.pt`
  *      sebelum pelacak + pelacak Ultralytics) dan `lacak` (pelacak Ultralytics pada deteksi ONNX).
- *   3. Varian pelacakan -> `MesinLalin` (penanda = konversi asset/config.json seperti alat impor C(2)):
+ *   3. Varian pelacakan -> `MesinLalin` (penanda = konversi riset/asset/config.json seperti alat impor C(2)):
  *        A  fixture (pt + pelacak Python)            = tingkat 1, harus sama persis
  *        B  pt + pelacak TS                           -> efek pelacak
  *        C  onnx + pelacak Python                     -> efek detektor
@@ -47,9 +47,9 @@ import { bangunKonfigKlipUji } from './impor-penanda-klip-uji';
 
 const DIR = path.resolve(import.meta.dir, '..');
 const ROOT = path.resolve(DIR, '..');
-const KLIP = path.join(ROOT, 'asset', 'clip_60s.mp4');
-const LATAR = path.join(ROOT, 'asset', 'latar.png');
-const CONFIG = path.join(ROOT, 'asset', 'config.json');
+const KLIP = path.join(ROOT, 'riset', 'asset', 'clip_60s.mp4');
+const LATAR = path.join(ROOT, 'riset', 'asset', 'latar.png');
+const CONFIG = path.join(ROOT, 'riset', 'asset', 'config.json');
 const MODEL_E2E = path.join(DIR, 'storage', 'model', 'yolo26s-448x960.onnx');
 /** Nama berkas hasil per kepala: e2e memakai nama lama, nms berakhiran `_nms` (hasil e2e tidak tertimpa). */
 const berkasKepala = (nama: string, kepala: Kepala) =>

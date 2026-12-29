@@ -40,9 +40,10 @@ describe('impor penanda klip-uji dari config.json', () => {
     expect(balik.zones).toEqual(asal.zones as never);
   });
 
-  test('jalur bawaan menunjuk asset/config.json', () => {
+  test('jalur bawaan menunjuk riset/asset/config.json', () => {
     expect(path.basename(JALUR_CONFIG_BAWAAN)).toBe('config.json');
     expect(path.basename(path.dirname(JALUR_CONFIG_BAWAAN))).toBe('asset');
+    expect(path.basename(path.dirname(path.dirname(JALUR_CONFIG_BAWAAN)))).toBe('riset');
   });
 
   test('config tidak sah ditolak dengan pesan jelas', () => {

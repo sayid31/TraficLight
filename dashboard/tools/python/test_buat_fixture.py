@@ -1,4 +1,4 @@
-"""Tes ringan fungsi tulis/pembantu `buat_fixture.py` (tanpa YOLO, tanpa video; tidak menyentuh `asset/`).
+"""Tes ringan fungsi tulis/pembantu `buat_fixture.py` (tanpa YOLO, tanpa video; tidak menyentuh `riset/asset/`).
 
 Jalankan dari root proyek:
   .venv\\Scripts\\python.exe -m pytest dashboard\\tools\\python -q -p no:cacheprovider

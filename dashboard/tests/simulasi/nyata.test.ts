@@ -1,5 +1,5 @@
 /**
- * Uji nyata simulasi (opsional): hanya jalan bila SIMULASI_NYATA=1. Memakai `.venv` + `sumo/simulasi_ui.py` + SUMO
+ * Uji nyata simulasi (opsional): hanya jalan bila SIMULASI_NYATA=1. Memakai `.venv` + `riset/sumo/simulasi_ui.py` + SUMO
  * sungguhan lewat API: status, rencana, satu run pendek (1 algoritma x 1 seed x 1800 dtk), lalu batal di tengah dan
  * cek tidak ada `sumo.exe` baru tersisa (tasklist, Windows). Jalankan:
  *   $env:SIMULASI_NYATA='1'; bun test --cwd "<jalur>\dashboard" tests/simulasi/nyata.test.ts

@@ -23,7 +23,7 @@ export function meta() {
   return [{ title: pageTitle('Editor penanda') }];
 }
 
-/** Kamera yang bisa dipilih di editor. E1: hanya klip uji (gambar acuan dari `asset/clip_60s.mp4`). */
+/** Kamera yang bisa dipilih di editor. E1: hanya klip uji (gambar acuan dari `riset/asset/clip_60s.mp4`). */
 const PILIHAN = [{ value: KAMERA_UJI, label: 'Klip uji (clip_60s.mp4)' }];
 
 export async function loader({ request, params }: Route.LoaderArgs) {

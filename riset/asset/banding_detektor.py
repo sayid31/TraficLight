@@ -15,10 +15,10 @@ Subperintah (dari root TraficLight):
   evaluasi : bandingkan deteksi dengan `kunci_jawaban.csv` (MAE, selisih bertanda, WAPE), tulis `evaluasi.csv`
 
 Contoh:
-  .\\.venv\\Scripts\\python.exe asset\\banding_detektor.py siapkan
-  .\\.venv\\Scripts\\python.exe asset\\banding_detektor.py deteksi --model yolo26n_640 --frame-maks 2
-  .\\.venv\\Scripts\\python.exe asset\\banding_detektor.py deteksi
-  .\\.venv\\Scripts\\python.exe asset\\banding_detektor.py evaluasi --kunci asset\\hasil_banding\\kunci_jawaban.csv
+  .\\.venv\\Scripts\\python.exe riset\\asset\\banding_detektor.py siapkan
+  .\\.venv\\Scripts\\python.exe riset\\asset\\banding_detektor.py deteksi --model yolo26n_640 --frame-maks 2
+  .\\.venv\\Scripts\\python.exe riset\\asset\\banding_detektor.py deteksi
+  .\\.venv\\Scripts\\python.exe riset\\asset\\banding_detektor.py evaluasi --kunci riset\\asset\\hasil_banding\\kunci_jawaban.csv
 
 Bagian logika (pemetaan, hitung zona, ubin, NMS, kunci, metrik) tidak bergantung pada ultralytics/transformers/rfdetr
 dan diuji di `tests/test_banding_detektor.py`.
@@ -36,7 +36,8 @@ import cv2
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(HERE)
+ROOT = os.path.dirname(os.path.dirname(HERE))  # akar repo
+DIR_MODEL = os.path.join(ROOT, "models")
 sys.path.insert(0, HERE)
 import alat_data as ad  # noqa: E402
 import ekspor_frame as ef  # noqa: E402  (hanya logika; ultralytics diimpor di dalam fungsi)
@@ -339,7 +340,7 @@ class DetUltralytics:
         else:
             from ultralytics import YOLO as Kelas
         self.spec, self.device = spec, device
-        self.model = Kelas(os.path.join(ROOT, spec["bobot"]))
+        self.model = Kelas(os.path.join(DIR_MODEL, spec["bobot"]))
         self.versi = f"ultralytics {ultralytics.__version__}"
         self.names = self.model.names
 

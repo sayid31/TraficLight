@@ -9,7 +9,7 @@ import type { OpsiMesin } from './mesin.ts';
 import { KELAS_NAMA } from './mesin.ts';
 
 const akar = resolve(import.meta.dir, '..', '..', '..');
-const VIDEO = resolve(akar, 'asset', 'clip_60s.mp4');
+const VIDEO = resolve(akar, 'riset', 'asset', 'clip_60s.mp4');
 const FIXTURE = resolve(akar, 'dashboard', 'storage', 'fixture', 'deteksi.jsonl');
 const MODEL = (H: number) =>
   resolve(akar, 'dashboard', 'storage', 'model', `yolo26s-${H}x960.onnx`);

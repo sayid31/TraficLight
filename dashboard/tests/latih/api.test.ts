@@ -22,11 +22,11 @@ import * as rolesMod from '../../server/roles';
 import { buatPengguna, hapusPengguna, type PenggunaUji } from '../helpers/sesi';
 
 const ffmpeg = jalurFfmpeg();
-const KLIP = resolve(import.meta.dir, '../../../asset/clip_60s.mp4');
+const KLIP = resolve(import.meta.dir, '../../../riset/asset/clip_60s.mp4');
 const ada = Boolean((Bun.which(ffmpeg) || existsSync(ffmpeg)) && existsSync(KLIP));
 const jalan = ada ? describe : describe.skip;
 if (!ada)
-  console.log('[latih/api] bagian rekam dilewati: ffmpeg atau asset/clip_60s.mp4 tidak ada');
+  console.log('[latih/api] bagian rekam dilewati: ffmpeg atau riset/asset/clip_60s.mp4 tidak ada');
 
 const dibuat: PenggunaUji[] = [];
 const superIds = new Set<string>();

@@ -1,5 +1,5 @@
 /**
- * Integrasi rekam menumpang dengan ffmpeg NYATA tetapi sumber lokal: salinan H.264 `asset/clip_60s.mp4` (jenis
+ * Integrasi rekam menumpang dengan ffmpeg NYATA tetapi sumber lokal: salinan H.264 `riset/asset/clip_60s.mp4` (jenis
  * `berkas`) dijadikan fMP4 seperti ffmpeg hulu live, dipisah `PemisahFmp4`, lalu disalurkan lewat `TapRekam` ke
  * `PerekamKlip` (ffmpeg rekam dari pipe). Tanpa CCTV, tanpa jaringan. Dilewati bila ffmpeg/klip tidak ada.
  */
@@ -21,11 +21,12 @@ import {
 
 const ffmpeg = jalurFfmpeg();
 const ada = Boolean(Bun.which(ffmpeg) || existsSync(ffmpeg));
-const KLIP = resolve(import.meta.dir, '../../../asset/clip_60s.mp4');
+const KLIP = resolve(import.meta.dir, '../../../riset/asset/clip_60s.mp4');
 const adaKlip = existsSync(KLIP);
 const jalan = ada && adaKlip ? describe : describe.skip;
 if (!ada) console.log('[latih/rekam-tap-integrasi] dilewati: ffmpeg tidak ada');
-if (!adaKlip) console.log('[latih/rekam-tap-integrasi] dilewati: asset/clip_60s.mp4 tidak ada');
+if (!adaKlip)
+  console.log('[latih/rekam-tap-integrasi] dilewati: riset/asset/clip_60s.mp4 tidak ada');
 
 const KONTEKS: KonteksRekam = { actor: null };
 let bahan = '';

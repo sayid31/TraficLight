@@ -1,5 +1,5 @@
 /**
- * Pengganti `sumo/simulasi_ui.py` untuk tes (dijalankan dengan `bun`, bukan Python). Perilaku diatur env PALSU_MODE:
+ * Pengganti `riset/sumo/simulasi_ui.py` untuk tes (dijalankan dengan `bun`, bukan Python). Perilaku diatur env PALSU_MODE:
  * ok (bawaan), galat (ok:false SUMO_GALAT dengan jalur di pesan), mati (exit 1 tanpa keterangan), lama (progres lalu
  * tidur lama), jenuh (rencana LEWAT_JENUH), tanpa_deret (hasil lama), deret_panjang/deret_fase_salah/deret_tahap_salah/deret_rusak, tanpa_sumo (periksa sumo:false). PALSU_PID_FILE: tulis pid proses.
  */

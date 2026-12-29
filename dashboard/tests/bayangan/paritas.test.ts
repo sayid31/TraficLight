@@ -1,5 +1,5 @@
 /**
- * Paritas mesin lampu bayangan TS terhadap Python (`sumo/pembungkus.py` PengendaliLampu + `max_pressure` /
+ * Paritas mesin lampu bayangan TS terhadap Python (`riset/sumo/pembungkus.py` PengendaliLampu + `max_pressure` /
  * `waktu_tetap`). Fixture dibangkitkan `tests/fixtures/bayangan/buat_fixture.py` (masukan sintetis berbenih 1 Hz,
  * 1800 detik). Dibandingkan per tick: fase, tahap, lama tahap, lama merah, titik keputusan, dan perpindahan.
  */

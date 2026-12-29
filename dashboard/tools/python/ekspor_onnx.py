@@ -1,7 +1,7 @@
 """Ekspor bobot YOLO (.pt) ke ONNX untuk dashboard (sekali jalan, internal).
 
 Contoh (dari root proyek):
-    .\\.venv\\Scripts\\python.exe dashboard\\tools\\python\\ekspor_onnx.py --model yolo26s.pt --imgsz 448 576
+    .\\.venv\\Scripts\\python.exe dashboard\\tools\\python\\ekspor_onnx.py --model models\\yolo26s.pt --imgsz 448 576
 
 Tiap nilai --imgsz = TINGGI masukan; lebar tetap --lebar (bawaan 960). Hasil: <keluar>/<nama>-<tinggi>x<lebar>.onnx
 beserta ringkasan JSON `ekspor.json` (masukan/keluaran dibaca dari berkas ONNX, checksum sha256, versi paket).
@@ -50,7 +50,7 @@ def baca_bentuk(jalur: Path) -> dict:
 
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--model", default="yolo26s.pt")
+    p.add_argument("--model", default="models/yolo26s.pt")
     p.add_argument("--imgsz", type=int, nargs="+", default=[448, 576], help="daftar tinggi masukan")
     p.add_argument("--lebar", type=int, default=960)
     p.add_argument("--keluar", default="dashboard/storage/model")

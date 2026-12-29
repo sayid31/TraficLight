@@ -24,6 +24,7 @@ _eksperimen/pm-*
 *.mkv
 *.avi
 *.pt
+models/
 *.onnx
 *.engine
 *.zip
@@ -36,12 +37,12 @@ latih/rekaman/
 latih/gt/
 latih/frame/
 latih/berlabel/*/images/
-asset/dataset/
-asset/hasil_antrean/
-asset/hasil_config/
-asset/hasil_demo/
-asset/hasil_uji/
-datasets/
+riset/asset/dataset/
+riset/asset/hasil_antrean/
+riset/asset/hasil_config/
+riset/asset/hasil_demo/
+riset/asset/hasil_uji/
+riset/datasets/
 
 # Log, build, sementara
 *.log

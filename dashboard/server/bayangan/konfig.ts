@@ -1,12 +1,12 @@
 /**
  * Parameter lampu bayangan dari env (semua opsional; nilai kosong/tidak sah = bawaan). Sumber bawaan:
  *  - BAYANGAN_HIJAU_MIN 10, BAYANGAN_HIJAU_MAKS 60, BAYANGAN_KUNING 3, BAYANGAN_SEMUA_MERAH 2,
- *    BAYANGAN_INTERVAL 5, BAYANGAN_MERAH_MAKS 150: `sumo/pembungkus.py` `ParamLampu` (K9).
- *  - BAYANGAN_AMBANG_MP 2 (kendaraan): `sumo/algoritma/max_pressure.py` `AMBANG_AWAL["pcu"]` = 2 (usulan, belum
+ *    BAYANGAN_INTERVAL 5, BAYANGAN_MERAH_MAKS 150: `riset/sumo/pembungkus.py` `ParamLampu` (K9).
+ *  - BAYANGAN_AMBANG_MP 2 (kendaraan): `riset/sumo/algoritma/max_pressure.py` `AMBANG_AWAL["pcu"]` = 2 (usulan, belum
  *    disetel). Python memakai % zona; di sini antrean model dalam kendaraan, jadi dipakai ambang satuan hitungan.
- *  - BAYANGAN_HIJAU_TIMER 20: `sumo/algoritma/waktu_tetap.py` `param_awal()` (Webster X=0,75 simetris, s=5100
+ *  - BAYANGAN_HIJAU_TIMER 20: `riset/sumo/algoritma/waktu_tetap.py` `param_awal()` (Webster X=0,75 simetris, s=5100
  *    kend/jam -> hijau 18,3 s dibulatkan ke 20 s per kaki).
- *  - BAYANGAN_ARUS_JENUH 5100 kend/jam: `sumo/buat_permintaan.py` `ARUS_JENUH_KAKI` (= 1978 PCU/jam pada komposisi
+ *  - BAYANGAN_ARUS_JENUH 5100 kend/jam: `riset/sumo/buat_permintaan.py` `ARUS_JENUH_KAKI` (= 1978 PCU/jam pada komposisi
  *    utama, angka di plan bayangan). Satuan kendaraan karena masukan kamera dihitung per kendaraan.
  *  - BAYANGAN_HILANG_AWAL 3 dan BAYANGAN_KURAS_KUNING 1: asumsi Python `WAKTU_HILANG_FASE = kuning + semua merah`
  *    ("hilang awal hijau ~ manfaat kuning"), jadi hijau efektif = lama hijau.

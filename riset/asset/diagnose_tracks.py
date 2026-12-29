@@ -20,7 +20,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--video", required=True)
     ap.add_argument("--config", required=True)
-    ap.add_argument("--model", default="yolo26s.pt")
+    ap.add_argument("--model", default="models/yolo26s.pt")
     ap.add_argument("--tracker", default=os.path.join(HERE, "bytetrack_padat.yaml"))
     ap.add_argument("--conf", type=float, default=0.1, help="sengaja rendah untuk melihat deteksi lemah")
     ap.add_argument("--imgsz", type=int, default=960)

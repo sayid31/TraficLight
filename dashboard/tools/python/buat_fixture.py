@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Buat fixture kesetaraan Python <-> TypeScript (Tahap 3c, plan 2026-11-19-dashboard-deteksi).
 
-HANYA MEMBACA `asset/`: mengimpor `TrafficCounter`, `QueueMeter`, `yolo_frames` dari `asset/yolo_traffic.py` dan
-membaca `asset/config.json`, `asset/latar.png`, `asset/bytetrack_padat.yaml`, `asset/clip_60s.mp4`. Tidak ada
-berkas di `asset/` yang diubah atau ditulis (bytecode dimatikan).
+HANYA MEMBACA `riset/asset/`: mengimpor `TrafficCounter`, `QueueMeter`, `yolo_frames` dari
+`riset/asset/yolo_traffic.py` dan membaca `riset/asset/config.json`, `riset/asset/latar.png`,
+`riset/asset/bytetrack_padat.yaml`, `riset/asset/clip_60s.mp4`. Tidak ada
+berkas di `riset/asset/` yang diubah atau ditulis (bytecode dimatikan).
 
-Video yang dipakai HANYA `asset/clip_60s.mp4` (bukan bagian uji `videoCoba.mp4`). Keluaran default ke
+Video yang dipakai HANYA `riset/asset/clip_60s.mp4` (bukan bagian uji `videoCoba.mp4`). Keluaran default ke
 `dashboard/storage/fixture/` (di-ignore git):
 
   deteksi.jsonl          per frame: {"i", "dets": [[id, x1, y1, x2, y2, kelas], ...]}   (masukan logika TS)
@@ -35,7 +36,7 @@ from types import SimpleNamespace
 sys.dont_write_bytecode = True
 
 AKAR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
-ASSET = os.path.join(AKAR, "asset")
+ASSET = os.path.join(AKAR, "riset", "asset")
 KELUAR_DEFAULT = os.path.join(AKAR, "dashboard", "storage", "fixture")
 JUMLAH_FRAME_MENTAH = 20
 
@@ -152,7 +153,7 @@ def main():
     ap.add_argument("--config", default=os.path.join(ASSET, "config.json"))
     ap.add_argument("--background", default=os.path.join(ASSET, "latar.png"))
     ap.add_argument("--tracker", default=os.path.join(ASSET, "bytetrack_padat.yaml"))
-    ap.add_argument("--model", default=os.path.join(AKAR, "yolo26s.pt"))
+    ap.add_argument("--model", default=os.path.join(AKAR, "models", "yolo26s.pt"))
     ap.add_argument("--conf", type=float, default=0.1)
     ap.add_argument("--imgsz", type=int, default=960)
     ap.add_argument("--device", default="cpu")
@@ -164,7 +165,7 @@ def main():
     a = ap.parse_args()
 
     if os.path.basename(a.video).lower() == "videocoba.mp4":
-        raise SystemExit("Dilarang memakai videoCoba.mp4 (bagian uji). Pakai asset\\clip_60s.mp4.")
+        raise SystemExit("Dilarang memakai videoCoba.mp4 (bagian uji). Pakai riset\\asset\\clip_60s.mp4.")
 
     sys.path.insert(0, ASSET)
     import cv2

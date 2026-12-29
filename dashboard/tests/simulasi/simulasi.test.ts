@@ -1,6 +1,6 @@
 /**
  * Simulasi lampu (bagian G2): API `/api/app/simulasi` dan layanan, dengan skrip palsu (`palsu-simulasi.ts`, dijalankan
- * dengan bun) sebagai pengganti `sumo/simulasi_ui.py`. Proses nyata dijalankan, jadi uji batal membunuh proses sungguhan.
+ * dengan bun) sebagai pengganti `riset/sumo/simulasi_ui.py`. Proses nyata dijalankan, jadi uji batal membunuh proses sungguhan.
  */
 import { afterAll, afterEach, beforeAll, describe, expect, spyOn, test } from 'bun:test';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';

@@ -159,7 +159,7 @@ describe('Kalman', () => {
 });
 
 describe('ByteTrack', () => {
-  test('nilai bawaan sama dengan asset/bytetrack_padat.yaml', () => {
+  test('nilai bawaan sama dengan riset/asset/bytetrack_padat.yaml', () => {
     expect(KONFIG_BYTETRACK_PADAT).toMatchObject({
       trackHighThresh: 0.1,
       trackLowThresh: 0.05,

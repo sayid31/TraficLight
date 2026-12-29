@@ -1,5 +1,5 @@
-"""Bangkitkan fixture paritas lampu bayangan TS terhadap Python (`sumo/pembungkus.py` PengendaliLampu,
-`sumo/algoritma/max_pressure.py`, `sumo/algoritma/waktu_tetap.py`). Hanya bagian murni, tanpa SUMO.
+"""Bangkitkan fixture paritas lampu bayangan TS terhadap Python (`riset/sumo/pembungkus.py` PengendaliLampu,
+`riset/sumo/algoritma/max_pressure.py`, `riset/sumo/algoritma/waktu_tetap.py`). Hanya bagian murni, tanpa SUMO.
 
 Jalankan dari root repo (sekali, hasil di-commit; tes bun `tests/bayangan/paritas.test.ts` membandingkan):
     .venv\\Scripts\\python.exe dashboard\\tests\\fixtures\\bayangan\\buat_fixture.py
@@ -16,7 +16,7 @@ import sys
 from pathlib import Path
 
 AKAR = Path(__file__).resolve().parents[4]
-sys.path.insert(0, str(AKAR / "sumo"))
+sys.path.insert(0, str(AKAR / "riset" / "sumo"))
 
 from algoritma import max_pressure, waktu_tetap  # noqa: E402
 from pembungkus import Algoritma, PengendaliLampu, ParamLampu  # noqa: E402

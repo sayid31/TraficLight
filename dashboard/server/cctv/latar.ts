@@ -7,7 +7,7 @@
  * hitam; pembaruan manual, tanda "basi" setelah 6 jam):
  *  - N frame rgb24 diambil merata selama D detik dari aliran live, HANYA di memori (tidak ada video/segmen ke disk).
  *  - Median per piksel per kanal, setara `np.median(np.stack(frames), axis=0).astype(np.uint8)` pada
- *    `build_background` (`asset/yolo_traffic.py`): N ganjil = nilai tengah; N genap = rata-rata dua nilai tengah
+ *    `build_background` (`riset/asset/yolo_traffic.py`): N ganjil = nilai tengah; N genap = rata-rata dua nilai tengah
  *    lalu DIPOTONG ke bawah (astype uint8 memotong, bukan membulatkan): `(a + b) >> 1`.
  *  - Area privasi (`storage/privasi-cctv.json`) ditutup hitam pada hasil median SEBELUM ditulis.
  *  - Disimpan atomik: `storage/frame/<id>/latar.png` (PNG RGB 8-bit) + `latar.json` (angka saja).

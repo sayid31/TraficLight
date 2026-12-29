@@ -544,8 +544,8 @@ def main():
     r.add_argument("--video", required=True)
     r.add_argument("--config", default="config.json")
     r.add_argument("--out", default="hasil")
-    r.add_argument("--model", default="yolo26s.pt", help="yolo26s.pt (default) jauh lebih banyak menangkap motor "
-                   "daripada yolo26n.pt, tetapi sekitar 2,5x lebih lambat")
+    r.add_argument("--model", default="models/yolo26s.pt", help="models/yolo26s.pt (default) jauh lebih banyak menangkap motor "
+                   "daripada models/yolo26n.pt, tetapi sekitar 2,5x lebih lambat")
     r.add_argument("--tracker", default=os.path.join(HERE, "bytetrack_padat.yaml"),
                    help="default bytetrack_padat.yaml (ambang 0.1, fuse_score False); bawaan ultralytics: bytetrack.yaml")
     r.add_argument("--conf", type=float, default=0.1, help="0.1 menangkap lebih banyak motor kecil, deteksi palsu juga naik")

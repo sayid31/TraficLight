@@ -1,4 +1,4 @@
-// Uji nyata dengan ffmpeg + asset/clip_60s.mp4. Dilewati otomatis bila ffmpeg atau klip tidak ada.
+// Uji nyata dengan ffmpeg + riset/asset/clip_60s.mp4. Dilewati otomatis bila ffmpeg atau klip tidak ada.
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -9,10 +9,12 @@ import type { FrameMentah } from '../../server/deteksi/sumber';
 import { buatHlsUji, sajikanStatis } from '../../tools/hls-uji';
 
 const ffmpeg = process.env.FFMPEG_PATH?.trim() || Bun.which('ffmpeg') || '';
-const klip = resolve(import.meta.dir, '../../../asset/clip_60s.mp4');
+const klip = resolve(import.meta.dir, '../../../riset/asset/clip_60s.mp4');
 const ada = Boolean(ffmpeg) && existsSync(klip);
 if (!ada)
-  console.log('[sumber-nyata] dilewati: ffmpeg (FFMPEG_PATH) atau asset/clip_60s.mp4 tidak ada');
+  console.log(
+    '[sumber-nyata] dilewati: ffmpeg (FFMPEG_PATH) atau riset/asset/clip_60s.mp4 tidak ada',
+  );
 const uji = ada ? test : test.skip;
 
 let dir = '';

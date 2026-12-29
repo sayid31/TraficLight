@@ -1,5 +1,5 @@
 /**
- * Mesin lalu lintas: port `TrafficCounter` dari `asset/yolo_traffic.py` (garis, zona, kendaraan menunggu,
+ * Mesin lalu lintas: port `TrafficCounter` dari `riset/asset/yolo_traffic.py` (garis, zona, kendaraan menunggu,
  * antrean piksel). Logika murni: menerima daftar kotak berpelacak per frame, tanpa YOLO, tanpa Node/Bun.
  *
  * Perilaku yang dipertahankan dari Python:
